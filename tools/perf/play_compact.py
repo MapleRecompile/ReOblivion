@@ -36,8 +36,12 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
-        parser.add_argument('--reduced-graphics',action='store_true',
-                            help='session only: disable tall grass and water reflections, cap object fade at 3')
+        graphics=parser.add_mutually_exclusive_group()
+        graphics.add_argument('--reduced-graphics',action='store_true',
+                              help='disable tall grass and water reflections, cap object fade at 3 for this session')
+        graphics.add_argument('--short-distance',action='store_true',
+                              help='disable tall grass, water reflections, distant buildings and trees, '
+                                   'cap object fade at 1 for this session')
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
         parser.add_argument('--lean-engine',action='store_true',
@@ -170,7 +174,8 @@ def scan_objects(trial,*,planes=False,cold_spike=False):
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
-               reduced_graphics=False):
+               reduced_graphics=False,short_distance=False):
+    require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
@@ -217,8 +222,11 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_REDUCED_GRAPHICS',None)
-        if reduced_graphics:
+        env.pop('REOBLIVION_PLAY_SHORT_DISTANCE',None)
+        if reduced_graphics or short_distance:
             env['REOBLIVION_PLAY_REDUCED_GRAPHICS']='1'
+        if short_distance:
+            env['REOBLIVION_PLAY_SHORT_DISTANCE']='1'
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
@@ -262,7 +270,7 @@ def main():
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
-                    reduced_graphics=args.reduced_graphics) as env:
+                    reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

@@ -147,8 +147,17 @@ class CompactPlayer(unittest.TestCase):
         self.assertNotIn('--lock-cache',common.format_help())
         self.assertNotIn('--merge-passes',common.format_help())
         self.assertNotIn('--async-music',common.format_help())
+        self.assertNotIn('--short-distance',common.format_help())
+        self.assertNotIn('--reduced-graphics',common.format_help())
         local=argparse.ArgumentParser(exit_on_error=False)
         player.add_modes(local,allow_scan=True)
+        self.assertFalse(local.parse_args([]).short_distance)
+        self.assertTrue(local.parse_args(['--lock-cache','--short-distance']).short_distance)
+        with self.assertRaises(argparse.ArgumentError):
+            local.parse_args(['--short-distance','--reduced-graphics'])
+        with self.assertRaisesRegex(ValueError,'single graphics preset'):
+            with player.player_env(short_distance=True,reduced_graphics=True):
+                self.fail('accepted conflicting graphics presets')
         self.assertFalse(local.parse_args([]).lean_engine)
         self.assertFalse(local.parse_args([]).cold_spike)
         self.assertFalse(local.parse_args([]).lock_cache)
@@ -327,8 +336,9 @@ class CompactPlayer(unittest.TestCase):
         music='REOBLIVION_PLAY_ASYNC_MUSIC'
         resume='REOBLIVION_PLAY_MUSIC_RESUME'
         reduced='REOBLIVION_PLAY_REDUCED_GRAPHICS'
+        short='REOBLIVION_PLAY_SHORT_DISTANCE'
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
-                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',reduced:'1'}),patch.object(player,'measured') as measured, \
+                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',reduced:'0',short:'0'}),patch.object(player,'measured') as measured, \
                 patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
                 patch.object(player,'private_scripts',side_effect=['helper',ValueError('bad helper')]) as scripts:
             (Path(tmp)/'build').mkdir()
@@ -336,13 +346,16 @@ class CompactPlayer(unittest.TestCase):
                                           (['--async-music'],player.COMPACT,None),
                                           (['--music-resume'],player.COMPACT,None),
                                           (['--reduced-graphics'],player.COMPACT,None),
+                                          (['--short-distance'],player.COMPACT,None),
                                           (['--merge-passes','--async-music','--music-resume','--lookup','--sidecar'],player.LOOKUP,'helper'),
                                           (['--merge-passes','--async-music','--math'],player.COMPACT,None)]:
                 with self.subTest(options=options),patch('sys.argv',['player','--build',tmp,*options]):
                     player.main()
                     env=run.call_args.kwargs['env']
                     self.assertEqual(env.get(flag),'1' if '--merge-passes' in options else None)
-                    self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options else None)
+                    self.assertEqual(env.get(short),'1' if '--short-distance' in options else None)
+                    self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options or '--short-distance' in options else None)
+                    self.assertEqual((player.os.environ[reduced],player.os.environ[short]),('0','0'))
                     self.assertEqual(env.get(resume),'1' if '--music-resume' in options else None)
                     if '--async-music' in options:
                         self.assertEqual(env[music],'1')
