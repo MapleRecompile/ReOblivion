@@ -1,4 +1,4 @@
-// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route | --fixed] [baseline] candidate
+// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route | --fixed | --stores] [baseline] candidate
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -196,9 +196,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
   const fixed=args.includes('--fixed');
   const route=args.includes('--route');
-  if(fixed || route) args.splice(args.indexOf(fixed?'--fixed':'--route'),1);
+  const stores=args.includes('--stores');
+  if(stores) args.splice(args.indexOf('--stores'),1);
+  else if(fixed || route) args.splice(args.indexOf(fixed?'--fixed':'--route'),1);
   assert.ok((args.length===1 || args.length===2) && !args.some(x=>x.startsWith('--')),
-            'expected [--route] or [--fixed] followed by [baseline] candidate');
+            'expected [--route | --fixed | --stores] followed by [baseline] candidate');
   const input=JSON.parse(readFileSync(0,'utf8'));
   const groups=plan(input.added,edges(input));
   const base=await load(args.length===2?args[0]:defaults);
@@ -213,7 +215,15 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   } else {
     const a=instance(base.w),b=instance(trial.w);
     if(route || fixed) summary.routeChecks=routeChecks(trial.w,a,b,fixed);
+    if(stores) {
+      assert.equal(trial.w.store_count(),0);
+      trial.w.store_select(1);
+    }
     summary.results=Object.entries(groups).map(([n,pcs])=>compare(pcs,Number(n),a,b));
+    if(stores) {
+      summary.storeCount=trial.w.store_count()>>>0;
+      assert.equal(summary.storeCount,summary.results.reduce((n,r)=>n+r.checks,0));
+    }
     if(route) {
       summary.routeCount=trial.w.route_count();
       assert.equal(summary.routeCount,summary.results.reduce((n,r)=>n+r.checks,summary.routeChecks));
