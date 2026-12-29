@@ -73,7 +73,7 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance --reduced-lighting --budget balanced-audio
 ```
 
-[六项组合版](docs/combined.md)可用 `--combined` 替换 `--cold-spike`。1080p 短视距连续 120 秒平均 50.15 FPS，最慢帧 231 ms。从精简冷入口版升级引擎约需 0.88 MB。默认配置保持不变。
+上面的命令可将 `--cold-spike` 换成 `--combined`，试用六项组合版。[固定浏览器脚本复测](docs/combined.md#固定浏览器脚本的两次户外复测)中，开启短视距、简化光照、后台寻路和音乐恢复，组合版与冷入口版分别为 57.57 和 55.25 FPS，最慢十秒分别为 53.5 和 50.4 FPS。这一组未开网络限速，尚未反转顺序复测。从精简冷入口版升级引擎约需 0.88 MB。默认配置保持不变。
 
 [位图查询合并](docs/bitmap-wrappers.md)可用 `--bitmap-wrappers` 替换 `--cold-spike`。同实例两窗的典型帧分别节省 0.15 和 0.20 ms，独立 120 秒短视距转镜平均 50.07 FPS，暂不默认启用。
 
