@@ -117,3 +117,28 @@ int main() {
             self.assertEqual(data[key]['finalGuestFirstDiffPerPage'], [])
         self.assertEqual(data['spike']['two']['totalCovered'], 214)
         self.assertEqual(data['traps']['checks'], 128)
+
+    def test_lookup_match_release(self):
+        import json
+        from tools.analyze.pe import REPORT
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,frame_budget,lock_cache,opt_soak,stability
+        data=json.loads((REPORT/'lookup-match-distance-120s-1920x1080-fea6f670d31f-local.json').read_bytes())
+        game=data['reload']
+        ref=json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(game['wasmSha256'],'fea6f670d31fc1f1c2e8e67ff56ffae7ec05de7f61ed307ffb1700df8cf636bc')
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['soakSeconds'],120)
+        exterior.check_audio(game,restart=True)
+        rows=game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertTrue(camera_match.compare(ref,data)['comparable'])
+        self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
+        measured=opt_soak.verify(data,'distance')['all']
+        budget=frame_budget.budget(rows)
+        metrics=stability.analyze(data)['metrics']
+        self.assertEqual((measured['intervals'], measured['longestMs']), (5771, 286.5))
+        self.assertEqual(budget['received'], 14221312)
+        self.assertLess(metrics['fps'][1], 49)
+        self.assertEqual(max(max(w['locks']) for w in rows[1:]), 194766)
