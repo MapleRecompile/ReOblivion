@@ -2,7 +2,16 @@ import { createSession } from './transport.mjs';
 
 const PAGE = 65536, PAGES = 256, ROW = 82;
 const GROUPS = ['shared','menu','esm','meshes','textures','sounds','voices','video','misc'];
-const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+// Each page resolves two 32-byte keys and verifies one digest. Avoid a
+// callback, temporary string and array slot per byte on this path.
+const nativeHex = Uint8Array.prototype.toHex;
+const pairs = nativeHex ? null : Array.from({length:256}, (_, n) => n.toString(16).padStart(2, '0'));
+function hex(bytes) {
+  if (nativeHex) return nativeHex.call(bytes);
+  let value = '';
+  for (let i=0; i<bytes.length; i++) value += pairs[bytes[i]];
+  return value;
+}
 const digest = s => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 
 async function check(bytes, size, hash, kind) {
@@ -33,7 +42,8 @@ function undoDelta(planes, stride) {
 function descriptor(index, row, expected, schema) {
   const bytes = index.subarray(row * ROW, (row + 1) * ROW);
   const view = new DataView(bytes.buffer, bytes.byteOffset, ROW);
-  const [total, offset, stored, raw] = [64,68,72,76].map(i => view.getUint32(i, true));
+  const total = view.getUint32(64, true), offset = view.getUint32(68, true);
+  const stored = view.getUint32(72, true), raw = view.getUint32(76, true);
   const group = GROUPS[bytes[80]], codec = bytes[81];
   if (!group || codec > (schema === 2 && group === 'sounds' ? 3 : 1) || raw !== expected || !stored || stored > raw ||
       (codec ? stored >= raw : stored !== raw) || offset + stored > total || total > 16 * 1024 * 1024)
