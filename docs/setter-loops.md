@@ -37,3 +37,19 @@
 | 前段两轮，预算耗尽回退 | 21 | 97.0 | 108.9 | −12.0 | 1 / 63 |
 
 小模块缺少完整游戏的热区优化、其他回调和实际参数分布。未命中有额外成本，实际命中率和帧率仍须另测。
+
+## 和整段查表共用单入口
+
+[生成器](../tools/perf/virtual_setter.py)在[虚调用加整段查表](lookup-batch.md)基础上，仅替换 0x6d6400 区中的两个循环头。保留五个原始调用点及各自的目标保护。使用 `--control` 时，`setter_select(0)` 关闭两处预检，`setter_select(1)` 启用，`setter_count(0)` 和 `setter_count(1)` 分别返回累计命中段数。每个成功段可能包含多轮。去掉该选项可生成没有开关和计数的版本。
+
+```sh
+base=build/fps-stack-single/candidate
+out=build/fps-setter-control/candidate
+.venv/bin/python -B -m tools.perf.virtual_setter --control --output "$out"
+sha=$(.venv/bin/python -c 'import sys,json;print(json.load(open(sys.argv[1]))["wasm"]["sha256"])' "$out/objects.json")
+node tools/perf/setter_batch.mjs "$base" --single "$out" "$sha"
+```
+
+完整模块用单独实例比较原栈合并版和候选。只有带计数的候选能验证预期命中和关闭分支，监视、脏区和已有故障注入保留在小模块验证中。上述命令需要本地生成内容及新的输出路径。
+
+带开关版本 `03c602c1ac017ba11c18f084028c2f37b160658a7dbf42366c0c4be47a98bcd0` 通过 6,652 项专项对照，含 282 个相同的越界陷阱。候选命中前段 906 次、尾段 287 次，关闭时两个计数均无增量。测试仅覆盖合成输入，未据此推算实际覆盖率。

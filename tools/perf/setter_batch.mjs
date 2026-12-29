@@ -1,19 +1,40 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const mod=new WebAssembly.Module(readFileSync(process.argv[2]));
-const head=0x6d64f0,tail=0x6d6552,base=0x20000,limit=12<<20;
-function instance(){
-  const w=new WebAssembly.Instance(mod).exports,m=w.memory.buffer;
+import {load} from './trial_wasm.mjs';
+import pins from './dispatch_builds.json' with {type:'json'};
+
+const full=process.argv[3]==='--single';
+assert.ok(full?process.argv.length===6:process.argv.length===3||process.argv[3]==='--bench',
+  'use small.wasm [--bench] or stack-single --single candidate sha256');
+const mod=full?null:new WebAssembly.Module(readFileSync(process.argv[2]));
+const head=0x6d64f0,tail=0x6d6552,base=full?0x9000000:0x20000,limit=full?1<<30:12<<20;
+const original=full?await load(process.argv[2]):null,candidate=full?await load(process.argv[4]):null;
+const counted=!full||typeof candidate.w.setter_select==='function';
+if(full){
+  assert.equal(original.hash,pins['stack-single']);
+  assert.notEqual(candidate.hash,original.hash);
+  assert.equal(candidate.hash,process.argv[5]);
+  assert.equal(candidate.w.run_prefix,undefined);
+  assert.equal(typeof candidate.w.setter_count,counted?'function':'undefined');
+}
+function instance(w=new WebAssembly.Instance(mod).exports){
+  if(full){
+    w.initialize_sections();
+    w.bind_imports();
+    assert.equal(w.capacity(),limit);
+    assert.equal(w.guest(),7252800);
+  }
+  const m=w.memory.buffer;
   const view=(p,n)=>new Uint8Array(m,w.guest()+p,n);
-  const cpu=new Uint8Array(m,w.regs(),w.bytes()),r=new Uint32Array(m,w.regs(),16);
-  const mem=new DataView(m,w.guest()),dirty=new Uint32Array(m,w.dirty(),4);
+  const cpu=new Uint8Array(m,w.regs(),full?w.cpu_bytes():w.bytes()),r=new Uint32Array(m,w.regs(),16);
+  const mem=new DataView(m,w.guest()),dirty=full?[]:new Uint32Array(m,w.dirty(),4);
   const put=(a,v)=>mem.setUint32(a,v,true);
-  const data=view(base,0x3200),bounds=view(0xaced30,32),globals=view(0xae70f0,0xd0);
+  const data=view(base,0x3200),bounds=view(0xaced00,96),globals=view(0xae70b0,0x120);
   const pages=[data,bounds,globals,view(0xffc0,128),view(limit-64,64)];
   const stack=()=>Array.from({length:8},(_,i)=>mem.getUint32(r[4]-4*(i+1),true));
   function init({pc=head,first=1,end=4,final=8,offset=0,mask=7,watch=0,bad='',same=false}={}){
-    w.reset(watch);
+    if(full) w.enter(pc);else w.reset(watch);
     pages.forEach(v=>v.fill(0xc7));
     cpu.fill(0x5a);
     const self=base+0x1000+offset,vt=base+0x300+offset,sp=base+0x3000+offset;
@@ -53,27 +74,32 @@ function instance(){
     if(bad==='aliasDeep') r[4]=self+0x920+64*last+56+32;
   }
   function state(){
-    return [w.last(),w.watch(),dirty.slice(),cpu.slice(),...pages.map(v=>v.slice())];
+    return [w.last(),full?w.stop_reason():w.watch(),dirty.slice(),cpu.slice(),...pages.map(v=>v.slice())];
   }
+  let hits=[0,0];
   function run(budget,trial){
+    const count=i=>w.setter_count?.(i)??0;
+    const before=[count(0),count(1)];
+    if(full) w.setter_select?.(trial===1?1:0);
     let status;
     // Trapping guest accesses unwind Wasm before the compiler restores its
     // private stack pointer. Keep independent trap cases from leaking frames.
-    const top=w.__stack_pointer.value;
-    try{status=w.probe(1,budget,trial);}
-    catch(err){if(!(err instanceof WebAssembly.RuntimeError)) throw err;status=err.message;w.__stack_pointer.value=top;}
+    const top=w.__stack_pointer?.value;
+    try{status=full?w.run(budget):w.probe(1,budget,trial);}
+    catch(err){if(!(err instanceof WebAssembly.RuntimeError)) throw err;status=err.message;if(!full) w.__stack_pointer.value=top;}
+    hits=before.map((value,i)=>full?count(i)-value:w.hits(i));
     return [status,...state()];
   }
-  return {w,r,stack,init,run,state};
+  return {w,r,stack,init,run,state,hits:()=>hits};
 }
 
-const ref=instance(),alt=instance();
+const ref=instance(original?.w),alt=instance(candidate?.w);
 let checks=0,traps=0,rejected=0,hits=[0,0];
 const price=mask=>13+3*((mask&1)+((mask>>1)&1)+((mask>>2)&1));
 function compare(args,budget,expected,miss=false,trial=1){
   ref.init(args);alt.init(args);
   const msg=JSON.stringify({args,budget,trial});
-  if(miss){
+  if(miss&&!full){
     const before=alt.state();
     assert.equal(alt.w.check(budget),0,msg);
     assert.deepEqual(alt.state(),before,msg);
@@ -81,8 +107,8 @@ function compare(args,budget,expected,miss=false,trial=1){
   }
   const original=ref.run(budget,0);
   assert.deepEqual(alt.run(budget,trial),original,msg);
-  const counts=[alt.w.hits(0),alt.w.hits(1)];
-  if(expected) assert.deepEqual(counts,expected,msg);
+  const counts=alt.hits();
+  if(expected&&counted) assert.deepEqual(counts,expected,msg);
   hits[0]+=counts[0];hits[1]+=counts[1];
   if(typeof original[0]==='string') traps++;
   checks++;
@@ -110,7 +136,7 @@ for(let mask=0;mask<8;mask++) for(let offset=0;offset<4;offset++){
   assert.deepEqual(alt.stack(),[0,final-1,0x6d6563,final-1,...deep]);
   assert.equal(alt.r[8],0x6d656d);
   compare({...args,pc:0x6d64e0},total+4,[1,1]); // prologue, both runs, POP/RET
-  compare(args,total,[0,0],false,2);
+  if(counted) compare(args,total,[0,0],false,2);
   compare({...args,same:true},front,[1,0]);
   compare({...args,bad:'tailMiss'},total,[1,0]);
 }
@@ -124,7 +150,7 @@ for(const pc of [head,tail]){
     compare(args,budget,[+front,+!front]);
   }
   const budget=front?66:28;
-  for(let watch=1;watch<16;watch++) compare({pc,watch},budget,[0,0],true);
+  if(!full) for(let watch=1;watch<16;watch++) compare({pc,watch},budget,[0,0],true);
   for(const bad of ['bottom','edge']) compare({pc,bad},budget,[+front,+!front]);
   for(const bad of ['first','zero','target','vtable','object','stack','low','aliasVt','aliasBound',
                     'aliasSelf','aliasInput',...front?['aliasDeep','aliasKey','changed','mixedKey','target2']:[]]){
@@ -138,7 +164,7 @@ for(const pc of [head,tail]){
   compare({pc,end:17,final:17},16*(front?22:4),[0,0],true);
 }
 compare({pc:0x6d64e0,first:4,end:4,final:8},1+1+16,[0,1]);
-console.log({checks,rejected,hits,traps});
+console.log({checks,rejected,hits:counted?hits:null,traps,sha:candidate?.hash});
 if(process.argv[3]==='--bench'){
   const rounds=16384;
   const med=t=>t.sort((a,b)=>a-b)[t.length>>1];
