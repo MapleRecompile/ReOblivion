@@ -243,8 +243,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const stores=args.includes('--stores');
   if(stores) args.splice(args.indexOf('--stores'),1);
   else if(fixed || route) args.splice(args.indexOf(fixed?'--fixed':'--route'),1);
-  assert.ok((args.length===1 || args.length===2) && !args.some(x=>x.startsWith('--')),
-            'expected [--route | --object-chain | --fixed | --stores] followed by [baseline] candidate');
+  assert.ok(((!object && args.length===1) || args.length===2) && !args.some(x=>x.startsWith('--')),
+            'expected [--route | --object-chain | --fixed | --stores] followed by [baseline] candidate (--object-chain requires both builds)');
   const input=JSON.parse(readFileSync(0,'utf8'));
   const groups=plan(input.added,edges(input));
   const base=await load(args.length===2?args[0]:defaults);

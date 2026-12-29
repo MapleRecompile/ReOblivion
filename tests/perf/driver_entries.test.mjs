@@ -45,12 +45,15 @@ test('report the first mismatch in every differing guest page',()=>{
 test('reject changed stack provenance or REP boundaries before loading Wasm',()=>{
   const path=fileURLToPath(new URL('../../tools/perf/driver_entries.mjs',import.meta.url));
   const pins=JSON.parse(readFileSync(new URL('../../tools/perf/dispatch_builds.json',import.meta.url)));
-  const usage=/expected \[--route \| --fixed \| --stores\] followed by \[baseline\] candidate/;
+  const usage=/expected \[--route \| --object-chain \| --fixed \| --stores\] followed by \[baseline\] candidate/;
   for(const [baseline,pattern,args=[]] of [['unverified',/stack-single arena inventory/],
                                           [pins['stack-single'],/changed arena inventory/],
                                           [pins['stack-single'],/changed arena inventory/,['--route']],
                                           [pins['stack-single'],/changed arena inventory/,['--fixed']],
                                           [pins['stack-single'],/changed arena inventory/,['--stores']],
+                                          [pins['stack-single'],usage,['--object-chain']],
+                                          [pins['stack-single'],usage,['--object-chain','--route']],
+                                          [pins['stack-single'],/changed arena inventory/,['--object-chain','missing-base']],
                                           [pins['stack-single'],usage,['--route','--route']],
                                           [pins['stack-single'],usage,['--fixed','--route']],
                                           [pins['stack-single'],usage,['--stores','--fixed']]]) {
