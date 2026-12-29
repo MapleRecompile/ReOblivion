@@ -14,9 +14,25 @@ class ApproachRecords(unittest.TestCase):
         cls.reports={p:json.loads((REPORT/f'approach-{p}-120s-1920x1080-{LEAN_COLD[:12]}-local.json').read_bytes())
                      for p in ('control','distance')}
 
+        cls.resident=json.loads((REPORT/f'resident-distance-120s-1920x1080-{LEAN_COLD[:12]}-local.json').read_bytes())
+
+    def test_resident_distance_replay(self):
+        from tools.perf import frame_budget,stability
+        trial=self.resident
+        result=camera_match.compare(self.reports['distance'],trial)
+        self.assertTrue(result['comparable'],result['reasons'])
+        self.assertEqual(result['presets'],['distance','distance'])
+        self.assertEqual(len(result['xy']),5)
+        rows=trial['reload']['soak']
+        budget=frame_budget.budget(rows)
+        self.assertEqual((budget['received'],budget['pageReceipts']['maxBytes']),(12999451,720896))
+        self.assertEqual(stability.analyze(trial)['metrics']['worst10sFps'],[51.8,51.8])
+        slow=[r for w in rows[1:] for r in w['demand']['rows'] if r[1]>100000]
+        self.assertEqual(slow,[[5520,239601,0,600,0,0,0,0]])
+
     def test_approach_is_separate_from_the_timing_windows(self):
-        for preset,data in self.reports.items():
-            with self.subTest(preset=preset):
+        for preset,data in [*self.reports.items(),('distance',self.resident)]:
+            with self.subTest(preset=preset,resident=data is self.resident):
                 game=data['reload']
                 rows=game['soak']
                 self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)

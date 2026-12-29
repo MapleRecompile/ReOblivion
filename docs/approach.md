@@ -65,3 +65,34 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.stability reports/tes4-1.0.228-cb6aa2fb/approach-control-120s-1920x1080-76eefdad55d6-local.json reports/tes4-1.0.228-cb6aa2fb/approach-distance-120s-1920x1080-76eefdad55d6-local.json
 .venv/bin/python -B -m unittest tests.test_stability
 ```
+
+## 短视距档复测
+
+[本轮记录](../reports/tes4-1.0.228-cb6aa2fb/resident-distance-120s-1920x1080-76eefdad55d6-local.json)和[前次记录](../reports/tes4-1.0.228-cb6aa2fb/approach-distance-120s-1920x1080-76eefdad55d6-local.json)都使用 Chrome 159、1920×1080、精简引擎 `76eefdad55d6` 和相同存档。新一轮启动时已包含[保留同次读取的已缓存页](page-worker.md#跨页读取时保留本次范围内的缓存页)和[纹理登记去重](merge-passes.md#同一编码器内重复采样的纹理)。随后提交的串行等待期间复用刚完成的在途页只做了自动化测试。两次运行各自独立启动，五个检查点朝向一致，最大水平偏差 1.773。画质仍为[短视距](reduced-graphics.md#短视距)，没有启用热区参数实验。
+
+| 120 秒室外转镜 | 前次 | 本轮 |
+| --- | ---: | ---: |
+| 平均 FPS | 52.79 | 53.74 |
+| 最低连续 10 秒 FPS | 51.2 | 51.8 |
+| P99 帧耗 ms | 28.50 | 27.20 |
+| 最慢 1% FPS | 22.24 | 24.57 |
+| 超过 16.67 ms | 6,320 / 6,336 | 6,319 / 6,450 |
+| 超过 50 ms | 16 | 12 |
+| 最长帧 ms | 263.901 | 239.601 |
+| 音乐欠载 | 0 | 0 |
+| 计时段游戏侧收页 B | 15,335,424 | 12,999,451 |
+| 单帧最多收页 KiB | 640 | 704 |
+| 含读档准备的游戏侧累计收页 B | 230,376,001 | 232,496,476 |
+
+平均帧率相差 0.95 FPS。各跑一次且同时改变了多个因素，无法从这组数字确定某项优化的收益。计时段内只有音乐与音效页交付。该段总量下降，但单帧峰值与包含准备阶段的总量上升。交付量包括底层缓存命中，不能据此认定网络流量下降。音乐最低提前量 2,700 ms，自动化运行未试听。
+
+本轮四项稳定性门槛均未通过。平均每帧等待 0.071 ms，主动让出 0.122 ms。即使全部扣除，平均仍需 18.415 ms，离 60 FPS 还差 1.749 ms。约 102.51 秒结束的第 5,520 个间隔耗时 239.601 ms，其中等待为 0，主动让出 0.600 ms，绘制 376 次，收页 0 B。已记录的等待无法解释这次停顿。下一轮应在同一路线的 95 至 110 秒同步采样游戏线程、宿主回调和 GPU 完成时间。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.approach --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-cold-lean/candidate --output build/resident-distance.json --sha256 76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822 --seconds 120 --preset distance
+.venv/bin/python -B -m tools.perf.camera_match reports/tes4-1.0.228-cb6aa2fb/approach-distance-120s-1920x1080-76eefdad55d6-local.json build/resident-distance.json
+.venv/bin/python -B -m tools.perf.stability build/resident-distance.json
+.venv/bin/python -B -m tools.perf.frame_budget build/resident-distance.json
+.venv/bin/python -B -m unittest tests.test_approach_records
+```
