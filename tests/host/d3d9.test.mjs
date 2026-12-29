@@ -986,6 +986,29 @@ test('texture bindings retain managed storage, reject incompatible pools and dro
   assert.equal(heap.stats().used,0);
 });
 
+test('Reset releases sparse texture slots in binding order after a rebind',()=>{
+  const {dev,texture,target,get,call,stats}=textureFixture(),released=[];
+  let serial=0;
+  target.createTexture=()=>{
+    const id=++serial;
+    return {upload(){},destroy(){released.push(id);}};
+  };
+  const handles=[];
+  for (const stage of [15,2,0]) {
+    assert.equal(texture(),0);
+    const ptr=get(out+4);
+    handles.push(ptr);
+    assert.equal(dev(65,stage,ptr),0);
+  }
+  assert.equal(dev(65,2,0),0);
+  assert.equal(dev(65,2,handles[1]),0);
+  for (const ptr of handles) assert.equal(call(ptr,2,[]).eax,0);
+  assert.deepEqual(released,[]);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(released,[1,3,2]);
+  assert.equal(stats().live,0);
+});
+
 test('fixed texture sampling validates stage and lock state and restores evicted mips once',()=>{
   const {target,call,dev,get,stats,guest}=bufferFixture();
   let creates=0,uploads=0;

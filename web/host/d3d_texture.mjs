@@ -19,27 +19,32 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   com.define(cube,'812ff3ff53d93a47922393d652aba93f',[...methods.slice(0,15),
     ['GetCubeMapSurface',4],['LockRect',6],['UnlockRect',3],['AddDirtyRect',3]],base);
   const {guest,get,put,span,retain,drop}=com;
-  const resources=new Map(),renderViews=new Map(),cpuViews=new Map(),bindings=new Map();
+  const resources=new Map(),renderViews=new Map(),cpuViews=new Map();
+  // Index the 16 pixel samplers directly on every draw. Keep binding order
+  // separately so Reset and device teardown release resources as before.
+  const bindings=new Array(16).fill(null),active=new Set();
   function release(row) {
     if (--row.refs===0) row.dispose();
   }
   function bind(stage,ptr) {
-    if (stage>=16) return invalid;
-    const old=bindings.get(stage),next=resources.get(ptr);
+    if (!Number.isInteger(stage) || stage<0 || stage>=bindings.length) return invalid;
+    const old=bindings[stage],next=resources.get(ptr);
     if (ptr && (!next?.external || next.pool===2)) return invalid;
     if (next) {
       next.refs++;
-      bindings.set(stage,next);
-    } else bindings.delete(stage);
+      if (!old) active.add(stage);
+    } else if (old) active.delete(stage);
+    bindings[stage]=next??null;
     if (old) release(old);
     return 0;
   }
   function clearBindings() {
-    for (const row of bindings.values()) release(row);
-    bindings.clear();
+    for (const stage of active) release(bindings[stage]);
+    active.clear();
+    bindings.fill(null);
   }
   function sample(stage) {
-    const row=bindings.get(stage);
+    const row=bindings[stage];
     if (!row) return null;
     if (row.locks || (row.copy && !row.copy.ensure())) return false;
     return row.sample();
@@ -295,7 +300,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,createCube,createOffscreen,readTarget,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
+  return {create,createCube,createOffscreen,readTarget,copySurface,evict,bind,clearBindings,sample,bound:stage=>!!bindings[stage],renderView:ptr=>renderViews.get(ptr),
     hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }
