@@ -3,7 +3,7 @@ import {textureLayout,region,gpuTexture} from '/texture.mjs';
 import {shaderCompiler} from '/shaders.mjs';
 import {floatLayout,programRenderer} from '/programmable.mjs';
 
-async function verify(device,batch) {
+async function verify(device,batch,mergePasses=false) {
   const translator=globalThis.D3D9ShaderPipeline;
   const compiler=shaderCompiler(translator,device);
   const draw=await (await fetch('/draw')).json();
@@ -80,14 +80,14 @@ async function verify(device,batch) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:3584,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:3840,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
     depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store',stencilLoadOp:'clear',stencilStoreOp:'store'}});
   pass.end();
   device.queue.submit([clear.finish()]);
-  const renderer=programRenderer(device,{batch});
+  const renderer=programRenderer(device,{batch,mergePasses});
   const packet={vs,ps,elements:draw.elements,stride:72,constants:banks,images,vertices:{buffer:vertices},
     indices:{buffer:indices},viewport:[0,0,width,height,0,1],offset:0,primitives:4,start:0,base:0,...state};
   if (capture) {
@@ -103,10 +103,16 @@ async function verify(device,batch) {
     const result=submit();
     if (result!==0) throw Error(result.pending);
     if (!capture) {
+      // Different views of the same target force a new pass. Preserve the
+      // stored depth and color when both passes share a command buffer.
+      if (mergePasses) target.rtv=color.createView();
+      packet.scissor=[0,0,4,4];
       if (submit()!==0) throw Error('pipeline reuse failed');
+      packet.scissor=undefined;
       // Reject a nearer fragment, then draw farther away. The latter
       // can only reach the color buffer if discard also preserved depth.
-      renderer.flush();
+      sample(3584);
+      if (mergePasses && renderer.stats().submissions!==1) throw Error('expected two passes in one submission');
       const reset=device.createCommandEncoder();
       reset.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
         clearValue:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:target.dsv,
@@ -189,6 +195,7 @@ async function verify(device,batch) {
       if (submit()!==0) throw Error('additive draw failed');
       sample(1536);
       packet.viewport[5]=1;
+      if (mergePasses) target.rtv=color.createView();
       if (submit()!==0) throw Error('equal-depth draw failed');
       sample(1280);
       packet.compare=4;
@@ -280,7 +287,7 @@ async function verify(device,batch) {
   device.queue.submit([enc.finish()]);
   await output.mapAsync(GPUMapMode.READ);
   const pixels=new DataView(output.getMappedRange());
-  const result={layout,center:pixels.getUint32(0,true).toString(16),
+  const result={layout,storedCenter:pixels.getUint32(3584,true).toString(16),center:pixels.getUint32(0,true).toString(16),
     outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
     listCenter:pixels.getUint32(1024,true).toString(16),
@@ -301,7 +308,9 @@ try {
   const result=await verify(device,false);
   const batched=await verify(device,true);
   if (JSON.stringify(batched)!==JSON.stringify(result)) throw Error('batched shader readback mismatch');
-  result.batchMatched=true;
+  const merged=await verify(device,true,true);
+  if (JSON.stringify(merged)!==JSON.stringify(result)) throw Error('merged shader readback mismatch');
+  result.batchMatched=result.mergeMatched=true;
   const error=await device.popErrorScope();
   if (error) throw Error(error.message);
   postMessage(result);
