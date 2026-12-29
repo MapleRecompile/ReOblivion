@@ -4,7 +4,7 @@ import {musicOutput} from '../../web/music.mjs';
 
 // Check scheduling independently of browser decoder latency. The WebCodecs
 // acceptance route separately tests real frames from the mounted image.
-function fixture(t,destination,defer=false) {
+function fixture(t,destination,defer=false,frame={}) {
   const pending=[];
   function decode(count=pending.length) {
     assert.ok(count<=pending.length);
@@ -15,7 +15,7 @@ function fixture(t,destination,defer=false) {
     configure(config) {assert.equal(config.codec,'mp3');}
     decode() {
       const send=()=>this.output({sampleRate:44100,numberOfChannels:2,numberOfFrames:1152,
-        copyTo(dst){dst.fill(0.25);},close(){}});
+        copyTo(dst){dst.fill(0.25);},close(){},...frame});
       if (defer) pending.push(send);
       else send();
     }
@@ -41,6 +41,52 @@ function fixture(t,destination,defer=false) {
   const packet=n=>new Uint8Array(626*n);
   signal('open',{volume:0});
   return {ctx,mixer,sources,signal,packet,decode};
+}
+
+test('decoded stereo samples keep their sign, channel and full peak across packet tails',async t=>{
+  const planes=[Float32Array.of(0,-0,0.25,-0.75),Float32Array.of(-1.5,0,0,0.5)];
+  let closed=0;
+  const {ctx,mixer,signal,packet}=fixture(t,undefined,false,{
+    copyTo(dst,{planeIndex,format}){
+      assert.equal(format,'f32-planar');
+      dst.fill(0);
+      dst.set(planes[planeIndex]);
+    },
+    close(){closed++;}
+  });
+  const copies=[];
+  ctx.createBuffer=(channels,n,rate)=>({duration:n/rate,
+    copyToChannel(data,c){copies.push([c,data.slice()]);}});
+  signal('data',{bytes:packet(13),start:0});
+  const stats=await mixer.finish();
+  assert.equal(closed,13);
+  assert.equal(stats.decoded,13*1152);
+  assert.equal(stats.nonzero,13*4);
+  assert.equal(stats.peak,1.5);
+  assert.deepEqual(copies.map(([c,d])=>[c,d.length]),[[0,13824],[1,13824],[0,1152],[1,1152]]);
+  for (const [c,data] of copies) {
+    const expected=new Float32Array(data.length);
+    for (let i=0;i<data.length;i+=1152) expected.set(planes[c],i);
+    assert.deepEqual(data,expected);
+  }
+  signal('close');
+});
+
+for (const invalid of [NaN,Infinity,-Infinity]) {
+  test('reject '+invalid+' with only the valid stereo prefix counted',async t=>{
+    let closed=0;
+    const {mixer,signal,packet,sources}=fixture(t,undefined,false,{
+      copyTo(dst,{planeIndex}){dst.set(planeIndex?[0,-0.75,invalid,1]:[0.25,0,-0]);},
+      close(){closed++;}
+    });
+    signal('run');
+    signal('data',{bytes:packet(1),start:0});
+    await assert.rejects(mixer.finish(),/invalid music sample/);
+    const {decoded,nonzero,peak}=mixer.stats();
+    assert.deepEqual({decoded,nonzero,peak,closed},{decoded:0,nonzero:2,peak:0.75,closed:1});
+    assert.equal(sources.length,0);
+    mixer.close();
+  });
 }
 
 test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{

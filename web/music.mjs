@@ -76,11 +76,16 @@ export function musicOutput(context,destination=context?.destination) {
         for (let c=0;c<2;c++) {
           const dst=(c?right:left).subarray(used,used+frameSamples);
           frame.copyTo(dst,{planeIndex:c,format:'f32-planar'});
-          for (const x of dst) {
-            if (!Number.isFinite(x)) throw Error('invalid music sample');
-            if (x) stats.nonzero++;
-            stats.peak=Math.max(stats.peak,Math.abs(x));
+          // Accumulate per plane, retaining the valid prefix on decoder errors.
+          let peak=stats.peak,nonzero=stats.nonzero,i=0;
+          for (;i<dst.length;i++) {
+            const x=dst[i];
+            if (!Number.isFinite(x)) break;
+            if (x) nonzero++;
+            peak=Math.max(peak,Math.abs(x));
           }
+          stats.peak=peak;stats.nonzero=nonzero;
+          if (i!==dst.length) throw Error('invalid music sample');
         }
         used+=frameSamples;decoded+=frameSamples;stats.decoded+=frameSamples;
         // Release every complete packet, even with onended callbacks
