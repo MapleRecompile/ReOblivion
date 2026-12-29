@@ -98,3 +98,44 @@ node --test tests/host/{program_cache,programmable,trace_program}.test.mjs
 ```
 
 [队列字节复核](../tests/perf/program_uniforms.test.mjs)在每次绘制时独立保存预期的 784 字节顶点常量和 192 字节像素常量，提交时才从模拟设备的上传结果和实际绑定偏移中取值比较。30,377 条绘制、两个阶段均通过，期间多次回绕。此项复核运行在独立测试进程，不进入上述计时。
+
+## 室外常量布局与绘制准备
+
+在原版 1.0.228 上使用查表引擎和数学批处理。[两个 30 秒窗口](../reports/tes4-1.0.228-cb6aa2fb/uniform-profile-1920x1080-e498f94dc7f1-local.json)合计 1,121 个帧间隔、936,672 次可编程绘制。[探针](../tools/perf/uniform_profile.py)按布局累计相同、长度变化和首个不同字的位置，不保存常量值。探针会增加 CPU 开销，本轮只看分布。
+
+| 阶段 | 每窗布局数 | 与上次内容相同 | 平均比较的 32 位字 | DEF 总数 | 只有一个 DEF 的绘制 |
+|---|---:|---:|---:|---:|---:|
+| 顶点 | 14 | 272,027 | 53.1 | 1,036,039 | 798,621 |
+| 像素 | 21 | 596,997 | 27.3 | 885,439 | 783,423 |
+
+两阶段每次都有 16 字节整数和 16 字节布尔寄存器，原写法累计调用 3,746,688 次 `subarray`。新写法只缓存每个暂存区最后使用的源视图和前缀，源对象或长度改变时重取，每次照常复制最新数据。所有观测到的 DEF 值均为四元素普通数组，逐项写入浮点视图。类型化数组、特殊长度和越界继续交给 `set` 处理。测试覆盖[寄存器原地写入、换偏移和长度](../tests/host/program_cache.test.mjs)、[浮点默认值与别名](../tests/host/float_defaults.test.mjs)和[批次回绕后的逐条上传字节](../tests/perf/program_uniforms.test.mjs)。
+
+### 回放与双序对照
+
+用上面的 30,377 次绘制夹具、固定采样器和交替顺序。每行独立比较，三列中位数分别求取。最后一行保持每阶段上传总量不变，缩减浮点区以容纳整数和布尔区。前几行用于测试不同 DEF 密度，未模拟整数和布尔区。
+
+| 改动 | VS/PS 的 DEF 数 | 原 CPU ms | 新 CPU ms | 配对变化 | 更快进程 |
+|---|---|---:|---:|---:|---:|
+| 四值 DEF 直接写入 | 0/0 | 17.789 | 17.660 | +0.17% | 3/6 |
+| 同上 | 3/1 | 21.681 | 19.051 | −11.78% | 6/6 |
+| 同上 | 6/3 | 26.497 | 19.364 | −26.23% | 6/6 |
+| 复用整数和布尔视图 | 1/1 | 24.773 | 21.329 | −14.36% | 8/8 |
+
+[Chrome 159 同实例对照](../reports/tes4-1.0.228-cb6aa2fb/gpu-preparation-1920x1080-e498f94dc7f1-local.json)使用 `6fc02278`。B 同时启用[对象编号复用](gpu-pipeline-ids.md)、多流槽位掩码和 DEF 直接写入。A 仍更新最近对象的引用，但强制走旧查询、旧多流筛选与旧 DEF 写入。两侧共用设备和管线，均未启用后加的整数和布尔视图复用。每窗前 32 帧预热，舍弃末尾不完整的组，所有帧的两侧绘制次数均与切换序列吻合。
+
+| 顺序 | 组数 | B 更快的组数 | 每组 A−B 中位数 ms/帧 | A/B 的 P95 ms |
+|---|---:|---:|---:|---:|
+| ABBABAAB | 86 | 40 | −0.2125 | 52.7 / 53.4 |
+| BAABABBA | 93 | 49 | +0.0250 | 52.0 / 52.7 |
+
+两窗收益方向不同，两窗 B 的 P95 都略高。这组结果无法证明三项改动提升了整机帧率。不能将回放节省比例乘到帧时间上。音乐欠载为零。
+
+复测时按[查表构建说明](lookup-batch.md)准备引擎。视图对照的 `$base` 取 `6fc02278` 的 `web/gpu`，候选取 `8955e836`。浮点写入对照分别取 `bfb1507b` 和 `4740f0c6`，省去 `--registers` 并替换 DEF 数量。以下浏览器命令各需新的输出文件。当前版本的双序测试会在两侧都复用整数和布尔视图，复现表中版本请用 `6fc02278`。
+
+```sh
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands --defaults=1,1 --registers
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.uniform_profile --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/uniform-profile.json
+.venv/bin/python -m tools.perf.gpu_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/gpu-preparation.json
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/draw-time.json --math --timing
+```
