@@ -44,6 +44,32 @@ def partition(row, marks, lookups):
                 longest=max(gaps, key=lambda g:g['us'], default=None))
 
 
+def burst_bound(samples):
+    """Erase every marked frame and all frames spanned by an open phase."""
+    times = [r[0] for w in samples[1:] for r in w['frameRows']]
+    frames = [event[0] for w in samples[1:] for event in w['phases']]
+    require(frames and 1 <= min(frames) <= max(frames) <= len(times), 'invalid burst bounds')
+    marked = set(frames)
+    starts = {}
+    for w in samples[1:]:
+        for frame, _, marks in w['phases']:
+            for _, kind, *_ in marks:
+                if kind % 2:
+                    starts[kind] = frame
+                else:
+                    marked.update(range(starts.pop(kind-1), frame+1))
+    require(not starts, 'incomplete phase in bound')
+    kept = [t for i, t in enumerate(times, 1) if i not in marked]
+    # Durations were rounded up. Subtract a further microsecond from
+    # every remaining interval, while keeping ALL frames in the numerator.
+    remaining = sum(kept)-len(kept)
+    require(remaining > 0, 'no time outside burst')
+    return dict(first=min(marked), last=max(marked), frames=len(marked),
+                spanMs=(sum(times)-sum(kept))/1000,
+                outsideFps=len(kept)*1e6/sum(kept),
+                optimisticFps=len(times)*1e6/remaining)
+
+
 def analyze(data, *, land_off):
     with view_trial.configuration() if land_off else nullcontext():
         view_trial.verify(data, True)
@@ -53,7 +79,8 @@ def analyze(data, *, land_off):
     for window in data['reload']['soak']:
         for frame, lookups, marks in window['phases']:
             if frame == row['frame']:
-                return dict(first=partition(row, marks, lookups), stability=score)
+                return dict(first=partition(row, marks, lookups), stability=score,
+                            bound=burst_bound(data['reload']['soak']))
     raise ValueError('missing first search')
 
 

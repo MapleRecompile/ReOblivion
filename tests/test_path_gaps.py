@@ -31,3 +31,19 @@ class PathGaps(unittest.TestCase):
         data['pathPhases']['firstSearch']['parts']['outside'][0] -= 1
         with self.assertRaises(ValueError):
             path_gaps.analyze(data, land_off=True)
+
+    def test_burst_bound_includes_unmarked_frames_and_crosses_checkpoints(self):
+        def window(times, marks):
+            return dict(frameRows=[[t, 1, 0, 0] for t in times], phases=[[n, 0, []] for n in marks])
+        first = window([20001, 20000], [2])
+        second = window([30000, 10000, 30001], [4])
+        self.assertEqual(path_gaps.burst_bound([{}, first, second])['frames'], 2)
+        first['phases'][0][2] = [[0, 3, 5, 0, 0]]
+        second['phases'][0][2] = [[0, 4, 5, 0, 0]]
+        result = path_gaps.burst_bound([{}, first, second])
+        self.assertEqual(result['optimisticFps'], 100)
+        self.assertEqual(result['spanMs'], 60)
+        self.assertEqual(result['frames'], 3)
+        self.assertLess(result['outsideFps'], 40)
+        with self.assertRaises(ValueError):
+            path_gaps.burst_bound([{}, window([10, 15], [1, 2])])
