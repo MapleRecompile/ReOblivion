@@ -8,7 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -18,7 +18,7 @@ class CompactGraphics(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
-            probe.check_graphics(get,host,enabled)
+            probe.check_graphics(get,host,enabled,async_music=async_music)
 
     def test_submissions_match_the_served_profile_in_both_modes(self):
         self.run_probe(False,{})
@@ -41,13 +41,38 @@ class CompactGraphics(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'changed'):
                 self.run_probe(True,{'mergePasses':True},path)
 
-    def test_cli_combines_merge_with_the_existing_inline_player(self):
-        for enabled in (False,True):
+    def test_async_music_requires_true_or_absence(self):
+        self.run_probe(False,{'asyncMusicStart':True},async_music=True)
+        with self.assertRaisesRegex(ValueError,'music start policy'):
+            self.run_probe(False,{},async_music=True)
+        for flag in (None,False,True,1,'true'):
+            with self.assertRaisesRegex(ValueError,'music start policy'):
+                self.run_probe(False,{'asyncMusicStart':flag})
+            if flag is not True:
+                with self.assertRaisesRegex(ValueError,'music start policy'):
+                    self.run_probe(False,{'asyncMusicStart':flag},async_music=True)
+
+    def test_cli_combines_merge_and_async_music_with_the_existing_inline_player(self):
+        for enabled,music in ((False,False),(True,False),(False,True),(True,True)):
             args=['probe','--inline-math','--build','candidate']
             if enabled:
                 args.append('--merge-passes')
+            if music:
+                args.append('--async-music')
             with patch('sys.argv',args),patch('builtins.print'),patch.object(probe,'check',return_value={}) as check:
                 probe.main()
             self.assertIs(check.call_args.kwargs['merge_passes'],enabled)
+            self.assertIs(check.call_args.kwargs['async_music'],music)
             self.assertIs(check.call_args.kwargs['inline'],True)
             self.assertEqual(check.call_args.kwargs['reuse'],Path('candidate'))
+
+    def test_probe_forwards_async_music_to_the_launcher_only_on_request(self):
+        for enabled in (False,True):
+            with patch.object(probe.socket,'socket') as socket, \
+                    patch.object(probe.subprocess,'Popen',side_effect=RuntimeError('mock launch')) as launch:
+                socket.return_value.__enter__.return_value.getsockname.return_value=('127.0.0.1',1234)
+                with self.assertRaisesRegex(RuntimeError,'mock launch'):
+                    probe.check(inline=True,merge_passes=True,async_music=enabled)
+                command=launch.call_args.args[0]
+                self.assertEqual(command.count('--async-music'),int(enabled))
+                self.assertIn('--merge-passes',command)

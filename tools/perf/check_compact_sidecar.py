@@ -110,11 +110,13 @@ test('compact worker submission order',async t=>{
 """
 
 
-def check_graphics(get,host,merge_passes):
+def check_graphics(get,host,merge_passes,*,async_music=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
     require(profile.get('mergePasses') is True if merge_passes else 'mergePasses' not in profile,
             'wrong render pass policy')
+    require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
+            'wrong music start policy')
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
     options='{batch:true,mergePasses:mergePasses===true}'
@@ -136,7 +138,7 @@ def check_graphics(get,host,merge_passes):
 
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
-          reuse=None,states=False,inline=False,planes=False,merge_passes=False):
+          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False):
     inline=inline or planes
     states=states or inline
     scan=scan or states
@@ -165,6 +167,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--continuous')
     if merge_passes:
         cmd.append('--merge-passes')
+    if async_music:
+        cmd.append('--async-music')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan
@@ -211,7 +215,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
-                check_graphics(get,host,merge_passes)
+                check_graphics(get,host,merge_passes,async_music=async_music)
                 for name in ('runtime', 'startup', 'locals'):
                     path = 'web/host/' + name + '.mjs'
                     data = get('/' + path)
@@ -245,6 +249,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     result=dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
     if merge_passes:
         result['mergePasses']=True
+    if async_music:
+        result['asyncMusicStart']=True
     return result
 
 
@@ -257,7 +263,8 @@ def main():
     args=parser.parse_args()
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
-                           constants=args.constants,math=args.math,reuse=args.build,merge_passes=args.merge_passes)))
+                           constants=args.constants,math=args.math,reuse=args.build,
+                           merge_passes=args.merge_passes,async_music=args.async_music)))
 
 
 if __name__ == '__main__':

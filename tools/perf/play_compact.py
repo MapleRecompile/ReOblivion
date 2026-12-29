@@ -38,6 +38,8 @@ def add_modes(parser,*,allow_scan=False):
     if allow_scan:
         parser.add_argument('--merge-passes',action='store_true',
                             help='submit compatible WebGPU render passes together')
+        parser.add_argument('--async-music',action='store_true',
+                            help='start music asynchronously during play')
         mode.add_argument('--planes',action='store_true',
                           help='merge bounded frustum plane loops (implies --inline-math)')
         mode.add_argument('--inline-math',action='store_true',
@@ -128,7 +130,7 @@ def scan_objects(trial,*,planes=False):
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               merge_passes=False):
+               merge_passes=False,async_music=False):
     inline=inline or planes
     scan=scan or states or inline
     digest=engine_hash(virtual,lookup,setters,scan,planes=planes)
@@ -162,6 +164,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
+        env.pop('REOBLIVION_PLAY_ASYNC_MUSIC',None)
+        if async_music:
+            env['REOBLIVION_PLAY_ASYNC_MUSIC']='1'
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
         if sidecar or continuous or constants or math or scan:
             try:
@@ -190,7 +195,7 @@ def main():
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
-                    math=args.math,merge_passes=args.merge_passes) as env:
+                    math=args.math,merge_passes=args.merge_passes,async_music=args.async_music) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
