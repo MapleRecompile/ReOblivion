@@ -44,6 +44,12 @@
 
 若换曲时画面卡住，可再加 [`--async-music`](docs/audio-starvation.md#可选的异步首包)。原版音乐等待首包时游戏可以继续执行，替换音乐的 Mod 保留原处理方式。两个选项可独立使用，均默认关闭。
 
+要试用 [Wasm 临界区缓存](docs/lock-cache.md)，把 `--inline-math` 换成 `--lock-cache`。同实例对照每帧约省 0.36–0.43 ms，反序最慢 1% 有回退，默认关闭。下列组合在本机原画质 1080p 室外转镜 60 秒平均 **35.34 FPS**，音乐缓冲欠载为零。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --budget balanced
+```
+
 还可以试用[视锥裁剪合并](docs/plane-scan.md#完整引擎验证)，已包含 `--inline-math`。在同实例双序对照中每帧约省 0.025 / 0.225 ms。独立 1080p 转镜为 **30.59 FPS**，保留为实验选项。从完整的数学版缓存升级，按试玩器分块实测需补充约 1.37 MB 引擎数据。
 
 ```sh
