@@ -80,6 +80,27 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.opt_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-cold-lean/candidate --output build/short-distance-trial.json --sha256 76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822 --seconds 120 --preset distance
 ```
 
+## 简化光照
+
+在本地试玩命令后加 `--reduced-lighting`，可独立使用，也可与短视距叠加。它仅在本次启动时把个人 INI 中已有的三项初始值设为 0。它们分别是 `[Display]` 的 `bDoCanopyShadowPass`、`bDoSpecularPass` 和 `[Water]` 的 `bUseWaterDepth`。树冠阴影、镜面高光和水深效果会改变。它保留远景地形，不替换着色器。保存其他设置时不会把这三个临时值写回。去掉选项再启动即可恢复个人设置。
+
+下表比较 1.0.228 的两次 1080p 户外转镜，各 120 秒。均使用短视距、后台寻路、异步音乐、合并渲染通道和精简引擎，未开启音乐页恢复优先级。五处观测的水平位置最大相差 1.31 个单位。两次采集时间和宿主代码版本不同，帧率差仅供参考。
+
+| 设置 | 绘制次数/帧 | 常量上传字节/帧 | 平均 FPS | 最慢 1% FPS | P95 / P99 ms | 最长 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [短视距](../reports/tes4-1.0.228-cb6aa2fb/path-phases-1-distance-120s-1920x1080-76eefdad55d6-local.json) | 362.35 | 397,865 | 48.79 | 20.81 | 25.0 / 32.5 | 143.2 |
+| [再加简化光照](../reports/tes4-1.0.228-cb6aa2fb/path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json) | 307.57 | 260,035 | 51.48 | 21.41 | 22.7 / 31.2 | 143.5 |
+
+每帧绘制减少约 15%，常量上传减少约 35%。简化光照后最慢十秒为 48.5 FPS，6,179 帧中仍有 6,154 帧超过 16.67 ms，超 100 ms 的帧从 1 次增至 3 次。两次音乐最低提前量分别为 2,677 和 2,699 ms，均未报告欠载。游戏 Worker 收到的资源页分别为 14,286,848 和 15,400,960 字节，这项统计不能代表 R2 网络流量。
+
+复测使用[精简引擎](cold-spike.md#本机复现)，把 `--build` 指向实际构建目录。可从 `--effects` 后删去其中一两项，单独测量各项影响。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.view_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --phases --effects canopy specular waterDepth --output build/lighting.json
+.venv/bin/python -B -m unittest tests.test_view_trial tests.test_play_compact
+```
+
 ## 离线复核
 
 可在仓库根目录运行[报告核对测试](../tests/test_reduced_records.py)与个人配置测试，无需重新启动浏览器。
