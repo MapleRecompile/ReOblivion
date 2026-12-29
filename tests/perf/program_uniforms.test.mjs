@@ -9,7 +9,7 @@ test('queued VS/PS bytes of every outdoor fixture draw with DEF counts '+default
   const ids=Uint8Array.from(trace.runs.flatMap(([id,n])=>Array(n).fill(id)));
   assert.equal(ids.length,trace.draws);
   const gpu=Buffer.alloc(1024*1024),pending=[];
-  let offsets,checked=0,wraps=0,last=0;
+  let offsets,checked=0,wraps=0,last=0,skipped=0,uploaded=0;
   function inspect({device,pass,packet}) {
     if (registers) {
       packet.constants.vs.I.fill(1);
@@ -49,7 +49,16 @@ test('queued VS/PS bytes of every outdoor fixture draw with DEF counts '+default
     };
     pass.end=()=>{offsets=undefined;end();};
     device.queue.writeBuffer=(buffer,offset,source,start,n)=>{
-      if (offset<last) wraps++;
+      if (offset<last) {
+        wraps++;
+        assert.equal(offset,0);
+        last=0;
+      }
+      assert.equal(offset,Math.ceil(last/256)*256);
+      assert.equal(start,offset);
+      assert.ok(n>0);
+      skipped+=offset-last;
+      uploaded+=n;
       last=offset+n;
       gpu.set(source.subarray(start,start+n),offset);
       writeBuffer(buffer,offset,source,start,n);
@@ -66,7 +75,9 @@ test('queued VS/PS bytes of every outdoor fixture draw with DEF counts '+default
   }
   const run=await prepareProgram('.',trace.samplers,ids,10,{vary:true,inspect,defaults,registers});
   try {
-    const {calls}=run.run();
+    const {calls,stats}=run.run();
+    assert.equal(stats.uploadBytes,uploaded);
+    assert.ok(skipped>0);
     assert.equal(checked,trace.draws);
     assert.equal(checked,calls.draw);
     assert.ok(wraps>1);

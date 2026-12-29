@@ -358,9 +358,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     if (!enc || (resource && !used.has(resource))) return;
     open?.pass.end();
     if (cursor!==uploaded) {
-      device.queue.writeBuffer(arena,uploaded,staging,uploaded,cursor-uploaded);
+      // A previous submission can end partway through an alignment unit.
+      // No subsequent uniform references the gap before its aligned offset.
+      const start=aligned(uploaded);
+      device.queue.writeBuffer(arena,start,staging,start,cursor-start);
       stats.uploads++;
-      stats.uploadBytes+=cursor-uploaded;
+      stats.uploadBytes+=cursor-start;
       uploaded=cursor;
     }
     device.queue.submit([enc.finish()]);

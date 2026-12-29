@@ -228,7 +228,9 @@ test('previous uniforms survive flush, preserve NaN bits and reset both banks on
   await draw();
   renderer.close();
   assert.deepEqual(dynamic,[[0,256],[512,256],[512,768],[1024,1280],[0,256]]);
-  assert.deepEqual(writes.map(w=>w.offset),[0,272,544,784,0]);
+  assert.deepEqual(writes.map(w=>w.offset),[0,512,768,1024,0]);
+  assert.deepEqual(writes.map(w=>w.bytes.length),[272,32,16,272,272]);
+  assert.equal(renderer.stats().uploadBytes,864);
   const values=new Uint32Array(389);
   for (const {offset,bytes} of writes) new Uint8Array(values.buffer).set(bytes,offset);
   assert.deepEqual([0,256,512,768,1024,1280].map(i=>values[i/4+3]),
