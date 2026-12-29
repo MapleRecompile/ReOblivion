@@ -1,4 +1,4 @@
-"""Pair the three draw optimizations without recreating GPU resources on a mode change."""
+"""Pair draw optimizations without recreating GPU resources on a mode change."""
 import argparse
 import json
 import os
@@ -23,7 +23,7 @@ OLD_BINDINGS="""function vertexBindings(program,buffers) {
   }"""
 
 
-def install(routes,host):
+def install(routes,host,*,include_views=False):
     paired.instrument(routes,host,60,False,True)
 
     def edit(path,changes,prefix=''):
@@ -49,6 +49,15 @@ def install(routes,host):
     for (const d of reflection.floatDefaults) floats.set(d.values,d.register*4);
   } else for (const d of reflection.floatDefaults) {'''),
         ('    stats.draws++;','    totals[+fastDraw]++;\n    stats.draws++;')])
+    if include_views:
+        # Leave views valid across transitions. B always copies current values,
+        # even when A changed the backing store or used a different length.
+        changes.extend([
+            ('  if (i) {', '''  if (!fastDraw) {
+    if (i) target.set(bank.I.subarray(0,i),f);
+    if (b) target.set(bank.B.subarray(0,b),f+i);
+  } else if (i) {'''),
+            ('  if (b) {','  if (fastDraw && b) {')])
     edit(GPU,changes,"""export let fastDraw=false;
 const totals=[0,0];
 export function chooseDraw(on) { fastDraw=on; }
@@ -82,16 +91,16 @@ def verify(samples):
     return orders
 
 
-def run(image,chrome,key,build):
+def run(image,chrome,key,build,*,include_views=False):
     require(quick_soak.digest(build/'oblivion.wasm')==LOOKUP,'unverified lookup engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         math_batch.prepare(host)
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host)):
+        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,include_views=include_views)):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
     require(data['reload']['wasmSha256']==LOOKUP,'different engine')
     data['summary'].update(orders=verify(data['reload']['soak']))
-    data.update(sidecarSha256=math_batch.DIGEST,continuousBatch=True,mathBatch=True)
+    data.update(sidecarSha256=math_batch.DIGEST,continuousBatch=True,mathBatch=True,compareRegisterViews=include_views)
     return data
 
 
@@ -101,9 +110,10 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--include-views',action='store_true',help='also switch integer and boolean register reuse')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,include_views=args.include_views)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary']['orders'])
