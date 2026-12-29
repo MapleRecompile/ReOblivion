@@ -32,7 +32,11 @@ if (trace) {
   assert.ok(Number.isSafeInteger(runLength) && runLength>=1);
   for (let i=0;i<draws;i++) sequence[i]=Math.floor(i/runLength)%stateCount;
 }
-const prepare=dir=>prepareProgram(dir,slotCounts,sequence,batch,{cpu,vary});
+const literalArgs=args.filter(x=>x.startsWith('--defaults='));
+assert.ok(literalArgs.length<=1);
+const defaults=literalArgs[0]?.slice('--defaults='.length).split(',').map(Number);
+if (defaults) assert.equal(defaults.length,2,'expected --defaults=VS,PS');
+const prepare=dir=>prepareProgram(dir,slotCounts,sequence,batch,{cpu,vary,defaults});
 const runs=[await prepare(base),await prepare(candidate)],times=[[],[]];
 const results=[];
 for (let r=-3;r<rounds;r++) {
@@ -48,4 +52,4 @@ for (let r=-3;r<rounds;r++) {
 }
 for (const run of runs) run.close();
 const medianMs=times.map(ms=>ms.sort((a,b)=>a-b)[rounds>>1]);
-console.log(JSON.stringify({rounds,draws,batch,slots,runLength,stateCount,cpu,vary,medianMs,commands:results.map(r=>r.calls)}));
+console.log(JSON.stringify({rounds,draws,batch,slots,runLength,stateCount,cpu,vary,defaults,medianMs,commands:results.map(r=>r.calls)}));
