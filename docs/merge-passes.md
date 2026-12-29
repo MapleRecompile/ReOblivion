@@ -67,3 +67,22 @@ for arg in '' '--next-pair'; do
 done
 .venv/bin/python -B -m tools.accept_graphics --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 合并提交后直接写入常量暂存区
+
+[本机双序对照](../reports/tes4-1.0.228-cb6aa2fb/gpu-direct-uniform-pair-1920x1080-ec00c32b8cf3-local.json)固定原画质 1920×1080、扫描引擎、内联数学和合并提交。保持锁缓存和异步音乐关闭。A 先打包到单独缓冲，再比较和复制。B 在长度改变，或未被着色器默认值覆盖的寄存器位样确定改变时，直接写入已预留的暂存区。无法确定时仍走 A。帧边界切换不触发额外提交。每窗去掉最初 32 帧和不完整组。
+
+| 顺序 | 每边帧数 | B 每帧直接写入均值 | B 较快组数 | 节省中位数 ms | 扣等待和让出后 ms | P99 A / B ms | 最慢 1% A / B FPS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 500 | 596.2 | 57 / 125 | −0.100 | −0.125 | 36.5 / 38.6 | 25.84 / 18.92 |
+| BAABABBA | 504 | 596.5 | 62 / 126 | −0.025 | +0.025 | 40.9 / 36.0 | 17.50 / 22.71 |
+
+合计 598,719 次直接写入。两窗 B 比 A 分别少 16、14 次绘制，提交次数分别多 6、少 7 次。音乐最低提前 2,700 ms，欠载 0。典型帧耗没有改善。保留[实验补丁](../tools/perf/direct_uniforms.patch)，仅在复测时应用到临时副本，默认试玩器不带额外检查。补丁生成结果已与测量时的两个脚本逐字节核对。
+
+[差分测试](../tests/perf/direct_uniforms.mjs)在 16、64、256 字节对齐和两种通道合并状态下，比较提交时每次绘制实际绑定的内容与上传字节，包括填充、偏移、回绕、默认常量、NaN 位样和负零。按上节准备环境并使用新输出路径。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_merge_soak tests.test_reference_tail
+.venv/bin/python -m tools.perf.merge_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/direct-pair.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --direct-uniforms
+.venv/bin/python -B -m tools.perf.reference_tail build/direct-pair.json
+```
