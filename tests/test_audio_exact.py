@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import unittest
+from unittest.mock import patch
 
 from tools.analyze.pe import ROOT
 try:
@@ -63,6 +64,16 @@ console.log(JSON.stringify(starts));
                     self.assertLessEqual(len(active), 512)
                     self.assertLessEqual(sum(active), limit)
 
+    def test_revisit_does_not_double_count_resident_pages(self):
+        sizes = {1: 10, 2: 20, 3: 40, 4: 80}
+        rows = [(10, [1, 2, 3], 2), (10, [4], 1)]
+        with patch.object(trial.codec, 'demands', return_value=(rows, set(sizes), set())):
+            result = trial.revisit({}, {1, 4, 5}, sizes)
+            self.assertEqual(result, dict(shared=2, onlyPrior=1, networkPages=[1, 2],
+                    payloadBytes=[20, 60], peakFrameBytes=[20, 60], framesAbove256KiB=[0, 0]))
+            self.assertEqual(trial.revisit({}, set(sizes), sizes)['payloadBytes'], [0, 0])
+            self.assertEqual(trial.revisit({}, set(), sizes)['payloadBytes'], [110, 140])
+
     def test_bad_demands(self):
         for group in ([0], [65537], [1]*4):
             with self.assertRaises(ValueError):
@@ -78,6 +89,14 @@ console.log(JSON.stringify(starts));
             self.assertEqual(run['overWindow1'], [over, over])
             for row in run['replays'].values():
                 self.assertEqual(row['roundedMaxMs'], row['exactMaxMs'])
+        for run, only, pages, payload, over in [
+            (packed, 75, [58, 59], [2515888, 2541100], 3),
+            (other, 60, [73, 73], [2968057, 3004161], 5),
+        ]:
+            warm = run['revisit']
+            self.assertEqual((warm['shared'], warm['onlyPrior']), (126, only))
+            self.assertEqual((warm['networkPages'], warm['payloadBytes']), (pages, payload))
+            self.assertEqual(warm['framesAbove256KiB'], [over, over])
         for row in packed['replays'].values():
             self.assertEqual(row['changedFrames'], [])
         self.assertEqual(other['replays'][5]['changedFrames'], [1654, 3197])

@@ -115,6 +115,26 @@ def analyze(data, sizes, delays=(5, 20, 40, 80, 150)):
     return result
 
 
+def revisit(data, prior, sizes):
+    """Bound network demand if the other run's touched sound pages are still readable.
+
+    Model both routes on the same delta release. Only the current read's
+    missing count is known. Enumerate which subset was absent, then discard
+    pages the other run has supplied. No latency credit for disk reads.
+    """
+    requests, touched, _ = codec.demands(data)
+    low, high = [], []
+    for frame, candidates, count in requests:
+        remaining = [p for p in candidates if p not in prior]
+        # If a cold miss could have been in either set, both choices matter.
+        low.append((frame, remaining, max(0, count-(len(candidates)-len(remaining)))))
+        high.append((frame, remaining, min(len(remaining), count)))
+    lower, upper = codec.bounds(low, sizes), codec.bounds(high, sizes)
+    return dict(shared=len(touched & prior), onlyPrior=len(prior-touched),
+                networkPages=[sum(n for _, _, n in rows) for rows in (low, high)],
+                **{k: [lower[k][0], upper[k][1]] for k in lower})
+
+
 def measure(image):
     reports = [json.loads(path.read_bytes()) for path in (DELTA, codec.DEFAULT)]
     pages = set.union(*(codec.demands(data)[1] for data in reports))
@@ -122,7 +142,11 @@ def measure(image):
         archive = _File(source, codec.SOUNDS)
         sizes = {p: len(assets.encode_sound(archive.read(p*codec.PAGE, codec.PAGE))[1])
                  for p in sorted(pages)}
-    return {path.name: analyze(data, sizes) for path, data in zip((DELTA, codec.DEFAULT), reports)}
+    results = {}
+    for path, data, other in zip((DELTA, codec.DEFAULT), reports, reversed(reports)):
+        results[path.name] = analyze(data, sizes)
+        results[path.name]['revisit'] = revisit(data, codec.demands(other)[1], sizes)
+    return results
 
 
 if __name__ == '__main__':
