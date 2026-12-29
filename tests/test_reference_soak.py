@@ -29,7 +29,7 @@ class ReferenceSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'counts'):
             trial.verify(windows)
 
-    def test_scan_changes_after_checkpoint_and_keeps_math(self):
+    def paired_code(self,states):
         paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
         routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
@@ -41,12 +41,25 @@ class ReferenceSoak(unittest.TestCase):
             for name in ('startup','locals'):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
-            trial.install(routes,host)
+            trial.install(routes,host,states=states)
         code=routes[SOAK][1]().decode()
+        subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
+        return code
+
+    def test_scan_changes_after_checkpoint_and_keeps_math(self):
+        code=self.paired_code(False)
         self.assertEqual(code.count('rt.scanBatch(trial.enabled())'),2)
         self.assertEqual(code.count('rt.mathBatch(true)'),1)
         self.assertLess(code.index('const paired=trial?.take()'),code.index('if (swapped) rt.scanBatch'))
-        subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
+
+    def test_state_switch_preserves_scan_and_math_and_follows_record(self):
+        code=self.paired_code(True)
+        self.assertEqual(code.count('rt.stateBatch(trial.enabled())'),2)
+        self.assertEqual(code.count('rt.scanBatch(true)'),1)
+        self.assertEqual(code.count('rt.mathBatch(true)'),1)
+        self.assertNotIn('rt.scanBatch(trial.enabled())',code)
+        self.assertLess(code.index('states.push('),code.index('const paired=trial?.take()'))
+        self.assertLess(code.index('states.splice(0)'),code.index('if (swapped) rt.stateBatch'))
 
     def test_standalone_uses_one_direct_import_and_reports_scan_pairs(self):
         from unittest.mock import patch
@@ -85,3 +98,30 @@ class ReferenceSoak(unittest.TestCase):
                 trial.main()
             emit.assert_called_once_with(result['summary'])
             self.assertEqual(json.loads(path.read_bytes()),result)
+
+    def test_state_trial_counts_only_new_commits_and_keeps_both_scans(self):
+        windows=samples()
+        pairs=hits=0
+        for row in windows:
+            if 'paired' in row:
+                parts=row['paired']
+                row['scanned']=[1]*len(parts['rows'])
+                row['states']=[int(parts['pattern'][i%8]=='B')*2 for i in range(len(parts['rows']))]
+                pairs+=sum(row['scanned'])
+                hits+=sum(row['states'])
+            row.update(pairs=pairs,stateHits=hits)
+        result=trial.verify(windows,states=True)
+        for order in result['states'].values():
+            self.assertEqual(order,dict(enabledFrames=4,hitFrames=4,calls=8,callsPerFrame=2))
+        states=windows[1]['states']
+        states[:2]=[2,0]
+        with self.assertRaisesRegex(ValueError,'disabled'):
+            trial.verify(windows,states=True)
+        states[:2]=[0,3]
+        with self.assertRaisesRegex(ValueError,'state counts'):
+            trial.verify(windows,states=True)
+        states[:2]=[0,2]
+        windows[1]['scanned']=[2*int(i%8 in (1,2,4,7)) for i in range(41)]
+        windows[1]['scanned'][1]+=1
+        with self.assertRaisesRegex(ValueError,'scan inactive'):
+            trial.verify(windows,states=True)

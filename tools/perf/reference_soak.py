@@ -1,4 +1,4 @@
-"""Time reference pairs in one lookup engine with math batching always active."""
+"""Time reference scans or D3D9 state batching in one math-enabled engine."""
 import argparse
 import json
 import os
@@ -11,7 +11,7 @@ from tools.perf import constant_soak,quick_soak,reference_batch,scalar_sidecar_s
 from tools.perf.play_compact import continuous_runtime
 
 
-def install(routes,host):
+def install(routes,host,*,states=False):
     paired.instrument(routes,host,60,False,True)
 
     def edit(path,changes):
@@ -26,25 +26,34 @@ def install(routes,host):
     edit('/web/host/runtime.mjs',[(marker,continuous_runtime(marker))])
     edit(paired.SAVE,[('rt.attachDisplay(target);',"""Object.defineProperty(target,'lost',{writable:false,configurable:false});
     rt.attachDisplay(target,{constantReadOnly:true});""")])
+    switch='rt.stateBatch(trial.enabled());' if states else 'rt.scanBatch(trial.enabled());'
+    setup=('rt.scanBatch(true);\n  '+switch+'\n  let lastState=rt.stateCount();\n  const states=[];'
+           if states else switch)
+    per_frame="""const currentState=rt.stateCount();
+        states.push(currentState-lastState);
+        lastState=currentState;
+        """ if states else ''
+    stats='stateHits:rt.stateCount(),' if states else ''
+    capture='states:states.splice(0),' if states else ''
     edit(paired.SOAK,[
         ('const polls=batchPoll({poll:rt.poll,pollBatch:(n,b,p)=>rt.pollBatch(n,b,p,trial.enabled())});',
          """if (!rt.continuousBatch) throw Error('missing continuous batching');
   const polls=batchPoll(rt);
   rt.mathBatch(true);
-  rt.scanBatch(trial.enabled());
+  """+setup+"""
   let startScan=rt.scanCount();
   const scanned=[];"""),
         ("return {mode:'poll',pollCalls,",
-         "return {pairs:rt.scanCount(),mathHits:rt.mathCount(),constantHits:rt.constantCount(),mode:'poll',pollCalls,"),
-        ('        if (at>=nextTurn) {',"""        const currentScan=rt.scanCount();
+         "return {"+stats+"pairs:rt.scanCount(),mathHits:rt.mathCount(),constantHits:rt.constantCount(),mode:'poll',pollCalls,"),
+        ('        if (at>=nextTurn) {','        '+per_frame+"""const currentScan=rt.scanCount();
         scanned.push(currentScan-startScan);
         startScan=currentScan;
         if (at>=nextTurn) {"""),
-        ('yieldMs:parked});','yieldMs:parked,scanned:scanned.splice(0)});'),
-        ('      swapped=false;', '      if (swapped) rt.scanBatch(trial.enabled());\n      swapped=false;')])
+        ('yieldMs:parked});','yieldMs:parked,'+capture+'scanned:scanned.splice(0)});'),
+        ('      swapped=false;', '      if (swapped) '+switch+'\n      swapped=false;')])
 
 
-def verify(samples):
+def verify(samples,*,states=False):
     orders=quick_soak.order_summaries(samples,False)
     coverage={}
     for prev,cur in zip(samples,samples[1:]):
@@ -58,12 +67,26 @@ def verify(samples):
         require(len(values)==len(rows) and all(type(x) is int and 0<=2*x<=r[1]
                 for x,r in zip(values,rows)) and sum(values)==cur['pairs']-prev['pairs']
                 and 2*sum(values)<=side,'unexpected pair counts')
-        require(all(x==0 for i,x in enumerate(values) if pattern[i%8]=='A'),'pairs in disabled frame')
+        if states:
+            counts=cur['states']
+            require(len(counts)==len(rows) and all(type(n) is int and 0<=n<=r[1]-2*x
+                    for n,x,r in zip(counts,values,rows)) and
+                    sum(counts)==cur['stateHits']-prev['stateHits'] and
+                    side+constants+math+sum(counts)<=steps,'unexpected state counts')
+            require(all(sum(v for i,v in enumerate(values) if pattern[i%8]==arm)>0
+                        for arm in 'AB'),'scan inactive in state comparison')
+            values=counts
+        require(all(x==0 for i,x in enumerate(values) if pattern[i%8]=='A'),'hit in disabled frame')
         active=[v for i,v in enumerate(values) if 32<=i<len(rows)//8*8 and pattern[i%8]=='B']
         require(len(active)==orders[pattern]['B']['n'] and active,'misaligned scan window')
-        coverage[pattern]=dict(enabledFrames=len(active),hitFrames=sum(x>0 for x in active),
-                               pairs=sum(active),pairsPerFrame=sum(active)/len(active))
-    return dict(orders=orders,scan=coverage)
+        item=dict(enabledFrames=len(active),hitFrames=sum(x>0 for x in active))
+        if states:
+            require(sum(active)>0,'state batch inactive')
+            item.update(calls=sum(active),callsPerFrame=sum(active)/len(active))
+        else:
+            item.update(pairs=sum(active),pairsPerFrame=sum(active)/len(active))
+        coverage[pattern]=item
+    return {'orders':orders,('states' if states else 'scan'):coverage}
 
 
 def standalone(routes,host):
@@ -78,18 +101,26 @@ def standalone(routes,host):
         routes[path]=(mime,lambda data=code.replace(marker,new).encode():data)
 
 
-def run(image,chrome,key,build,digest,*,timing=False):
+def run(image,chrome,key,build,digest,*,timing=False,states=False):
+    require(not (timing and states),'state trial requires paired frames')
+    module=reference_batch
+    if states:
+        from tools.perf import state_batch
+        module=state_batch
     require(digest==quick_soak.digest(build/'oblivion.wasm'),'unexpected engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
-        reference_batch.prepare(host)
-        start=standalone if timing else install
+        module.prepare(host)
+        def start(routes,*_):
+            if timing:
+                return standalone(routes,host)
+            install(routes,host,states=states)
         checked=quick_soak.checked_wasm
         late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
         def validate(path,paired):
             require(not paired and path==build,'expected single run')
             return checked(path,late)
-        with patch.object(quick_soak,'seed',lambda routes,*_:start(routes,host)), \
+        with patch.object(quick_soak,'seed',start), \
                 patch.object(quick_soak,'checked_wasm',validate):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
     require(data['reload']['wasmSha256']==digest,'changed reference engine')
@@ -100,9 +131,11 @@ def run(image,chrome,key,build,digest,*,timing=False):
             require(min(calls,constants,math)>0 and
                     2*calls+constants+math<=after['pollTurns']-before['pollTurns'],'bad scan progress')
     else:
-        data['summary'].update(verify(samples))
-    data.update(sidecarSha256=reference_batch.DIGEST,continuousBatch=True,mathBatch=True,
-                scanModes='on' if timing else {'A':'off','B':'on'})
+        data['summary'].update(verify(samples,states=states))
+    if states:
+        data['stateModes']={'A':'off','B':'on'}
+    data.update(sidecarSha256=module.DIGEST,continuousBatch=True,mathBatch=True,
+                scanModes='on' if timing or states else {'A':'off','B':'on'})
     return data
 
 
@@ -114,13 +147,16 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
-    cli.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
+    modes=cli.add_mutually_exclusive_group()
+    modes.add_argument('--states',action='store_true',help='alternate D3D state batching with scan always on')
+    modes.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,timing=args.timing)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
+             timing=args.timing,states=args.states)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['scan'])
+    print(data['summary'] if args.timing else data['summary']['states' if args.states else 'scan'])
 
 
 if __name__=='__main__':
