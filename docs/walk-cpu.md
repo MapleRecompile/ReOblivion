@@ -427,3 +427,25 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.soak_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --resolution 1920x1080 --output build/soak-cpu-hd.json
 ```
+
+## 普通帧中主热区以外的分派
+
+[筛选器](../tools/perf/ordinary_tier.py)复用[栈合并版的普通帧记录](../reports/tes4-1.0.228-cb6aa2fb/ordinary-blocks-d8300c31d256-512.json)，先核对原版 1.0.228、源映射摘要和 9,042 个已加速译块。仅用前窗决定门槛内的候选地址，再看后窗 394 帧的 33,596 个主区外样本。按每 512 个执行块抽一个的期望值估算每帧覆盖量。假设新分派的额外开销为零，目标每帧省 2 ms，最后一列给出每次命中平均需要节省的时间。
+
+| 前窗至少命中 | 译块 | 512 B 区 | 后窗命中 | 有同区候选后继 | 估计覆盖块/帧 | 需节省 ns/块 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 9,240 | 1,748 | 30,239 | 12,047 | 39,295 | 50.90 |
+| 2 | 5,657 | 1,404 | 26,418 | 9,659 | 34,330 | 58.26 |
+| 4 | 2,556 | 856 | 20,616 | 6,831 | 26,790 | 74.65 |
+| 8 | 926 | 400 | 14,119 | 4,260 | 18,348 | 109.01 |
+| 16 | 249 | 129 | 7,947 | 2,845 | 10,327 | 193.67 |
+| 32 | 62 | 25 | 4,667 | 1,933 | 6,065 | 329.78 |
+
+同区候选只看分支、直接跳转、顺序执行和 switch，排除调用后的返回地址。每个源样本最多计一次，未观测是否真的跳到该目标。最低门槛下，候选数已超过整个主热区，约 40% 的后窗命中有上述同区候选后继。新增代码也会占用下载、编译和指令缓存预算。
+
+建议先试门槛 4 的独立次级路由，仅在原热区未命中时进入。对照原分派，测量命中及未命中的实际开销、压缩后新增字节和 1080p 转镜帧时间。差分应覆盖精确 PC、剩余预算、上一条 PC、异常和宿主出口。当前数据来自早期 640×480 记录，不能直接套用到新版 1080p。未更改玩家构建。
+
+```sh
+.venv/bin/python -m tools.perf.ordinary_tier
+.venv/bin/python -m unittest tests.test_ordinary_tier tests.test_ordinary_blocks
+```
