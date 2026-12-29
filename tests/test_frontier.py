@@ -95,3 +95,26 @@ class Frontier(unittest.TestCase):
         self.assertEqual(window['slowest'],window['busiest'])
         self.assertEqual(peak['frame'],window['busiest']['frame'])
         self.assertEqual(window['busiest']['counts'][1],70381)
+
+    def test_release_walk_record(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,frame_budget,lock_cache,stability
+        path=REPORT/f'frontier-distance-120s-1920x1080-{frontier.LEAN_FRONTIER[:12]}-local.json'
+        trial=json.loads(path.read_bytes())
+        ref=json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        game=trial['reload']
+        self.assertEqual(game['wasmSha256'],frontier.LEAN_FRONTIER)
+        self.assertEqual(trial['sidecarSha256'],lock_cache.DIGEST)
+        exterior.check_audio(game,restart=True)
+        rows=game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertFalse(any('pathRows' in w or 'siteRows' in w for w in rows))
+        self.assertTrue(camera_match.compare(ref,trial)['comparable'])
+        metrics=stability.analyze(trial)['metrics']
+        self.assertEqual(metrics['worst10sFps'],[50.3,50.3])
+        self.assertAlmostEqual(metrics['fps'][0],52.55,places=2)
+        budget=frame_budget.budget(rows)
+        self.assertEqual((budget['intervals'],budget['received']),(6308,15925248))
+        peak=max((r for w in rows[1:] for r in w['demand']['rows']),key=lambda r:r[1])
+        self.assertEqual(peak,[5390,248400,100,300,0,0,0,0])
