@@ -25,6 +25,14 @@ function fixture(w) {
   const init=planeInputs(()=>w.enter(entry),cpu,page,r,fields,g);
   return (args,budget)=>{
     init(args);
+    if(args.resume) {
+      // Both the virtual call and the epilogue must consume one more
+      // block. Give each a known destination and a stack inside page.
+      r[4]=base+1536;
+      g.setUint32(r[3],base+1200,true);
+      g.setUint32(base+1200+0x7c,w.dynamic_base(),true);
+      g.setUint32(r[4]+(args.prefix?8:16),0x401000,true);
+    }
     if(args.prefix) {
       // Enter the same label by fallthrough. Keep both pushes and the
       // sphere argument in the compared scratch page.
@@ -47,7 +55,7 @@ function fixture(w) {
   };
 }
 const baseline=fixture(ref.w),other=fixture(trial.w);
-const summary={baseline:ref.hash,candidate:trial.hash,checks:0,hits:0,accept:0,reject:0,traps:0};
+const summary={baseline:ref.hash,candidate:trial.hash,checks:0,hits:0,accept:0,reject:0,traps:0,resumed:0};
 function compare(args,eligible=true) {
   // Increase only to the first exit or trap in the baseline. The longest
   // possible scan tests and clears all six bits (6*5 + bridge + CMP).
@@ -72,6 +80,16 @@ function compare(args,eligible=true) {
       if(trap) summary.traps++;
       else if(a.pc===accept) summary.accept++;
       else summary.reject++;
+      if(args.resume) {
+        assert.ok(end && eligible && !trap);
+        const next=baseline(args,budget+1);
+        assert.equal(next.last,a.pc);
+        assert.equal(next.pc,a.pc===accept?ref.w.dynamic_base():0x401000);
+        assert.deepEqual(other(args,budget+1),next,'resume '+key);
+        summary.hits++;
+        summary.resumed++;
+        assert.equal(trial.w.plane_count(),summary.hits);
+      }
       return a;
     }
   }
@@ -122,5 +140,11 @@ for(let offset=0;offset<4;offset++) {
   assert.equal(typeof compare({offset,watch:true},false).reason,'string');
 }
 for(let seed=1;seed<=512;seed++) compare({seed,mask:seed%64,mode:'random',offset:seed%4});
+for(const prefix of [false,true]) for(let offset=0;offset<4;offset++) {
+  compare({prefix,offset,resume:true,mode:'clear'});
+  for(let plane=0;plane<6;plane++)
+    compare({prefix,offset,resume:true,mode:'outside',plane});
+}
+assert.equal(summary.resumed,56);
 assert.ok(summary.traps && summary.hits && summary.accept && summary.reject);
 console.log(JSON.stringify(summary));
