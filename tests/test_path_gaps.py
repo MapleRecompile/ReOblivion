@@ -47,3 +47,20 @@ class PathGaps(unittest.TestCase):
         self.assertLess(result['outsideFps'], 40)
         with self.assertRaises(ValueError):
             path_gaps.burst_bound([{}, window([10, 15], [1, 2])])
+
+    def test_matching_control_and_terrain(self):
+        suffix = '1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        a, b = (json.loads((REPORT/(prefix+suffix)).read_bytes())
+                for prefix in ('path-phases-', 'path-phases-land-'))
+        result = path_gaps.view_trial.compare(a, b)
+        self.assertTrue(result['comparable'])
+        self.assertLess(result['delta']['low1Fps'], 0)
+        control = path_gaps.analyze(a, land_off=False)
+        trial = path_gaps.analyze(b, land_off=True)
+        self.assertEqual(control['first']['parts']['between'], [100500, 94398, 3778])
+        self.assertEqual(control['bound']['frames'], 81)
+        self.assertEqual(trial['bound']['frames'], 79)
+        for run in (control, trial):
+            self.assertLess(run['bound']['optimisticFps'], 52)
+        with self.assertRaises(ValueError):
+            path_gaps.view_trial.compare(b, a)
