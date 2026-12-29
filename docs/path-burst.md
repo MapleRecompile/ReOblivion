@@ -18,21 +18,51 @@
 
 打开后台寻路仍可能同步执行。提交函数在 `0x66d609` 检查标志，非零且任务状态不为 2 时可在 `0x66d629` 直接调用 `0x66c3d0`，后者经 `0x66c42b` 回到同一搜索链。判断后台分支有无生效时可同时观察这条返回链和 `0x66d662` 的后台启动路径。不可直接跳过搜索或复用别的角色的搜索表。
 
-## 临时对照
+## 本机试玩
 
-用[组合版](combined.md)的精简内联构建和同一存档。以下命令只向一次性 Worker 提供读取覆盖，保留短视距各项设置。要求模板原值为 0 或 1、实际读回指定值、没有对该键的写入。任一条件不满足则不接受成绩。
+按[本机交互试玩](../README.md#本机交互试玩)准备工具链、镜像与基础构建。在仓库根目录运行以下命令。
 
 ```sh
-.venv/bin/python -B -m unittest tests.test_path_burst
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
-for mode in 0 1; do
-  .venv/bin/python -B -m tools.perf.path_trial --background "$mode" \
-    --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
-    --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
-    --build build/fps-combined-inline-lean/candidate \
-    --sha256 7a071cbb656db39a6c135d8e68bd4eced77abda46513c26f823326f2bbfe839c \
-    --output "build/path-trial-$mode.json" || break
-done
+.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --background-pathing --lean-engine --short-distance --budget balanced
 ```
 
-本轮仅在 Node 中验证临时 VFS 读写，并用已有时序验证统计。尚未运行上述浏览器对照。比较时应检查整段最大锁命中帧、最慢帧、超过 100 ms 的帧数和角色行为，排除工作延后或寻路失败。未更改试玩默认值。
+`--background-pathing` 只对本次个人配置中已存在的寻路键生效。移除选项并重启即可恢复个人值，不需要重做存档。可单独使用，也可与短视距组合。进入游戏后标题栏会显示“后台寻路”。游戏在会话内写回该键时，以写入值为准。安装目录的配置、其他设置和原始 INI 字节保持独立。
+
+游戏使用自身的后台寻路线程。宿主仍在同一个浏览器 Worker 中协作调度这些客体线程。可能改变角色取得结果的时机。尚未验证所有 NPC 行为、战斗场景、长期任务或 Mod，暂不默认开启。
+
+## 120 秒转镜对照
+
+使用同一份 1.0.228 精简冷入口引擎、存档、锁缓存、异步音乐、合并提交和 1920×1080 短视距。两次从同一水平坐标起步，五个检查点的水平偏差最大 0.255 个游戏单位，视角一致。游戏各读取一次原值 0，分别得到 0、1，没有写回。
+
+| 项目 | [关闭](../reports/tes4-1.0.228-cb6aa2fb/path-trace-0-distance-120s-1920x1080-76eefdad55d6-local.json) | [开启](../reports/tes4-1.0.228-cb6aa2fb/path-trace-1-distance-120s-1920x1080-76eefdad55d6-local.json) |
+| --- | ---: | ---: |
+| 平均 FPS | 47.39 | 50.86 |
+| P95 / P99 帧耗 | 29.7 / 42.7 ms | 23.0 / 31.9 ms |
+| 最慢帧 | 250.4 ms | 130.5 ms |
+| 超过 50 / 100 ms 的帧数 | 34 / 5 | 18 / 2 |
+| 最忙帧锁缓存命中 | 239,644 | 74,747 |
+| 搜索进入次数，主线程 / 其他线程 | 80 / 0 | 0 / 79 |
+| 出现搜索的帧数 | 1 | 79 |
+| 运行结束时客体线程数 | 3 | 4 |
+| 音乐欠载 / 最低缓冲 | 0 / 2,696 ms | 0 / 2,667 ms |
+
+[计数器](../tools/perf/path_trace.py)在锁操作成功提交后按返回点和线程号分类。只记录经过批处理的进入操作，包括槽命中和 JS 成功处理的未命中。不能证明所有搜索都完成或结果相同。两次独立运行的负载可能不同，尤其是前 100 秒尚未出现这些搜索，不能将整段平均 FPS 差额都归因于寻路。
+
+- 关闭时，第 4,818 帧集中出现 80 次，耗时 250.401 ms。开启时，从第 5,215 到 5,293 帧，每帧出现一次，合计约 1.94 秒。第一个搜索帧仍需 130.5 ms，之后 78 帧最长 54.701 ms。两次的最慢帧均无显式文件等待。
+- 开启后仍有 6,103 / 6,105 个间隔超过 16.67 ms。两次显式等待加主动让出分别占平均每帧 0.284 和 0.237 ms。进一步提速需要降低普通帧 CPU 开销，并查清第一帧中剩余的锁访问。
+- 两轮计时期间的游戏页分别为 13,489,591 和 14,483,456 B，都是音效和音乐。计数按 Worker 收到的页面汇总，不能代替公网吞吐测试。音乐仅测缓冲计数。
+
+## 复现
+
+已有相同的完整和精简引擎时可跳过构建。计时依次运行，保持其他负载稳定。下列命令不改个人设置。另可使用 `tools.perf.path_trial` 跳过线程探针，但不能从未插桩结果推断搜索分布。
+
+```sh
+set -eo pipefail
+.venv/bin/python -B -m tools.perf.cold_spike --output build/fps-cold-spike/candidate && .venv/bin/python -B -m tools.perf.lean_engine --build build/fps-cold-spike/candidate --output build/fps-compare-lean/candidate
+.venv/bin/python -B -m unittest tests.test_path_burst
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --lock-cache --merge-passes --async-music --cold-spike --background-pathing --lean-engine --short-distance --build build/fps-cold-spike/candidate
+.venv/bin/python -B -m tools.perf.path_trace --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 0 --output build/path-trace-0.json
+.venv/bin/python -B -m tools.perf.path_trace --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/path-trace-1.json
+```
