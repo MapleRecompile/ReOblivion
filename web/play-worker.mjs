@@ -91,7 +91,12 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
-  rt.attachDisplay(target);
+  if (batchPoll===true && rt.continuousBatch && rt.constantBatch) {
+    // This display reads its device-loss flag without touching guest state.
+    // Pin the reader, not the value. Other display methods remain replaceable.
+    Object.defineProperty(target,'lost',{writable:false,configurable:false});
+    rt.attachDisplay(target,{constantReadOnly:true});
+  } else rt.attachDisplay(target);
   let swapped=false,lastYield=performance.now();
   const present=target.present;
   target.present=()=>{

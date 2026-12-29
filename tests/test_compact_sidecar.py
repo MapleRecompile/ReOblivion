@@ -69,3 +69,18 @@ class CompactSidecar(unittest.TestCase):
             """
             subprocess.run(['node', '--input-type=module', '-e', script, self.root, key, player.COMPACT, bundle, player.VIRTUAL, player.LOOKUP], check=True)
         self.assertEqual(list(self.build.iterdir()), [self.saved])
+
+    @unittest.skipUnless(shutil.which('emcc'), 'requires Emscripten clang')
+    def test_constants_are_session_local_and_imply_continuous_batches(self):
+        with player.player_env(self.saved, constants=True, lookup=True) as env:
+            key=env['REOBLIVION_PLAY_SIDECAR']
+            bundle=self.build / key.split(':')[0] / 'scalar-scripts.json'
+            runtime=json.loads(bundle.read_bytes())['runtime']
+            self.assertIn('continuousBatch:!!candidate,',runtime)
+            self.assertIn('constantCount:()=>constants',runtime)
+            self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+        self.assertFalse(bundle.exists())
+        with patch('tools.perf.constant_batch.DIGEST','invalid'):
+            with player.player_env(self.saved, constants=True) as env:
+                self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
+        self.assertEqual(list(self.build.iterdir()),[self.saved])

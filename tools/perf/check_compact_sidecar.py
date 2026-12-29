@@ -17,7 +17,7 @@ from tools.analyze.pe import ROOT, require
 from tools.perf.play_compact import SIDECAR, add_modes, engine_hash
 
 
-def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
+def check(*,virtual=False,lookup=False,continuous=False,constants=False,reuse=None):
     expected=engine_hash(virtual,lookup)
     address = '127.0.0.1'
     with socket.socket() as sock:
@@ -31,6 +31,8 @@ def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
         cmd.append('--virtual')
     if lookup:
         cmd.append('--lookup')
+    if constants:
+        cmd.append('--constants')
     if continuous:
         cmd.append('--continuous')
     if reuse:
@@ -67,7 +69,8 @@ def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
 
             require(json.loads(get('/profile'))['batchPoll'] is True, 'batch disabled')
             require(get('/web/play-worker.mjs') == (ROOT / 'web/play-worker.mjs').read_bytes(), 'worker changed')
-            require(('continuousBatch:!!candidate,' in bundle['runtime'])==continuous,'wrong cooldown')
+            require(('continuousBatch:!!candidate,' in bundle['runtime'])==(continuous or constants),'wrong cooldown')
+            require(('constantCount:()=>constants' in bundle['runtime'])==constants,'wrong constant policy')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             get('/game.wasm')
             with TemporaryDirectory() as tmp:
@@ -82,8 +85,10 @@ def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
                     (host / path).write_bytes(data)
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
                            REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
-                subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs', 'tests/perf/scalar_sidecar.mjs'],
-                               env=env, cwd=ROOT, check=True)
+                tests=['tests/perf/scalar_batch.mjs','tests/perf/scalar_sidecar.mjs']
+                if constants:
+                    tests.append('tests/perf/constant_batch.mjs')
+                subprocess.run(['node','--test',*tests],env=env,cwd=ROOT,check=True)
         finally:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGINT)
@@ -91,12 +96,17 @@ def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
     require(not session.exists(), 'private session survived shutdown')
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
-    return dict(engine=expected, sidecar=SIDECAR, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+    helper=SIDECAR
+    if constants:
+        from tools.perf.constant_batch import DIGEST
+        helper=DIGEST
+    return dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
 
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     add_modes(parser)
+    parser.add_argument('--constants',action='store_true')
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
-    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,continuous=args.continuous,reuse=args.build)))
+    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,continuous=args.continuous,constants=args.constants,reuse=args.build)))
