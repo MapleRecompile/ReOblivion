@@ -40,6 +40,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
                             help='start music asynchronously during play')
+        mode.add_argument('--lock-cache',action='store_true',
+                          help='cache four critical sections in the Wasm helper (implies --inline-math)')
         mode.add_argument('--planes',action='store_true',
                           help='merge bounded frustum plane loops (implies --inline-math)')
         mode.add_argument('--inline-math',action='store_true',
@@ -69,8 +71,10 @@ def continuous_runtime(code):
     return code.replace(marker,marker+'continuousBatch:!!candidate,')
 
 
-def helper_for(*,constants=False,math=False,scan=False,states=False,inline=False):
-    if inline:
+def helper_for(*,constants=False,math=False,scan=False,states=False,inline=False,lock_cache=False):
+    if lock_cache:
+        from tools.perf.lock_cache import prepare, DIGEST as expected
+    elif inline:
         from tools.perf.inline_math import prepare, DIGEST as expected
     elif states:
         from tools.perf.state_batch import prepare, DIGEST as expected
@@ -86,16 +90,21 @@ def helper_for(*,constants=False,math=False,scan=False,states=False,inline=False
     return prepare,expected
 
 
-def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False,states=False,inline=False,planes=False):
-    inline=inline or planes
+def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False,states=False,
+                    inline=False,planes=False,lock_cache=False):
+    require(not (planes and lock_cache),'select a single player variant')
+    inline=inline or planes or lock_cache
     states=states or inline
     scan=scan or states
-    prepare,expected=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline)
+    prepare,expected=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline,lock_cache=lock_cache)
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         binary=prepare(host)
         require(sha256(binary).hexdigest()==expected,'unverified scalar sidecar')
         scripts={name:(host/'web/host'/(name+'.mjs')).read_text() for name in ('runtime','startup','locals')}
+        if lock_cache:
+            scripts['critical']=(host/'web/host/critical.mjs').read_text()
+            require(scripts['critical'].count('function lockProvider(module)')==1,'unknown lock provider')
     if scan:
         marker='mathBatch(true);'
         require(scripts['runtime'].count(marker)==1,'unknown math activation')
@@ -106,6 +115,9 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
         if inline:
             require(scripts['runtime'].count('function inlineMathBatch(on)')==1,'unknown inline activation')
             activate+='\n    inlineMathBatch(true);'
+        if lock_cache:
+            require(scripts['runtime'].count('function lockBatch(on)')==1,'unknown lock activation')
+            activate+='\n    lockBatch(true);'
         if planes:
             activate+='\n    w.plane_select(1);'
         scripts['runtime']=scripts['runtime'].replace(marker,marker+activate)
@@ -130,8 +142,9 @@ def scan_objects(trial,*,planes=False):
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               merge_passes=False,async_music=False):
-    inline=inline or planes
+               lock_cache=False,merge_passes=False,async_music=False):
+    require(not (planes and lock_cache),'select a single player variant')
+    inline=inline or planes or lock_cache
     scan=scan or states or inline
     digest=engine_hash(virtual,lookup,setters,scan,planes=planes)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
@@ -168,10 +181,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         if async_music:
             env['REOBLIVION_PLAY_ASYNC_MUSIC']='1'
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
+        env.pop('REOBLIVION_PLAY_LOCK_CACHE',None)
         if sidecar or continuous or constants or math or scan:
             try:
-                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,
-                                                               math=math,scan=scan,states=states,inline=inline,planes=planes)
+                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(
+                    Path(folder),continuous,constants=constants,math=math,scan=scan,states=states,
+                    inline=inline,planes=planes,lock_cache=lock_cache)
+                if lock_cache:
+                    env['REOBLIVION_PLAY_LOCK_CACHE']='1'
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -195,7 +212,7 @@ def main():
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
-                    math=args.math,merge_passes=args.merge_passes,async_music=args.async_music) as env:
+                    math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

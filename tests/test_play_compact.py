@@ -142,10 +142,15 @@ class CompactPlayer(unittest.TestCase):
         self.assertNotIn('--states',common.format_help())
         self.assertNotIn('--inline-math',common.format_help())
         self.assertNotIn('--planes',common.format_help())
+        self.assertNotIn('--lock-cache',common.format_help())
         self.assertNotIn('--merge-passes',common.format_help())
         self.assertNotIn('--async-music',common.format_help())
-        local=argparse.ArgumentParser()
+        local=argparse.ArgumentParser(exit_on_error=False)
         player.add_modes(local,allow_scan=True)
+        self.assertFalse(local.parse_args([]).lock_cache)
+        for mode in ('planes','inline-math','states','scan','lookup','virtual','setters'):
+            with self.assertRaises(argparse.ArgumentError):
+                local.parse_args(['--lock-cache','--'+mode])
         self.assertTrue(local.parse_args(['--scan']).scan)
         self.assertTrue(local.parse_args(['--states']).states)
         self.assertTrue(local.parse_args(['--inline-math']).inline_math)
@@ -237,8 +242,34 @@ class CompactPlayer(unittest.TestCase):
             self.assertEqual(scripts.call_count,2)
             self.assertFalse(any((Path(tmp)/'build').iterdir()))
 
+    def test_lock_cache_uses_scan_and_sets_flag_only_after_helper_validation(self):
+        flag='REOBLIVION_PLAY_LOCK_CACHE'
+        trial=dict(latePrefix=True,objects=[dict(source='prefix.cpp',sha256=player.SCAN_PREFIX)])
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+                patch.dict(player.os.environ,{flag:'1'}),patch.object(player,'measured',return_value=trial) as measured, \
+                patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
+                patch.object(player,'private_scripts',side_effect=['locks',ValueError('bad helper'),'inline']) as scripts:
+            (Path(tmp)/'build').mkdir()
+            with self.assertRaisesRegex(ValueError,'single player variant'):
+                with player.player_env(planes=True,lock_cache=True):
+                    self.fail('accepted incompatible engines')
+            for mode,helper in [('--lock-cache','locks'),('--lock-cache',None),('--inline-math','inline')]:
+                args=['player','--build',tmp,mode,'--merge-passes','--async-music']
+                with self.subTest(helper=helper),patch('sys.argv',args):
+                    player.main()
+                    self.assertEqual(measured.call_args.args[1],player.SCAN)
+                    self.assertTrue(scripts.call_args.kwargs['inline'])
+                    self.assertEqual(scripts.call_args.kwargs['lock_cache'],mode=='--lock-cache')
+                    env=run.call_args.kwargs['env']
+                    self.assertEqual(env.get(flag),'1' if helper=='locks' else None)
+                    self.assertEqual(env.get('REOBLIVION_PLAY_SIDECAR'),helper)
+                    self.assertEqual(env['REOBLIVION_PLAY_MERGE_PASSES'],'1')
+                    self.assertEqual(env['REOBLIVION_PLAY_ASYNC_MUSIC'],'1')
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))
+
     def test_scan_private_runtime_requires_one_math_activation(self):
-        from tools.perf import reference_batch,state_batch,inline_math
+        from tools.perf import reference_batch,state_batch,inline_math,lock_cache
+        self.assertEqual(player.helper_for(lock_cache=True,inline=True),(lock_cache.prepare,lock_cache.DIGEST))
         self.assertEqual(player.helper_for(inline=True),(inline_math.prepare,inline_math.DIGEST))
         self.assertEqual(player.helper_for(states=True),(state_batch.prepare,state_batch.DIGEST))
         self.assertEqual(player.helper_for(scan=True),(reference_batch.prepare,reference_batch.DIGEST))
@@ -248,11 +279,13 @@ class CompactPlayer(unittest.TestCase):
             scripts.mkdir(parents=True)
             for name in ('runtime','locals','startup'):
                 (scripts/(name+'.mjs')).write_text(runtime if name=='runtime' else '')
+            (scripts/'critical.mjs').write_text(critical)
             return b'helper'
 
         with TemporaryDirectory() as tmp,patch.object(player,'helper_for',
                 return_value=(prepare,sha256(b'helper').hexdigest())) as helper:
             session=Path(tmp)
+            critical='unchanged'
             for copies in (0,2):
                 runtime='sidecarActive:!!candidate,'+'mathBatch(true);'*copies
                 with self.assertRaisesRegex(ValueError,'math activation'):
@@ -276,11 +309,25 @@ class CompactPlayer(unittest.TestCase):
                 with TemporaryDirectory() as other:
                     player.private_scripts(Path(other),inline=not planes,planes=planes)
                     self.assertIs(helper.call_args.kwargs['inline'],True)
-                    enhanced=json.loads((Path(other)/'scalar-scripts.json').read_bytes())['runtime']
+                    bundle=json.loads((Path(other)/'scalar-scripts.json').read_bytes())
+                    self.assertNotIn('critical',bundle)
+                    enhanced=bundle['runtime']
                     for name in ('scan','state','math','inlineMath'):
                         self.assertEqual(enhanced.count(name+'Batch(true);'),1)
                     self.assertEqual(enhanced.count('w.plane_select(1);'),int(planes))
                     self.assertIn('continuousBatch:!!candidate,',enhanced)
+            with self.assertRaisesRegex(ValueError,'lock provider'):
+                player.private_scripts(session,lock_cache=True)
+            critical='function lockProvider(module) {}'
+            with self.assertRaisesRegex(ValueError,'lock activation'):
+                player.private_scripts(session,lock_cache=True)
+            runtime+='function lockBatch(on) {}'
+            with TemporaryDirectory() as other:
+                player.private_scripts(Path(other),lock_cache=True)
+                bundle=json.loads((Path(other)/'scalar-scripts.json').read_bytes())
+                self.assertEqual(bundle['critical'],critical)
+                self.assertIn('inlineMathBatch(true);\n    lockBatch(true);',bundle['runtime'])
+                self.assertNotIn('plane_select',bundle['runtime'])
             player.private_scripts(session,scan=True)
             code=json.loads((session/'scalar-scripts.json').read_bytes())['runtime']
             self.assertIn('continuousBatch:!!candidate,',code)
