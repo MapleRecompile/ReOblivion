@@ -35,8 +35,30 @@ extern "C" U scan_pairs(U budget,U limit,U increment,U decrement) {
 '''
 
 
+def late_kernel(text):
+    # Keep new symbols after the cached game shards and libc. Use the
+    # original single-run driver's ABI rather than cloning any CPU state.
+    declarations='''#include "layout.h"
+#include "x86.h"
+#include <stddef.h>
+static_assert(offsetof(X86,r)==0);
+extern unsigned reob_fault;
+extern "C" uint32_t *regs();
+extern "C" uint32_t last();
+extern "C" uint32_t stop_reason();
+'''
+    code=kernel(text)
+    for marker in ('static bool pair(U budget)', 'previous!=0x934459 || reason!=NeedsHost',
+                   '    if (!limit', '&& pair(budget)'):
+        require(code.count(marker)==1,'unexpected reference helper shape')
+    return declarations+code.replace('sizeof(arena)','GUEST_SIZE').replace(
+        'static bool pair(U budget)','static bool pair(X86& cpu,U budget)').replace(
+        'previous!=0x934459 || reason!=NeedsHost','last()!=0x934459 || stop_reason()!=2').replace(
+        '    if (!limit','    X86& cpu=*reinterpret_cast<X86*>(regs());\n    if (!limit').replace(
+        '&& pair(budget)','&& pair(cpu,budget)')
+
+
 def rewrite(source,paired):
-    require(not paired,'one real run export required')
     lookup(source,False)
     m=snapshot(source)
     require(m['files']['regions.cpp']=='e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774'
@@ -46,8 +68,14 @@ def rewrite(source,paired):
     driver=path.read_text()
     require(driver.count('uint32_t run(uint32_t budget) {')==1 and 'scan_pairs' not in driver,
             'unexpected driver')
-    path.write_text(driver+kernel(inc.read_text()))
-    m['files']['driver.cpp']=sha(path)
+    if paired:
+        require('prefix.cpp' not in m['sources'],'unexpected prefix')
+        path=source/'prefix.cpp'
+        path.write_text(late_kernel(inc.read_text()))
+        m['sources'].append(path.name)
+    else:
+        path.write_text(driver+kernel(inc.read_text()))
+    m['files'][path.name]=sha(path)
     m['exports'].append('scan_pairs')
     for tool in (inc,Path(__file__)):
         m['generator']['tools/perf/'+tool.name]=sha(tool)
@@ -71,5 +99,7 @@ if __name__=='__main__':
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--output',type=Path)
     mode.add_argument('--check',type=Path,help='compare an existing scan build with the scalar path')
+    parser.add_argument('--late',action='store_true',help='link the helper after all original objects')
     args=parser.parse_args()
-    print(json.dumps(check(args.check) if args.check else build_trial(args.output,False,rewrite)))
+    require(not (args.check and args.late),'--late requires --output')
+    print(json.dumps(check(args.check) if args.check else build_trial(args.output,args.late,rewrite,late_prefix=args.late)))

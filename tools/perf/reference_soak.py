@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import quick_soak,reference_batch,scalar_sidecar_soak as paired
+from tools.perf import constant_soak,quick_soak,reference_batch,scalar_sidecar_soak as paired
 from tools.perf.play_compact import continuous_runtime
 
 
@@ -66,17 +66,43 @@ def verify(samples):
     return dict(orders=orders,scan=coverage)
 
 
-def run(image,chrome,key,build,digest):
+def standalone(routes,host):
+    constant_soak.install(routes,host,math=True,timing=True)
+    for path,marker,new in [
+        ('/web/host/runtime.mjs','    mathBatch(true);','    mathBatch(true);\n    scanBatch(true);'),
+        (paired.SOAK,"return {mathHits:rt.mathCount(),","return {pairs:rt.scanCount(),mathHits:rt.mathCount(),")
+    ]:
+        mime,read=routes[path]
+        code=read().decode()
+        require(code.count(marker)==1,'missing continuous scan hook')
+        routes[path]=(mime,lambda data=code.replace(marker,new).encode():data)
+
+
+def run(image,chrome,key,build,digest,*,timing=False):
     require(digest==quick_soak.digest(build/'oblivion.wasm'),'unexpected engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         reference_batch.prepare(host)
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host)):
+        start=standalone if timing else install
+        checked=quick_soak.checked_wasm
+        late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
+        def validate(path,paired):
+            require(not paired and path==build,'expected single run')
+            return checked(path,late)
+        with patch.object(quick_soak,'seed',lambda routes,*_:start(routes,host)), \
+                patch.object(quick_soak,'checked_wasm',validate):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
     require(data['reload']['wasmSha256']==digest,'changed reference engine')
-    data['summary'].update(verify(data['reload']['soak']))
+    samples=data['reload']['soak']
+    if timing:
+        for before,after in zip(samples,samples[1:]):
+            calls,constants,math=(after[k]-before[k] for k in ('pairs','constantHits','mathHits'))
+            require(min(calls,constants,math)>0 and
+                    2*calls+constants+math<=after['pollTurns']-before['pollTurns'],'bad scan progress')
+    else:
+        data['summary'].update(verify(samples))
     data.update(sidecarSha256=reference_batch.DIGEST,continuousBatch=True,mathBatch=True,
-                scanModes={'A':'off','B':'on'})
+                scanModes='on' if timing else {'A':'off','B':'on'})
     return data
 
 
@@ -87,9 +113,10 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,timing=args.timing)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary']['scan'])

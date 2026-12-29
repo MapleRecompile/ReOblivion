@@ -47,3 +47,27 @@ class ReferenceSoak(unittest.TestCase):
         self.assertEqual(code.count('rt.mathBatch(true)'),1)
         self.assertLess(code.index('const paired=trial?.take()'),code.index('if (swapped) rt.scanBatch'))
         subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
+
+    def test_standalone_uses_one_direct_import_and_reports_scan_pairs(self):
+        from unittest.mock import patch
+        paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
+               *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
+        routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
+        routes['/profile']=('application/json',lambda:b'{"path":null}')
+        with TemporaryDirectory() as folder:
+            host=Path(folder)
+            (host/'web/host').mkdir(parents=True)
+            (host/'web/host/runtime.mjs').write_text(
+                'memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,\n    mathBatch(true);')
+            for name in ('startup','locals'):
+                path=Path('web/host')/(name+'.mjs')
+                (host/path).write_bytes((ROOT/path).read_bytes())
+            with patch.object(trial.quick_soak,'seed',side_effect=AssertionError('recursive seed')):
+                trial.standalone(routes,host)
+        runtime=routes['/web/host/runtime.mjs'][1]()
+        self.assertIn(b'run:w.sidecarRun,advance',runtime)
+        self.assertIn(b'scanBatch(true);',runtime)
+        code=routes[SOAK][1]()
+        self.assertIn(b'pairs:rt.scanCount()',code)
+        self.assertNotIn(b'trial.enabled()',code)
+        subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
