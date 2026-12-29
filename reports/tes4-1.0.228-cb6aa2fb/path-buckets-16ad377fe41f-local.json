@@ -1,0 +1,95 @@
+{
+  "frame": 2850,
+  "directCallers": 61,
+  "spike": {
+    "samples": 145143,
+    "period": 128,
+    "sampledCallers": {
+      "0x669507": 4,
+      "0x6696c4": 102
+    },
+    "counts": {
+      "0x66a068": 21,
+      "0x6e0fb0": 111,
+      "0x6e0fed": 73,
+      "0x6e0ff3": 611,
+      "0x6e0ff9": 556
+    }
+  },
+  "ordinary": {
+    "samples": 3046825,
+    "period": 512,
+    "sampledCallers": {
+      "0x696813": 15
+    },
+    "counts": {
+      "0x66a068": 0,
+      "0x6e0fb0": 28,
+      "0x6e0fed": 20,
+      "0x6e0ff3": 41,
+      "0x6e0ff9": 32
+    }
+  },
+  "checks": 1469,
+  "fused": 467,
+  "fullChecks": 1297,
+  "engine": "16ad377fe41f76c44b1c058460a4b9c825402f1058d1ee34e2b49c7a546baba3",
+  "timings": [
+    {
+      "empty": 0,
+      "ns": [
+        15.06,
+        15.74
+      ],
+      "savedNs": -0.88
+    },
+    {
+      "empty": 1,
+      "ns": [
+        20.2,
+        24.82
+      ],
+      "savedNs": -3.92
+    },
+    {
+      "empty": 2,
+      "ns": [
+        25.48,
+        23.46
+      ],
+      "savedNs": 1.82
+    },
+    {
+      "empty": 4,
+      "ns": [
+        38.32,
+        24.98
+      ],
+      "savedNs": 12.2
+    },
+    {
+      "empty": 8,
+      "ns": [
+        62.86,
+        25.8
+      ],
+      "savedNs": 37.58
+    },
+    {
+      "empty": 16,
+      "ns": [
+        106.94,
+        29.94
+      ],
+      "savedNs": 79.52
+    },
+    {
+      "empty": 64,
+      "ns": [
+        389.12,
+        47.12
+      ],
+      "savedNs": 342.34
+    }
+  ]
+}
