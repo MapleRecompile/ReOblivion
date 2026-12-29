@@ -62,3 +62,20 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.reference_tail build/lock-pair.json
 .venv/bin/python -m tools.perf.frame_budget build/lock-time.json build/lock-async.json
 ```
+
+## 组合开关下的游戏线程采样
+
+[独立 CPU 报告](../reports/tes4-1.0.228-cb6aa2fb/lock-cache-cpu-733-1920x1080-ec00c32b8cf3-local.json)在两个 30 秒窗口中各取第 10–25 秒，指定间隔 733 µs。按首窗非空闲栈顶命中数排列 512 字节热区，相同计数按地址升序，固定这份名单复核后窗。占比均以当窗非空闲样本为分母。
+
+| 窗口 | 非空闲样本 | 前 10 区 | 前 50 区 | 前 100 区 | 全部热区 | 分派 | JS | GC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 首窗 | 13,338 | 11.23% | 25.99% | 34.32% | 49.24% | 11.67% | 15.98% | 0.35% |
+| 后窗 | 13,452 | 11.69% | 25.68% | 33.34% | 49.25% | 11.28% | 16.55% | 0.33% |
+
+- 两窗前四区均为 `0x933a00`、`0x41cc00`、`0x717000` 和 `0x6dfe00`，次序稍有差异。H1 的单项快路径不易覆盖大部分帧耗。后续优先检查跨区共享的访存和分派逻辑。若试验在进入 run 时检查写监视和脏区状态，应保留开启观察器时的原版执行路径，复查[先前发现的陷阱寄存器差异](zone-writes.md)。
+- 两窗 JS 样本最多的文件都是 `programmable.mjs`，分别占全部非空闲样本的 3.78% 和 3.89%。栈顶常见函数为该文件的 draw 及 `d3d_draw.mjs` 第 46 行的函数。采样行号对应加入直接写入实验之前的代码，指向函数声明，无法断言某条语句的开销。
+- 每帧约 67,086 / 67,201 次逻辑步，批量轮询 5,614 / 5,634 次，Wasm 锁命中 11,240 / 11,275 次。计数来自整个 30 秒窗口。两窗间隔超过 1 ms 的采样各有 12,929 和 13,016 次，实际频率低于指定值。采样仅用于定位，帧率取上面的无 CPU 探针运行。音乐欠载 0。
+
+```sh
+.venv/bin/python -m tools.perf.lock_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/lock-cpu.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --timing --async-music --profile-us 733
+```
