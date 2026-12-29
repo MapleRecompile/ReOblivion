@@ -66,7 +66,8 @@ def instrument(routes):
         const sites=rt.lockSites();
         siteRows.push(sites.map((n,i)=>n-previousSites[i]));
         previousSites=sites;'''),
-        ('locks:locks.splice(0)','locks:locks.splice(0),sites:previousSites,siteRows:siteRows.splice(0)')]:
+        # sample() also runs at frame zero, before any timed window.
+        ('lockHits:rt.lockCount(),','lockHits:rt.lockCount(),sites:previousSites,siteRows:siteRows.splice(0),')]:
         require(code.count(old)==1,'unexpected site hook '+old)
         code=code.replace(old,new)
     routes[SOAK]=(mime,lambda:code.encode())

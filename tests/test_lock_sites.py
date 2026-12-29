@@ -25,6 +25,9 @@ class LockSites(unittest.TestCase):
         code=files[trial.SOAK][1]().decode()
         self.assertEqual(code.count('rt.lockSites()'),2)
         self.assertEqual(code.count('siteRows.splice(0)'),1)
+        sample=code[code.index('  function sample()'):code.index('  const locks=[],siteRows=[];')]
+        self.assertIn('sites:previousSites,siteRows:siteRows.splice(0)',sample)
+        self.assertLess(code.index('let previousSites='),code.index('await checkpoint(sample())'))
         subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
         with self.assertRaises(ValueError):
             trial.instrument(files)
