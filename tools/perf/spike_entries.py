@@ -8,6 +8,7 @@ import re
 
 from tools.analyze.pe import ROOT, require
 from tools.build_client import sha
+from tools.perf.play_compact import SCAN
 from tools.perf.walk_cpu import graph
 from tools.perf.zone_spike import plan
 
@@ -67,13 +68,14 @@ def direct_edges(rows,added,existing):
     return edges
 
 
-def select(path,minimum,stack=False,two=False):
+def select(path,minimum,stack=False,two=False,*,scan=False):
+    require(not (stack and scan),'choose one spike baseline')
     source=ROOT/'generated/post'
     report=json.loads(path.read_bytes())
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
-    # Training always used the store driver, even for the later stack baseline.
+    # Training always used the store driver, even for the later stack and scan baselines.
     hot,added,_=plan(source,report,pins['pair-store-single'],minimum)
-    base=pins['stack-single' if stack else 'pair-store-single']
+    base=SCAN if scan else pins['stack-single' if stack else 'pair-store-single']
     result=dict(baseline=base,minimum=minimum,**inventory(source,hot,added))
     if two:
         new,old=result['added'],result['existing']
@@ -90,7 +92,9 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('report',type=Path)
     cli.add_argument('--minimum',type=int,default=8)
-    cli.add_argument('--stack',action='store_true',help='use the standalone stack module as baseline')
+    base=cli.add_mutually_exclusive_group()
+    base.add_argument('--stack',action='store_true',help='use the standalone stack module as baseline')
+    base.add_argument('--scan',action='store_true',help='use the late scan module as baseline')
     cli.add_argument('--two',action='store_true',help='also check new direct in-zone edges after single steps')
     args=cli.parse_args()
-    print(json.dumps(select(args.report,args.minimum,args.stack,args.two)))
+    print(json.dumps(select(args.report,args.minimum,args.stack,args.two,scan=args.scan)))

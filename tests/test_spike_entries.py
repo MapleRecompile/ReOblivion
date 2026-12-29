@@ -9,7 +9,7 @@ from tools.perf.spike_entries import COPY, inventory, select, sha
 
 
 class SpikeEntries(unittest.TestCase):
-    def test_stack_keeps_original_training_pin(self):
+    def test_stack_and_scan_keep_original_training_pin(self):
         pins=json.loads(Path(spike_entries.__file__).with_name('dispatch_builds.json').read_bytes())
         with TemporaryDirectory() as tmp:
             report=Path(tmp)/'input.json'
@@ -19,6 +19,12 @@ class SpikeEntries(unittest.TestCase):
                 self.assertEqual(select(report,8,True)['baseline'],pins['stack-single'])
                 self.assertEqual(plan.call_args.args[2],pins['pair-store-single'])
                 self.assertEqual(select(report,8)['baseline'],pins['pair-store-single'])
+                scan=select(report,8,scan=True)
+                self.assertEqual(scan['baseline'],'ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d')
+                self.assertEqual(plan.call_args.args[2],pins['pair-store-single'])
+                self.assertEqual(scan['added'],[COPY])
+                with self.assertRaisesRegex(ValueError,'choose one spike baseline'):
+                    select(report,8,stack=True,scan=True)
 
     def test_source_inventory(self):
         old=0x401010
