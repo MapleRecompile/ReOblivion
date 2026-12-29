@@ -9,6 +9,7 @@ from tools.analyze.pe import require
 from tools.perf.bitmap_wrappers import BITMAP,LEAN_BITMAP
 from tools.perf.cold_spike import COLD
 from tools.perf.combined import COMBINED,LEAN_COMBINED,INLINE,LEAN_INLINE
+from tools.perf.compose_cold import COMBINED_TRANSFORM, LEAN_COMBINED_TRANSFORM
 from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
 from tools.perf.driver_sizes import sections,number
 from tools.perf.play_compact import SCAN, ZERO_STOS, WATCH_PAIR, LEAN_WATCH_PAIR, scan_objects
@@ -48,7 +49,7 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER,WATCH_PAIR,BITMAP,COMBINED,INLINE,PAIRED_FLAGS,COMPOSE_COLD) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER,WATCH_PAIR,BITMAP,COMBINED,INLINE,PAIRED_FLAGS,COMPOSE_COLD,COMBINED_TRANSFORM) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
     if base in (PAIRED_FLAGS,COMPOSE_COLD):
         expected_driver=COMPOSE_DRIVER if base==COMPOSE_COLD else PAIRED_FLAGS_DRIVER
@@ -57,6 +58,8 @@ def strip_build(build,output):
         tails=[o['sha256'] for o in record['objects'] if o['source']=='prefix.cpp']
         require(drivers==[expected_driver] and tails==[COLD_PREFIX] and
                 record['objects'][-1]['source']=='prefix.cpp', 'unexpected compose objects' if base==COMPOSE_COLD else 'unexpected paired flags objects')
+    if base==COMBINED_TRANSFORM:
+        scan_objects(record,combined_transform=True)
     if base in (COMBINED,INLINE):
         scan_objects(record,combined=True)
     if base==BITMAP:
@@ -80,7 +83,7 @@ def strip_build(build,output):
         with wasm.open('xb') as f:
             copy_release(data,f)
         del data
-        expected={COMPOSE_COLD:LEAN_COMPOSE,ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR,
+        expected={COMBINED_TRANSFORM:LEAN_COMBINED_TRANSFORM,COMPOSE_COLD:LEAN_COMPOSE,ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR,
                   FRONTIER:LEAN_FRONTIER,WATCH_PAIR:LEAN_WATCH_PAIR,BITMAP:LEAN_BITMAP,COMBINED:LEAN_COMBINED,
                   INLINE:LEAN_INLINE,PAIRED_FLAGS:LEAN_PAIRED_FLAGS}.get(base,LEAN)
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')

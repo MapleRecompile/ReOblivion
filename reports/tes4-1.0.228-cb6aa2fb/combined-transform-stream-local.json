@@ -1,0 +1,50 @@
+{
+  "engine": "16ad377fe41f76c44b1c058460a4b9c825402f1058d1ee34e2b49c7a546baba3",
+  "sidecar": "b052af1bc69499c4a80adfd5bd93633668b660d4dfa14c8e5ac8429918a49212",
+  "scripts": 4,
+  "cleaned": true,
+  "seconds": 18.298,
+  "stream": {
+    "profile": "balanced-audio",
+    "cold": {
+      "pages": 3,
+      "ranges": 172,
+      "largest": 131072,
+      "requested": 16449747,
+      "engine": {
+        "raw": 119402751,
+        "encoded": 16234832,
+        "requested": 16253139,
+        "cached": 0
+      },
+      "requestPeak100ms": 262144,
+      "requestPeak1s": 2065539
+    },
+    "warm": {
+      "pages": 0,
+      "ranges": 0,
+      "largest": 0,
+      "requested": 18307,
+      "engine": {
+        "raw": 119402751,
+        "encoded": 16234832,
+        "requested": 18307,
+        "cached": 16234832
+      },
+      "requestPeak100ms": 18307,
+      "requestPeak1s": 18307
+    }
+  },
+  "lockCache": true,
+  "leanEngine": true,
+  "combinedTransform": true,
+  "coldSpike": true,
+  "reducedGraphics": true,
+  "shortDistance": true,
+  "backgroundPathing": true,
+  "reducedLighting": true,
+  "mergePasses": true,
+  "asyncMusicStart": true,
+  "musicTimer": true,
+  "musicResume": true
+}

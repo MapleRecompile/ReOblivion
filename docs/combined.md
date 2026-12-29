@@ -147,3 +147,39 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 两次起点一致，转镜检查点最大水平距离为 3.853，朝向一致。内联组合在这对顺序测量中平均少 0.729 ms/帧，P99 少 2 ms，最慢 10 秒多 3.1 FPS。两次均未通过稳定性四项要求。本轮未反转运行顺序，两次收到的资源量也有差异，不能排除预热、背景负载与场景变化。保留原默认选择。
 
 两版音乐最低提前量分别为 2,700 和 2,672 ms，均无音乐缓冲欠载。最长帧分别为第 5,934 和 5,736 帧，锁计数 115,952 和 115,807，显式等待均为 0。以每帧 1/60 秒为限，分别累加每个慢帧的超出部分，不扣快帧富余时间。内联组合共超出 7,135 ms，其中没有收到资源页、帧耗不超过 50 ms、再扣除等待和主动让出的部分占 5,173 ms（72.5%）。冷入口相应值为 7,925 / 10,067 ms（78.7%）。因此即使把大尖峰和补页解决，普通帧仍应优先优化。[复核脚本](../tools/perf/outdoor_engine.py)同时核对时序、相机、渲染和音频。
+
+## 七项组合的本地试玩
+
+把[五块几何变换](compose-transform.md)加入现有六项内联版。新增 `--combined-transform` 与 `--combined` 互斥，两者都保留原来的冷入口与回退。启动器核对整个 Wasm、驱动对象、末尾 prefix.cpp、精简前后配对和其他翻译对象。几何合并保留原控制字、方向、预算、栈和输入范围检查。默认构建不变。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music \
+  --music-timer --combined-transform --lean-engine --short-distance --reduced-lighting \
+  --background-pathing --budget balanced-audio
+```
+
+使用[本地三页入口](http://127.0.0.1:8937/#balanced-audio-engine-io3)。短视距和简化光照均影响画质，去掉相应参数即可恢复。服务器仅绑定回环地址。测试时可传入完整的 `--build build/fps-locks/seven-full` 来复用构建。精简版由启动器现场生成和核对，停止时清理。
+
+### 组合回归
+
+[执行报告](../reports/tes4-1.0.228-cb6aa2fb/combined-transform-checks-local.json)与延后链接扫描版对照 100,360 次热入口和 18,681 次冷入口，最终客体区一致。另覆盖 214 个分支和 128 次故障对照，含 64 次相同陷阱。六项专项共 63,159 次，与原冷入口版核对。精简后再与精简冷入口版比较 1,974 次几何变换，含完整 1 GiB 内存比较。未纳入未确认长度的 REP 入口。
+
+[本机 HTTP 验收](../reports/tes4-1.0.228-cb6aa2fb/combined-transform-stream-local.json)通过实际试玩服务器提供压缩分块。本轮只请求引擎和三页音频，使用 Node 读取和实例化。缓存夹具模拟重启，未计入其他进场资源、脚本和 HTTP 头。
+
+| 阶段 | 引擎与索引 B | 音频 B | 最大单段 B | 100 ms 请求峰值 B | 1 s 请求峰值 B |
+|---|---:|---:|---:|---:|---:|
+| 冷启动 | 16,253,139 | 196,608 | 131,072 | 262,144 | 2,065,539 |
+| 暖缓存 | 18,307 | 0 | 0 | 18,307 | 18,307 |
+
+精简后 119,402,751 B，编码后 16,234,832 B。暖缓存只取引擎索引。冷暖校验均通过，临时服务器和目录已释放。本轮未上传任何内容。
+
+```sh
+.venv/bin/python -B -m tools.perf.reference_engine --late --output build/fps-locks/ref
+.venv/bin/python -B -m tools.perf.cold_spike --output build/fps-locks/base
+.venv/bin/python -B -m tools.perf.lean_engine --build build/fps-locks/base --output build/fps-locks/cold
+.venv/bin/python -B -m tools.perf.compose_cold --combined-transform --output build/fps-locks/seven-full
+.venv/bin/python -B -m tools.perf.lean_engine --build build/fps-locks/seven-full --output build/fps-locks/seven
+.venv/bin/python -B -m tools.perf.combined_transform_check --reference build/fps-locks/ref --cold build/fps-locks/base --lean-cold build/fps-locks/cold --trial build/fps-locks/seven-full --lean-trial build/fps-locks/seven --output build/combined-transform-checks.json
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/fps-locks/seven-full --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --check-stream
+```

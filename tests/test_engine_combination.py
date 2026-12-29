@@ -11,8 +11,9 @@ LOD = 'a6467bce060e12e56a063c94ddc40b0110d348626e629796795301efcf4f6cc9'
 
 
 class EngineCombination(unittest.TestCase):
-    def record(self, name, sha):
-        record = json.loads((REPORT / f'{name}-checks-local.json').read_bytes())
+    def record(self, name, sha, record=None):
+        if record is None:
+            record = json.loads((REPORT / f'{name}-checks-local.json').read_bytes())
         self.assertEqual({test['candidate'] for test in record.values()}, {sha})
         for key, test in record.items():
             expected = ('ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d'
@@ -89,6 +90,55 @@ class EngineCombination(unittest.TestCase):
         with self.assertRaises(ValueError):
             player.scan_objects(dict(trial, objects=[dict(driver, sha256=cold_spike.COLD_DRIVER), prefix]),
                                 combined=True)
+
+    def test_combined_transform_execution_and_stream(self):
+        from tools.perf import compose_cold as compose, lean_engine
+        record = json.loads((REPORT/'combined-transform-checks-local.json').read_bytes())
+        fixed = record.pop('compose')
+        self.assertEqual(fixed, dict(baseline=lean_engine.LEAN_COLD, candidate=compose.LEAN_COMBINED_TRANSFORM,
+                         checks=1974, guestBytes=1 << 30, expected=dict(hits=528, attempts=1692, guards=36, short=1128)))
+        self.check_six(self.record('combined-transform', compose.COMBINED_TRANSFORM, record))
+        served = json.loads((REPORT/'combined-transform-stream-local.json').read_bytes())
+        self.assertEqual(served['engine'], fixed['candidate'])
+        self.assertTrue(all(served[k] for k in ('cleaned', 'lockCache', 'leanEngine', 'combinedTransform',
+                            'coldSpike', 'musicTimer', 'mergePasses', 'shortDistance', 'backgroundPathing')))
+        cold, warm = (served['stream'][k] for k in ('cold', 'warm'))
+        self.assertEqual(cold['engine']['raw'], 119402751)
+        self.assertEqual(cold['requested'], cold['engine']['requested']+3*65536)
+        self.assertEqual(cold['engine']['encoded'], warm['engine']['cached'])
+        self.assertEqual((warm['ranges'], warm['requested']), (0, 18307))
+        self.assertLessEqual(cold['largest'], 131072)
+        self.assertLessEqual(cold['requestPeak100ms'], 262144)
+        self.assertLessEqual(cold['requestPeak1s'], 2 << 20)
+
+    def test_combined_transform_player(self):
+        from argparse import ArgumentParser
+        from tools.perf import compose_cold as compose, play_compact as player
+        parser = ArgumentParser()
+        player.add_modes(parser, allow_scan=True)
+        self.assertFalse(parser.parse_args([]).combined_transform)
+        self.assertTrue(parser.parse_args(['--combined-transform']).combined_transform)
+
+        def choose(**flags):
+            return player.engine_hash(False, False, combined_transform=True, **flags)
+
+        self.assertEqual(choose(scan=True), compose.COMBINED_TRANSFORM)
+        self.assertEqual(choose(scan=True, lean_engine=True), compose.LEAN_COMBINED_TRANSFORM)
+        with self.assertRaises(ValueError):
+            choose()
+        for key in ('planes', 'combined', 'bitmap_wrappers', 'watch_pair', 'frontier', 'zero_stos'):
+            with self.assertRaises(ValueError):
+                choose(scan=True, **{key: True})
+        prefix = dict(source='prefix.cpp', sha256=cold_spike.COLD_PREFIX)
+        driver = dict(source='driver.cpp', sha256=compose.COMBINED_TRANSFORM_DRIVER)
+        record = dict(latePrefix=True, objects=[driver, prefix])
+        self.assertEqual(player.scan_objects(record, combined_transform=True)['objects'], [driver])
+        for opts in ({'combined': True}, {'combined': True, 'combined_transform': True}):
+            with self.assertRaises(ValueError):
+                player.scan_objects(record, **opts)
+        with self.assertRaises(ValueError):
+            player.scan_objects(dict(record, objects=[dict(driver, sha256=cold_spike.COLD_DRIVER), prefix]),
+                                combined_transform=True)
 
     def paired(self, mode, digest):
         from tools import accept_exterior as exterior

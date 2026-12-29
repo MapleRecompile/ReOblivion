@@ -11,7 +11,8 @@ from tools.analyze.pe import require
 from tools.perf import (approach, camera_match, combined, frame_budget, lean_engine, lock_cache,
                         path_resume, path_trial, stability, view_trial)
 
-ENGINES = {'cold': lean_engine.LEAN_COLD, 'inline': combined.LEAN_INLINE, 'compose': lean_engine.LEAN_COMPOSE}
+ENGINES = {'cold': lean_engine.LEAN_COLD, 'inline': combined.LEAN_INLINE, 'compose': lean_engine.LEAN_COMPOSE,
+           'combined-transform': lean_engine.LEAN_COMBINED_TRANSFORM}
 
 
 def freeze(routes, pinned=None):
@@ -48,7 +49,7 @@ def verify(data, engine):
 
 
 def compare(cold, inline, variant='inline'):
-    require(variant in ('inline', 'compose'), 'expected a cold comparison variant')
+    require(variant in ENGINES and variant != 'cold', 'expected a cold comparison variant')
     require(cold['hostDigest'] == inline['hostDigest'], 'different host scripts')
     summaries = [verify(data, engine) for data, engine in ((cold, 'cold'), (inline, variant))]
     with path_resume.lighting(True), path_trial.configuration('1'):
