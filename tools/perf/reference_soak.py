@@ -73,7 +73,7 @@ def verify(samples,*,states=False):
                     for n,x,r in zip(counts,values,rows)) and
                     sum(counts)==cur['stateHits']-prev['stateHits'] and
                     side+constants+math+sum(counts)<=steps,'unexpected state counts')
-            require(all(sum(v for i,v in enumerate(values) if pattern[i%8]==arm)>0
+            require(all(any(values[i] for i in range(32,len(rows)//8*8) if pattern[i%8]==arm)
                         for arm in 'AB'),'scan inactive in state comparison')
             values=counts
         require(all(x==0 for i,x in enumerate(values) if pattern[i%8]=='A'),'hit in disabled frame')

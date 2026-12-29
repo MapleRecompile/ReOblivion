@@ -71,3 +71,19 @@ class ReferenceTail(unittest.TestCase):
         self.assertNotIn('orders',out)
         self.assertEqual(out['ordinary']['residualOver50'],4)
         self.assertEqual(out['longestOrdinary'][0]['frame'],728)
+
+    def test_state_batch_keeps_scan_active_after_warmup(self):
+        data=recorded('refscan-states-1920x1080-ec00c32b8cf3')
+        result=tail.report(data)
+        self.assertEqual(result['toggle'],'states')
+        for order in result['orders'].values():
+            self.assertEqual(order['A']['workload']['stateHits']['p95'],0)
+            self.assertGreater(order['B']['workload']['stateHits']['median'],0)
+        window=data['reload']['soak'][1]
+        counts=window['scanned']
+        for i in range(32,len(counts)//8*8,8):
+            for j in (0,3,5,6):
+                counts[i+1]+=counts[i+j]
+                counts[i+j]=0
+        with self.assertRaisesRegex(ValueError,'scan inactive'):
+            tail.report(data)

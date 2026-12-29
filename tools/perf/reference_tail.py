@@ -1,4 +1,4 @@
-"""Locate --scan paired tails and separate recorded pauses from remaining wall time."""
+"""Locate math, --scan and --states paired tails and separate recorded pauses from remaining wall time."""
 import argparse
 from collections import Counter, defaultdict
 import json
@@ -31,7 +31,7 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs'):
+    for field in ('entries','draws','pairs','stateHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -103,6 +103,8 @@ def paired(samples, orders):
                        received=sum(demand.get(frame,[])[3:]))
             if 'scanned' in after:
                 event['pairs']=after['scanned'][i]
+            if 'states' in after:
+                event['stateHits']=after['states'][i]
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -122,13 +124,19 @@ def report(data):
         return dict(continuous=[{k:row['timing'][k] for k in ('p95Ms','p99Ms')}
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
-    if 'scanModes' in data:
+    toggle='math'
+    if 'stateModes' in data:
+        require(data['stateModes']=={'A':'off','B':'on'} and data.get('scanModes')=='on','wrong state modes')
+        toggle='states'
+        orders=reference_soak.verify(samples,states=True)['orders']
+    elif 'scanModes' in data:
+        toggle='scan'
         require(data['scanModes']=={'A':'off','B':'on'},'wrong scan modes')
         orders=reference_soak.verify(samples)['orders']
     else:
         constant_soak.coverage(samples,math=True)
         orders=quick_soak.order_summaries(samples,False)
-    return dict(toggle='scan' if 'scanModes' in data else 'math',**paired(samples,orders))
+    return dict(toggle=toggle,**paired(samples,orders))
 
 
 if __name__=='__main__':
