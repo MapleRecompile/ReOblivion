@@ -27,15 +27,21 @@ extern "C" unsigned compose_hits() { return compose_count; }
 '''
 
 
-def transform(driver):
+def transform(driver, *, fixed=False):
     start = driver.index(ROUTER+'calls_region(')
     end = driver.index('extern "C" {', start)
     router = driver[start:end]
     names = [name for name, zone in ROUTE.findall(router) if zone == '00532400']
-    require(len(names) == 1 and driver.count(KERNEL) == 1 and 'route_enabled' not in driver,
+    require(len(names) == 1 and driver.count(KERNEL) == 1 and 'route_enabled' not in driver and
+            'compose_transform<' not in driver,
             'unexpected transform driver')
     call = f'return {names[0]}(c,va,left,prev);'
     require(router.count(call) == 1, 'missing transform route')
+    if fixed:
+        branch = '''if (va==0x532410u && compose_transform<GUEST_SIZE>(c,left,prev)) return true;
+        '''
+        return (driver[:start] + '\n#include <bit>\n' + INC.read_text() +
+                router.replace(call, branch + call) + driver[end:])
     router = router.replace(call, '''if (va==0x532410u && route_enabled) {
             ++compose_calls;
             if (compose_transform<GUEST_SIZE>(c,left,prev)) {

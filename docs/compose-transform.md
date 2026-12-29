@@ -71,3 +71,21 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
   --mode compose --build build/fps-locks/compose --output build/compose-pair.json
 .venv/bin/python -B -m unittest tests.test_locked_pair tests.test_paired_clock
 ```
+
+## 精简冷入口版
+
+[构建脚本](../tools/perf/compose_cold.py)先生成原有冷路径和 559 个低频入口，再在 0x532410 插入同一个带检查的五块变换。固定开启省去了开关与四个试验导出。未更改常规构建的默认设置。精简步骤同时核对完整模块、驱动对象、末尾 prefix.cpp 及输出模块的摘要。
+
+[固定版验证](../reports/tes4-1.0.228-cb6aa2fb/compose-cold-wasm-6fcf1f2d509b-local.json)仅有 driver.cpp 的目标文件发生变化。精简后共 119,394,642 B，较原精简冷入口版增加 3,706 B。对 282 组输入各跑七档预算，1,974 次寄存器、栈、局部内存、返回状态和最后的全量内存比较均通过。报告中 expected 仅为测试用例的预期分布，固定版内部没有命中计数器。
+
+```sh
+.venv/bin/python -B -m tools.perf.cold_spike --output build/fps-locks/cold-full
+.venv/bin/python -B -m tools.perf.lean_engine --build build/fps-locks/cold-full --output build/fps-locks/cold
+.venv/bin/python -B -m tools.perf.compose_cold --output build/fps-locks/transform-full
+.venv/bin/python -B -m tools.perf.lean_engine --build build/fps-locks/transform-full --output build/fps-locks/transform
+.venv/bin/python -B -m tools.perf.compose_check --fixed --reference build/fps-locks/cold \
+  --trial build/fps-locks/transform --output build/compose-cold-check.json
+.venv/bin/python -B -m tools.perf.outdoor_io --engine compose --music-timer --chrome "$CHROME" \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-locks/transform --output build/compose-outdoor.json
+```

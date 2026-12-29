@@ -18,6 +18,13 @@ class ComposeTransform(unittest.TestCase):
                    'return true;', call)]
         self.assertEqual(indices, sorted(indices))
         self.assertEqual(result.count('route_runs+=route_enabled;'), 1)
+        fixed = compose.transform(original, fixed=True)
+        self.assertIn('va==0x532410u && compose_transform<GUEST_SIZE>(c,left,prev)', fixed)
+        self.assertEqual(fixed.count(call), 1)
+        for marker in ('route_enabled', 'route_runs', 'compose_calls', 'compose_count', 'route_select'):
+            self.assertNotIn(marker, fixed)
+        with self.assertRaises(ValueError):
+            compose.transform(fixed, fixed=True)
         with self.assertRaises(ValueError):
             compose.transform(result)
         with self.assertRaises(ValueError):

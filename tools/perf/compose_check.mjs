@@ -2,9 +2,20 @@
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
 
-const base=await load(process.argv[2]),trial=await load(process.argv[3]);
-assert.equal(base.hash,'ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d');
-assert.equal(trial.hash,'74bf76f979dbecc9574ec44fbe2d221ae9ce0f00493a704798d556a0665b940f');
+const fixed=process.argv[2]==='--fixed';
+const args=process.argv.slice(fixed?3:2);
+assert.equal(args.length,fixed?3:2,'expected [--fixed] reference trial [trial_sha256]');
+const [reference,candidate,hash]=args;
+const leanCold='76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822';
+if(fixed) {
+  assert.match(hash,/^[a-f0-9]{64}$/);
+  assert.notEqual(hash,leanCold,'expected a distinct fixed trial');
+}
+const base=await load(reference),trial=await load(candidate);
+assert.equal(base.hash,fixed?leanCold:'ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d');
+assert.equal(trial.hash,fixed?hash:'74bf76f979dbecc9574ec44fbe2d221ae9ce0f00493a704798d556a0665b940f');
+if(fixed) for(const name of ['route_select','route_count','compose_hits','compose_attempts'])
+  assert.equal(trial.w[name],undefined,'unexpected fixed trial export '+name);
 const area=0x9000000;
 function prepare({w}) {
   w.initialize_sections();
@@ -42,8 +53,8 @@ function prepare({w}) {
 const ref=prepare(base),other=prepare(trial);
 const stats={checks:0,enabled:0,hits:0,attempts:0,guards:0,short:0};
 function compare(input,eligible) {
-  for(const enabled of [0,1]) {
-    trial.w.route_select(enabled);
+  for(const enabled of fixed?[1]:[0,1]) {
+    if(!fixed) trial.w.route_select(enabled);
     for(const n of [0,1,2,3,4,5,6]) {
       const x=ref.step(input,n),y=other.step(input,n);
       const key=JSON.stringify({input,n,enabled});
@@ -60,8 +71,10 @@ function compare(input,eligible) {
         else if(eligible) stats.hits++;
         else stats.guards++;
       }
-      assert.equal(trial.w.compose_hits(),stats.hits,'hits '+key);
-      assert.equal(trial.w.compose_attempts(),stats.attempts,'attempts '+key);
+      if(!fixed) {
+        assert.equal(trial.w.compose_hits(),stats.hits,'hits '+key);
+        assert.equal(trial.w.compose_attempts(),stats.attempts,'attempts '+key);
+      }
     }
   }
 }
@@ -72,6 +85,13 @@ for(const cw of [0x37f,0x27f,0x33f,0x3f,0x63f,0xa3f,0xe3f]) compare({cw},(cw&0xe
 for(const bits of [0,0x80000000,1,0x807fffff,0x4e7fffff,0x4e800000,0x7fc12345,0x7f800001,0xff800000])
   compare({bits},(bits&0x7fffffff)<0x4e800000);
 compare({df:1},false);
-assert.equal(trial.w.route_count(),stats.enabled);
+if(!fixed) assert.equal(trial.w.route_count(),stats.enabled);
 assert.ok(ref.guest.equals(other.guest),'different guest memory');
-console.log(JSON.stringify({...stats,guestBytes:ref.guest.length}));
+const guestBytes=ref.guest.length;
+if(fixed) {
+  // A fixed engine has no counters. These totals describe fixture eligibility only.
+  const {checks,enabled,...expected}=stats;
+  assert.equal(checks,1974);
+  assert.equal(enabled,checks);
+  console.log(JSON.stringify({checks,expected,guestBytes}));
+} else console.log(JSON.stringify({...stats,guestBytes}));

@@ -125,17 +125,24 @@ class LeanEngine(unittest.TestCase):
             self.assertEqual(info['postLink'],dict(mode='lean',base=old))
             self.assertEqual(info['wasm']['sha256'],expected)
 
-    def test_paired_flags_keeps_its_own_driver_and_the_original_late_prefix(self):
+    def test_cold_variants_keep_their_own_driver_and_the_original_late_prefix(self):
+        for key, driver, output, error in [
+            ('PAIRED_FLAGS', lean.PAIRED_FLAGS_DRIVER, 'LEAN_PAIRED_FLAGS', 'paired flags objects'),
+            ('COMPOSE_COLD', lean.COMPOSE_DRIVER, 'LEAN_COMPOSE', 'compose objects'),
+        ]:
+            with self.subTest(key=key):
+                self.check_cold_variant(key, driver, output, error)
+
+    def check_cold_variant(self, key, expected_driver, output, error):
         from tools.perf.cold_spike import COLD_PREFIX
         from tools.perf.combined import INLINE_DRIVER
         full=sha256(self.original).hexdigest()
         reduced=sha256(self.lean).hexdigest()
-        with TemporaryDirectory() as tmp, patch.object(lean,'PAIRED_FLAGS',full), \
-                patch.object(lean,'LEAN_PAIRED_FLAGS',reduced):
+        with TemporaryDirectory() as tmp, patch.object(lean,key,full), patch.object(lean,output,reduced):
             root=Path(tmp)
             wasm=root/'oblivion.wasm'
             wasm.write_bytes(self.original)
-            driver=dict(source='driver.cpp',sha256=lean.PAIRED_FLAGS_DRIVER)
+            driver=dict(source='driver.cpp',sha256=expected_driver)
             prefix=dict(source='prefix.cpp',sha256=COLD_PREFIX)
             def copy(objects):
                 data=dict(latePrefix=True,wasm=dict(path=wasm.name,sha256=full),objects=objects)
@@ -143,6 +150,6 @@ class LeanEngine(unittest.TestCase):
                 return lean.strip_build(root,root/'out')
             for objects in ([prefix,driver],[driver,prefix,prefix],[driver,driver,prefix],
                             [dict(driver,sha256=INLINE_DRIVER),prefix],[driver,dict(prefix,sha256=full)]):
-                with self.assertRaisesRegex(ValueError,'paired flags objects'):
+                with self.assertRaisesRegex(ValueError,error):
                     copy(objects)
             self.assertEqual(copy([driver,prefix])['wasm']['sha256'],reduced)

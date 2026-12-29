@@ -1,4 +1,4 @@
-"""Measure two lean engines with identical JS and no extra guest probes."""
+"""Measure lean engines with identical JS and no extra guest probes."""
 import argparse
 from hashlib import sha256
 import json
@@ -11,7 +11,7 @@ from tools.analyze.pe import require
 from tools.perf import (approach, camera_match, combined, frame_budget, lean_engine, lock_cache,
                         path_resume, path_trial, stability, view_trial)
 
-ENGINES = {'cold': lean_engine.LEAN_COLD, 'inline': combined.LEAN_INLINE}
+ENGINES = {'cold': lean_engine.LEAN_COLD, 'inline': combined.LEAN_INLINE, 'compose': lean_engine.LEAN_COMPOSE}
 
 
 def freeze(routes, pinned=None):
@@ -47,9 +47,10 @@ def verify(data, engine):
                 excess=frame_budget.receipt_excess(samples))
 
 
-def compare(cold, inline):
+def compare(cold, inline, variant='inline'):
+    require(variant in ('inline', 'compose'), 'expected a cold comparison variant')
     require(cold['hostDigest'] == inline['hostDigest'], 'different host scripts')
-    summaries = [verify(data, engine) for data, engine in ((cold, 'cold'), (inline, 'inline'))]
+    summaries = [verify(data, engine) for data, engine in ((cold, 'cold'), (inline, variant))]
     with path_resume.lighting(True), path_trial.configuration('1'):
         camera = camera_match.compare(cold, inline)
     return dict(camera=camera, runs=summaries)
@@ -82,7 +83,7 @@ if __name__ == '__main__':
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
     cli.add_argument('--engine', choices=ENGINES, required=True)
-    cli.add_argument('--second-build', type=Path, help='run the other engine with the frozen scripts')
+    cli.add_argument('--second-build', type=Path, help='compare against cold, or inline if cold is first, with the same scripts')
     cli.add_argument('--second-output', type=Path)
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
@@ -91,7 +92,7 @@ if __name__ == '__main__':
     if args.second_output:
         require(not args.second_output.exists() and args.second_output.parent.is_dir() and
                 args.output.resolve() != args.second_output.resolve(), 'fresh second output required')
-        other, = ENGINES.keys() - {args.engine}
+        other = 'inline' if args.engine == 'cold' else 'cold'
         jobs.append((other, args.second_build, args.second_output))
     pinned, reports = {}, {}
     for name, build, output in jobs:
@@ -101,4 +102,5 @@ if __name__ == '__main__':
         print(name, verify(data, name)['timing'], flush=True)
         reports[name] = data
     if len(reports) == 2:
-        print(compare(**reports)['camera'])
+        variant, = reports.keys() - {'cold'}
+        print(compare(reports['cold'], reports[variant], variant)['camera'])

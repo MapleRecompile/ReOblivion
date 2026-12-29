@@ -1,0 +1,15 @@
+{
+  "baseline": "76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822",
+  "candidate": "6fcf1f2d509b08882c7b83c02405ca59eef0b6a7ac8c29b21455011567075072",
+  "focused": {
+    "checks": 1974,
+    "expected": {
+      "hits": 528,
+      "attempts": 1692,
+      "guards": 36,
+      "short": 1128
+    },
+    "guestBytes": 1073741824
+  },
+  "bytesAdded": 3706
+}
