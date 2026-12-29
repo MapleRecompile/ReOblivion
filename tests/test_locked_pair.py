@@ -21,7 +21,7 @@ def fixture(mode):
 
 class LockedPair(unittest.TestCase):
     def test_probe_hooks_keep_all_existing_modes(self):
-        for mode in ('draw','priority'):
+        for mode in ('draw','priority','list'):
             files=routes()
             path=pair.ini_soak.PROFILE
             files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
@@ -36,7 +36,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method='cacheDrawState(' if mode=='draw' else 'rt.routeSelect('
+                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect('}[mode]
                 self.assertEqual(code.count(method),2)
                 self.assertLess(code.index('probes.splice(0)'),code.index('if (swapped) '+method))
                 self.assertNotIn('rt.lockBatch(trial',code)
@@ -61,6 +61,23 @@ class LockedPair(unittest.TestCase):
             data[1]['locks'][:2]=[0,4]
             with self.assertRaisesRegex(ValueError,'inactive standalone'):
                 pair.verify(data,mode)
+
+    def test_list_counts_can_exceed_poll_count_and_require_valid_node_totals(self):
+        data=fixture('priority')
+        for window in data[1:]:
+            pattern=window['paired']['pattern']
+            window['probes']=[[18,9,72] if pattern[i%8]=='B' else [0,0,0] for i in range(41)]
+        data[1]['probes'][33]=[0,0,0]
+        self.assertEqual(pair.verify(data,'list')['probeCoverage']['ABBABAAB'],
+                         dict(frames=4,hits=54,misses=27,nodes=216,nodesPerGroup=4))
+        for bad in ([2,1,3],[1,0,33],[0,1,1],[1,0,2.0],[2,0]):
+            data[1]['probes'][33]=bad
+            with self.assertRaises(ValueError):
+                pair.verify(data,'list')
+        data[1]['probes'][33]=[1,0,32]
+        data[1]['probes'][32]=[1,0,2]
+        with self.assertRaisesRegex(ValueError,'wrong arm'):
+            pair.verify(data,'list')
 
     def test_upload_retries_do_not_inflate_completed_draws(self):
         data=fixture('draw')

@@ -16,16 +16,21 @@ def install(routes,host,mode):
     ini_soak.install(routes,'control',async_music=True)
     mime,read=routes[SOAK]
     code=read().decode()
-    if mode=='priority':
+    if mode in ('priority','list'):
         path=lock_soak.RUNTIME
         kind,source=routes[path]
         body=source().decode()
         marker='sidecarActive:!!candidate,'
         require(body.count(marker)==1,'missing runtime hook')
-        body=body.replace(marker,marker+'routeCount:()=>w.route_count()>>>0,routeSelect:w.route_select,')
+        if mode=='list':
+            body=body.replace(marker,marker+'listCount:i=>w.list_count(i)>>>0,listSelect:w.list_select,')
+            select='rt.listSelect(+trial.enabled());'
+            stats='()=>({hits:rt.listCount(0),misses:rt.listCount(1),completed:rt.listCount(2)})'
+        else:
+            body=body.replace(marker,marker+'routeCount:()=>w.route_count()>>>0,routeSelect:w.route_select,')
+            select='rt.routeSelect(+trial.enabled());'
+            stats='()=>({hits:rt.routeCount(),misses:0})'
         routes[path]=(kind,lambda:body.encode())
-        select='rt.routeSelect(+trial.enabled());'
-        stats='()=>({hits:rt.routeCount(),misses:0})'
     else:
         require(mode=='draw','unknown experiment')
         delta=Path(__file__).with_name('draw_validation.patch').read_bytes()
@@ -56,7 +61,7 @@ def install(routes,host,mode):
 
 
 def verify(samples,mode):
-    require(mode in ('priority','draw'),'unknown experiment')
+    require(mode in ('priority','draw','list'),'unknown experiment')
     # In contrast with the lock A/B trial, every frame here must use locks.
     lock_soak.verify(samples,timing=True)
     orders=quick_soak.order_summaries(samples,False)
@@ -67,14 +72,20 @@ def verify(samples,mode):
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
         for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
-            require(len(probe)==(3 if mode=='draw' else 2),'incomplete probe')
+            require(len(probe)==(2 if mode=='priority' else 3),'incomplete probe')
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
-                    (hits+misses>0)==enabled,'probe in wrong arm')
+                    ((enabled or hits+misses==0) if mode=='list' else (hits+misses>0)==enabled),
+                    'probe in wrong arm')
             if mode=='draw':
                 require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
                         f'wrong number of draws {key} {i} {probe} for {draws}')
+            elif mode=='list':
+                # Guest nodes can outnumber host polls. Even a frame with
+                # no lookup is legitimate. Verify a nonempty window below.
+                require(type(probe[2]) is int and 2*hits<=probe[2]<=32*hits,
+                        'wrong number of merged list nodes')
             else:
                 require(not misses and hits<=steps,'wrong number of route calls')
             require(2*after['scanned'][i]+after['states'][i]+after['inlined'][i]+after['locks'][i]<=steps,
@@ -83,10 +94,12 @@ def verify(samples,mode):
                 frames+=1
                 total+=hits
                 miss+=misses
-                if mode=='draw':
+                if mode in ('draw','list'):
                     completed+=probe[2]
         require(frames==orders[key]['B']['n'] and total,'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='list':
+            coverage[key].update(nodes=completed,nodesPerGroup=completed/total)
         if mode=='draw':
             coverage[key].update(completed=completed,extraAttempts=total+miss-completed)
     return dict(orders=orders,probeCoverage=coverage)
@@ -110,7 +123,7 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
-    cli.add_argument('--mode',choices=('priority','draw'),required=True)
+    cli.add_argument('--mode',choices=('priority','draw','list'),required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)
