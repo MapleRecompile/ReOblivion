@@ -66,3 +66,18 @@ class LockSources(unittest.TestCase):
         samples[1]['jsTotals'][0] = 1
         with self.assertRaisesRegex(ValueError, 'JS totals disagree'):
             trial.summarize(samples)
+
+    def test_recorded_sources(self):
+        data = json.loads((REPORT/'path-lock-sources-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        sources = trial.evidence(data)['lockSources']
+        groups = sources['groups']
+        self.assertEqual([groups[k]['frames'] for k in ('ordinary', 'slow', 'received')], [4903, 53, 76])
+        self.assertEqual(groups['ordinary']['ranked'][0], dict(site='0x6f1a3f', cached=2480772, js=1163689))
+        self.assertEqual(groups['ordinary']['jsShare'], 2065472/25126607)
+        peak = sources['peaks']['near102s']
+        self.assertEqual(peak['frame'], 4376)
+        self.assertEqual(peak['ranked'][0]['site'], '0x401a67')
+        self.assertEqual(peak['jsShare'], 1245/75218)
+        data['lockSources']['groups']['ordinary']['ranked'][0]['js'] += 1
+        with self.assertRaisesRegex(ValueError, 'changed sources'):
+            trial.evidence(data)
