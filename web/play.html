@@ -16,7 +16,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;outline:none}canvas:focus{curso
 #manage:hover{color:#fff2ce}
 main:has(#mods:not([hidden])){width:min(1120px,96vw)}
 </style></head><body><main>
-<header><h1>ReOblivion</h1><small>1.0.228 · 本地试玩</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod 管理</a><button id="sound">开启声音</button><button id="full">全屏</button></header>
+<header><h1>ReOblivion</h1><small>1.0.228 · 本地试玩</small><small id="reduced" hidden title="本次关闭高草与水面反射，物体淡出倍数上限为 3。这三项更改只在本次试玩生效。">简化画质</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod 管理</a><button id="sound">开启声音</button><button id="full">全屏</button></header>
 <div id="mods" hidden></div>
 <section id="stage"><canvas width="640" height="480" tabindex="0"></canvas><div id="loading">正在启动 WebGPU…</div></section>
 <footer><span>点击画面控制鼠标 · Esc 释放 · WASD 移动 · 空格互动 · Tab 背包</span><span id="status"></span></footer>

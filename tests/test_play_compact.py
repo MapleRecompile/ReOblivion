@@ -326,20 +326,23 @@ class CompactPlayer(unittest.TestCase):
         flag='REOBLIVION_PLAY_MERGE_PASSES'
         music='REOBLIVION_PLAY_ASYNC_MUSIC'
         resume='REOBLIVION_PLAY_MUSIC_RESUME'
+        reduced='REOBLIVION_PLAY_REDUCED_GRAPHICS'
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
-                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1'}),patch.object(player,'measured') as measured, \
+                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',reduced:'1'}),patch.object(player,'measured') as measured, \
                 patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
                 patch.object(player,'private_scripts',side_effect=['helper',ValueError('bad helper')]) as scripts:
             (Path(tmp)/'build').mkdir()
             for options,digest,helper in [([],player.COMPACT,None),(['--merge-passes'],player.COMPACT,None),
                                           (['--async-music'],player.COMPACT,None),
                                           (['--music-resume'],player.COMPACT,None),
+                                          (['--reduced-graphics'],player.COMPACT,None),
                                           (['--merge-passes','--async-music','--music-resume','--lookup','--sidecar'],player.LOOKUP,'helper'),
                                           (['--merge-passes','--async-music','--math'],player.COMPACT,None)]:
                 with self.subTest(options=options),patch('sys.argv',['player','--build',tmp,*options]):
                     player.main()
                     env=run.call_args.kwargs['env']
                     self.assertEqual(env.get(flag),'1' if '--merge-passes' in options else None)
+                    self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options else None)
                     self.assertEqual(env.get(resume),'1' if '--music-resume' in options else None)
                     if '--async-music' in options:
                         self.assertEqual(env[music],'1')

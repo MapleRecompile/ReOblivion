@@ -21,6 +21,7 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,use
   if (usePacks && (!packed || !ioWorker || ioWindow!==3 || !engine || !pace))
     throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
   if (modManager) postMessage({modManager:true});
+  if (config.reducedGraphics===true) postMessage({reducedGraphics:true});
   const source=ioWorker?
     (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine,usePacks?packed:undefined):
     engine?
@@ -69,6 +70,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
     if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
     const profile={mount,pluginPlan,saves:db.saves,cachedReads,existingIni:settings.existingIni,
+      reducedGraphics:config.reducedGraphics===true,
       async saveIni(bytes) {
         try {await settings.saveIni(bytes);}
         catch (error) {

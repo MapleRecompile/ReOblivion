@@ -132,9 +132,11 @@ test('compact worker submission order',async t=>{
 """
 
 
-def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False):
+def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,reduced_graphics=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
+    require(profile.get('reducedGraphics') is True if reduced_graphics else 'reducedGraphics' not in profile,
+            'wrong graphics preset')
     require(profile.get('mergePasses') is True if merge_passes else 'mergePasses' not in profile,
             'wrong render pass policy')
     require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
@@ -147,6 +149,11 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False)
             require(get('/'+path)==(ROOT/path).read_bytes(),'changed music helper '+path)
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
+    if reduced_graphics:
+        require(worker.count(b'reducedGraphics:config.reducedGraphics===true')==1,
+                'unexpected Worker profile settings')
+        path='web/vfs/profile.mjs'
+        require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
     options='{batch:true,mergePasses:mergePasses===true}'
     require(worker.count(f'display(device,canvas,{options})'.encode())==1,'unexpected worker options')
     for name in ('display','programmable','texture','fixed'):
@@ -182,7 +189,7 @@ def check_scripts(get,host,bundle,lock_cache):
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
-          music_resume=False,lean_engine=False,cold_spike=False):
+          music_resume=False,lean_engine=False,cold_spike=False,reduced_graphics=False):
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
@@ -220,6 +227,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--async-music')
     if music_resume:
         cmd.append('--music-resume')
+    if reduced_graphics:
+        cmd.append('--reduced-graphics')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan
@@ -266,7 +275,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
-                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume)
+                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume,
+                               reduced_graphics=reduced_graphics)
                 check_scripts(get,host,bundle,lock_cache)
                 engine = session / 'lean' if lean_engine else reuse.resolve() if reuse else session / 'candidate'
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host), REOBLIVION_SCALAR_BUILD=str(engine))
@@ -301,6 +311,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['leanEngine']=True
     if cold_spike:
         result['coldSpike']=True
+    if reduced_graphics:
+        result['reducedGraphics']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -321,7 +333,8 @@ def main():
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
-                           music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike)))
+                           music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
+                           reduced_graphics=args.reduced_graphics)))
 
 
 if __name__ == '__main__':

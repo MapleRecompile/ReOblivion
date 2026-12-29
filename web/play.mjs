@@ -61,6 +61,7 @@ worker.onmessage=({data})=>{
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
+  if (data.reducedGraphics===true) $('#reduced').hidden=false;
   if (data.profile) {
     const label=$('header small');
     label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+' 个插件';

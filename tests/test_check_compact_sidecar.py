@@ -8,7 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -18,7 +18,18 @@ class CompactGraphics(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
-            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume)
+            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,
+                                 reduced_graphics=reduced_graphics)
+
+    def test_reduced_graphics_only_when_requested(self):
+        self.run_probe(False,{'reducedGraphics':True},reduced_graphics=True)
+        for value in (0,1,False,'1',None):
+            with self.assertRaisesRegex(ValueError,'wrong graphics preset'):
+                self.run_probe(False,{'reducedGraphics':value},reduced_graphics=True)
+        with self.assertRaisesRegex(ValueError,'wrong graphics preset'):
+            self.run_probe(False,{'reducedGraphics':True})
+        with self.assertRaisesRegex(ValueError,'changed profile service'):
+            self.run_probe(False,{'reducedGraphics':True},'/web/vfs/profile.mjs',reduced_graphics=True)
 
     def test_submissions_match_the_served_profile_in_both_modes(self):
         self.run_probe(False,{})
