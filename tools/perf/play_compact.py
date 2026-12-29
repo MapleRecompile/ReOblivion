@@ -23,6 +23,8 @@ LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
 SETTERS='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd'
 SCAN='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d'
 SCAN_PREFIX='0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'
+ZERO_STOS='1956dce27cc8f7e9f6bf803548cf185cc021a1c2b848c2c6dbe2daa6b30fe842'
+ZERO_STOS_DRIVER='b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'
 PLANES='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5'
 PLANE_PREFIX='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4'
 STACK=ROOT/'build/fps-stack-single/candidate'
@@ -44,6 +46,8 @@ def add_modes(parser,*,allow_scan=False):
                                    'cap object fade at 1 for this session')
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
+        parser.add_argument('--zero-stos',action='store_true',
+                            help='use guarded REP STOSD zero fills (implies --cold-spike)')
         parser.add_argument('--lean-engine',action='store_true',
                             help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
         parser.add_argument('--merge-passes',action='store_true',
@@ -67,16 +71,18 @@ def add_modes(parser,*,allow_scan=False):
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False):
+def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
+                zero_stos=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
-    if cold_spike:
-        require(scan and not planes,'--cold-spike requires --scan, --states, --inline-math or --lock-cache')
+    if cold_spike or zero_stos:
+        option='--zero-stos' if zero_stos else '--cold-spike'
+        require(scan and not planes,f'{option} requires --scan, --states, --inline-math or --lock-cache')
         if lean_engine:
-            from tools.perf.lean_engine import LEAN_COLD
-            return LEAN_COLD
+            from tools.perf.lean_engine import LEAN_COLD,LEAN_ZERO_STOS
+            return LEAN_ZERO_STOS if zero_stos else LEAN_COLD
         from tools.perf.cold_spike import COLD
-        return COLD
+        return ZERO_STOS if zero_stos else COLD
     if lean_engine:
         require(scan and not planes,'--lean-engine requires --scan, --states, --inline-math or --lock-cache')
         from tools.perf.lean_engine import LEAN
@@ -151,9 +157,10 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False,cold_spike=False):
+def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
+    cold_spike=cold_spike or zero_stos
     objects=trial.get('objects')
     prefix=PLANE_PREFIX if planes else SCAN_PREFIX
     if cold_spike:
@@ -166,7 +173,7 @@ def scan_objects(trial,*,planes=False,cold_spike=False):
             and not any(obj.get('source')=='prefix.cpp' for obj in objects[:-1]),'unexpected scan prefix')
     if cold_spike:
         drivers=[obj.get('sha256') for obj in objects if obj.get('source')=='driver.cpp']
-        require(drivers==[COLD_DRIVER],'unexpected cold spike driver')
+        require(drivers==[ZERO_STOS_DRIVER if zero_stos else COLD_DRIVER],'unexpected cold spike driver')
     return dict(trial,objects=objects[:-1])
 
 
@@ -174,25 +181,29 @@ def scan_objects(trial,*,planes=False,cold_spike=False):
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
-               reduced_graphics=False,short_distance=False):
+               zero_stos=False,reduced_graphics=False,short_distance=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    digest=engine_hash(virtual,lookup,setters,scan,planes=planes,cold_spike=cold_spike)
+    cold_spike=cold_spike or zero_stos
+    variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos)
+    digest=engine_hash(virtual,lookup,setters,scan,**variant)
     if lean_engine:
-        reduced=engine_hash(virtual,lookup,setters,scan,planes=planes,cold_spike=cold_spike,lean_engine=True)
+        reduced=engine_hash(virtual,lookup,setters,scan,lean_engine=True,**variant)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode=('cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
+            mode=('zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
                   'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact')
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
             if planes:
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
+            elif zero_stos:
+                from tools.perf.zero_stos import rewrite as generate
             elif cold_spike:
                 from tools.perf.cold_spike import rewrite as generate
             elif scan:
@@ -212,7 +223,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         if cold_spike:
             require('postLink' not in trial and trial.get('wasm')==dict(path='oblivion.wasm',sha256=digest),
                     'expected original cold spike build')
-        verify_visits(original,scan_objects(trial,planes=planes,cold_spike=cold_spike) if scan else trial)
+        verify_visits(original,scan_objects(trial,**variant) if scan else trial)
         if lean_engine:
             from tools.perf.lean_engine import strip_build
             output=Path(folder)/'lean'
@@ -270,7 +281,7 @@ def main():
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
-                    reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
+                    zero_stos=args.zero_stos,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

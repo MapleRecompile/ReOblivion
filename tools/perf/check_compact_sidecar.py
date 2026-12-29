@@ -194,13 +194,14 @@ def check_scripts(get,host,bundle,lock_cache):
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
-          music_resume=False,lean_engine=False,cold_spike=False,reduced_graphics=False,short_distance=False):
+          music_resume=False,lean_engine=False,cold_spike=False,zero_stos=False,reduced_graphics=False,short_distance=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
     scan=scan or states
-    expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine,cold_spike=cold_spike)
+    expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine,
+                         cold_spike=cold_spike,zero_stos=zero_stos)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -215,6 +216,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--lean-engine')
     if cold_spike:
         cmd.append('--cold-spike')
+    if zero_stos:
+        cmd.append('--zero-stos')
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -317,8 +320,10 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['lockCache']=True
     if lean_engine:
         result['leanEngine']=True
-    if cold_spike:
+    if cold_spike or zero_stos:
         result['coldSpike']=True
+    if zero_stos:
+        result['zeroStos']=True
     if reduced_graphics or short_distance:
         result['reducedGraphics']=True
     if short_distance:
@@ -344,7 +349,7 @@ def main():
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
                            music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
-                           reduced_graphics=args.reduced_graphics,short_distance=args.short_distance)))
+                           zero_stos=args.zero_stos,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance)))
 
 
 if __name__ == '__main__':

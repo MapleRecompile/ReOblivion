@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 from tools.analyze.pe import require
 from tools.perf.cold_spike import COLD
 from tools.perf.driver_sizes import sections,number
-from tools.perf.play_compact import SCAN
+from tools.perf.play_compact import SCAN, ZERO_STOS, scan_objects
 
 LEAN_COLD='76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822'
+LEAN_ZERO_STOS='c27e4838ac534993221fb1a7a3459efbaa179958f37d9066b6574df5c209ce89'
 LEAN='6c0132724c772876eb13a3cfe9c3ada4232224fc0a366fca15063110ca7d23bc'
 
 
@@ -35,8 +36,10 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
+    if base==ZERO_STOS:
+        scan_objects(record,zero_stos=True)
     data=(build/'oblivion.wasm').read_bytes()
     require(sha256(data).hexdigest()==base,'changed scan engine')
     output.parent.mkdir(exist_ok=True,parents=True)
@@ -47,7 +50,7 @@ def strip_build(build,output):
         with wasm.open('xb') as f:
             copy_release(data,f)
         del data
-        expected=LEAN_COLD if base==COLD else LEAN
+        expected=LEAN_ZERO_STOS if base==ZERO_STOS else LEAN_COLD if base==COLD else LEAN
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')
         record.update(postLink=dict(mode='lean',base=base))
         record['wasm']['sha256']=expected

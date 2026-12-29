@@ -81,3 +81,28 @@ class LeanEngine(unittest.TestCase):
             wasm.write_bytes(self.lean)
             with self.assertRaisesRegex(ValueError,'changed scan'):
                 lean.strip_build(root,root/'another')
+
+    def test_zero_stos_requires_its_own_driver_and_lean_digest(self):
+        from tools.perf.cold_spike import COLD_DRIVER,COLD_PREFIX
+        from tools.perf.play_compact import ZERO_STOS_DRIVER
+        old=sha256(self.original).hexdigest()
+        expected=sha256(self.lean).hexdigest()
+        with TemporaryDirectory() as tmp,patch.object(lean,'ZERO_STOS',old),patch.object(lean,'LEAN_COLD',expected):
+            root=Path(tmp)
+            wasm=root/'oblivion.wasm'
+            wasm.write_bytes(self.original)
+            driver=dict(source='driver.cpp',sha256=COLD_DRIVER)
+            record=dict(latePrefix=True,wasm=dict(path=wasm.name,sha256=old),
+                        objects=[driver,dict(source='prefix.cpp',sha256=COLD_PREFIX)])
+            meta=root/'objects.json'
+            meta.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError,'cold spike driver'):
+                lean.strip_build(root,root/'out')
+            driver['sha256']=ZERO_STOS_DRIVER
+            meta.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError,'unexpected lean binary'):
+                lean.strip_build(root,root/'out')
+            with patch.object(lean,'LEAN_ZERO_STOS',expected):
+                info=lean.strip_build(root,root/'out')
+            self.assertEqual(info['postLink'],dict(mode='lean',base=old))
+            self.assertEqual(info['wasm']['sha256'],expected)

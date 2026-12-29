@@ -100,24 +100,32 @@ class CompactGraphics(unittest.TestCase):
 
     def test_lean_probe_requires_scan_and_forwards_the_original_build(self):
         from tools.perf.cold_spike import COLD
-        from tools.perf.lean_engine import LEAN,LEAN_COLD
+        from tools.perf.lean_engine import LEAN,LEAN_COLD,LEAN_ZERO_STOS
+        from tools.perf.play_compact import ZERO_STOS
         self.assertEqual(probe.engine_hash(False,False,scan=True,lean_engine=True),LEAN)
         self.assertEqual(probe.engine_hash(False,False,scan=True,cold_spike=True),COLD)
         self.assertEqual(probe.engine_hash(False,False,scan=True,cold_spike=True,lean_engine=True),LEAN_COLD)
+        for cold in (False,True):
+            for strip,digest in ((False,ZERO_STOS),(True,LEAN_ZERO_STOS)):
+                self.assertEqual(probe.engine_hash(False,False,scan=True,cold_spike=cold,
+                                                   lean_engine=strip,zero_stos=True),digest)
         with patch.object(probe.socket,'socket') as socket, \
                 patch.object(probe.subprocess,'Popen',side_effect=RuntimeError('mock launch')) as launch:
             with self.assertRaisesRegex(ValueError,'--lean-engine requires'):
                 probe.check(planes=True,lean_engine=True)
             with self.assertRaisesRegex(ValueError,'--cold-spike requires'):
                 probe.check(planes=True,cold_spike=True)
+            with self.assertRaisesRegex(ValueError,'--zero-stos requires'):
+                probe.check(planes=True,zero_stos=True)
             socket.assert_not_called()
             socket.return_value.__enter__.return_value.getsockname.return_value=('127.0.0.1',1234)
-            for extra in (['--lean-engine'],['--cold-spike'],['--lean-engine','--cold-spike']):
+            for extra in (['--lean-engine'],['--cold-spike'],['--lean-engine','--cold-spike'],
+                          ['--zero-stos'],['--lean-engine','--zero-stos'],['--cold-spike','--zero-stos']):
                 args=['probe','--lock-cache',*extra,'--build','original']
                 with patch('sys.argv',args),self.assertRaisesRegex(RuntimeError,'mock launch'):
                     probe.main()
                 command=launch.call_args.args[0]
-                for flag in ('--lean-engine','--cold-spike'):
+                for flag in ('--lean-engine','--cold-spike','--zero-stos'):
                     self.assertEqual(command.count(flag),int(flag in extra))
                 self.assertIn('--lock-cache',command)
                 self.assertEqual(command[command.index('--build')+1],str(Path('original').resolve()))
