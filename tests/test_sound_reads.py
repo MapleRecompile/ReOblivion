@@ -68,6 +68,16 @@ console.log(JSON.stringify([first,second]));
         with self.assertRaises(ValueError):
             sound_reads.summarize(data)
 
+    def test_large_sound_windows_stop_at_the_third_page(self):
+        for offset in (0, 1, 65535, 65536):
+            row = [1, 1, offset, 3*65536-offset%65536, 123, 3]
+            demand = dict(dropped=0, inFlight=0, soundReads=[row])
+            data = dict(reload=dict(soak=[dict(frame=0), dict(frame=1, demand=demand)]))
+            self.assertEqual(sound_reads.summarize(data)['reads'], 1)
+            row[3] += 1
+            with self.assertRaisesRegex(ValueError, 'invalid sound range'):
+                sound_reads.summarize(data)
+
     def test_timer_and_frozen_scripts(self):
         modules = routes()
         name = path_resume.SOAK

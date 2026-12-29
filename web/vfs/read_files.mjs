@@ -45,8 +45,16 @@ export function readFiles(guest,profile={},process,sync) {
     const limit=128*1024;
     if (n<=limit) return mount.readAt(file.source,file.pos,n);
     const bytes=new Uint8Array(n);
-    for (let start=0;start<n;start+=limit)
-      bytes.set(await mount.readAt(file.source,file.pos+start,Math.min(limit,n-start)),start);
+    // Let the page Worker fill its existing three-page window without
+    // revisiting the last page of each unaligned 128 KiB sound range.
+    // Only one window is outstanding. A failed read stops the sequence.
+    const page=65536;
+    for (let start=0;start<n;) {
+      const pos=file.pos+start;
+      const size=Math.min(n-start,file.soundWindow?3*page-pos%page:limit);
+      bytes.set(await mount.readAt(file.source,pos,size),start);
+      start+=size;
+    }
     return bytes;
   }
   function call(name,args,thread,frame) {
@@ -140,11 +148,14 @@ export function readFiles(guest,profile={},process,sync) {
         if (get(d)!==12 || get(d+4)) return {pending:'custom file security'};
       }
       if (list?!data:!mount.has(path)||mount.stat(path).directory) return {eax:invalid,error:2};
-      const size=list?data.length:mount.stat(path).bytes;
+      const meta=list?null:mount.stat(path);
+      const size=list?data.length:meta.bytes;
       if (size>=invalid) return {pending:'large file'};
       if (next>=limit) return {eax:invalid,error:8};
       const handle=next;
-      handles.set(handle,{pos:0,size,source:list?undefined:mount.open(path)});
+      const soundWindow=profile.soundWindow===true && meta?.provider==='base' &&
+        path.toLowerCase()==='data/oblivion - sounds.bsa';
+      handles.set(handle,{pos:0,size,source:list?undefined:mount.open(path),soundWindow});
       next+=4;
       opens++;
       return {eax:handle};

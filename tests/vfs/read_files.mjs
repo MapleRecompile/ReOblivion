@@ -260,3 +260,46 @@ test('a resident read cannot bypass an overlay or return a short range',()=>{
     assert.throws(()=>mount.readCachedAt(mount.open(path),0,8),/invalid cached/);
   }
 });
+
+test('only a base sound window can extend a range, and failed windows never publish partial bytes',async()=>{
+  const page=65536, size=7*page+13, out=70000, count=66000;
+  const path='Data/Oblivion - Sounds.bsa';
+  for (const [id,soundWindow] of [['base',true],['base',false],['overlay',true]]) {
+    const guest=new Uint8Array(out+size), view=new DataView(guest.buffer);
+    let fault=true;
+    const ranges=[];
+    const source={files:[{path,bytes:size+1}],async readAt(name,start,n) {
+      ranges.push([start,n]);
+      return new Uint8Array(n-(fault && ranges.length===2?1:0)).fill(ranges.length);
+    }};
+    const mount=mountReadOnly([{id,source}],1);
+    const {call,stats}=readFiles(guest,{mount,soundWindow});
+    guest.set(Buffer.from(path.toUpperCase()+'\0'),65536);
+    const h=call('CreateFileA',[65536,0x80000000,3,0,3,128,0]).eax;
+    assert.equal(call('SetFilePointer',[h,1,0,0]).eax,1);
+    const read=()=>call('ReadFile',[h,out,size+1,count,0]);
+    // Clip at EOF before validating the destination and assigning windows.
+    const failed=read();
+    assert.equal(ranges.length,1);
+    assert.equal(read().ready,failed.ready);
+    await assert.rejects(failed.ready,/short read/);
+    const expected=soundWindow && id==='base'?
+      [[1,3*page-1],[3*page,3*page],[6*page,page+14]]:
+      [[1,2*page],[1+2*page,2*page],[1+4*page,2*page],[1+6*page,page+13]];
+    assert.deepEqual(ranges,expected.slice(0,2));
+    assert.equal(stats().read,0);
+    assert.equal(view.getUint32(count,true),0);
+    assert.equal(guest[out],0);
+    fault=false;
+    ranges.length=0;
+    await read().ready;
+    assert.deepEqual(ranges,expected);
+    assert.equal(guest[out],0);
+    assert.equal(read().eax,1);
+    assert.equal(view.getUint32(count,true),size);
+    for (const [i,[pos,n]] of expected.entries())
+      assert.ok(guest.subarray(out+pos-1,out+pos-1+n).every(v=>v===i+1));
+    assert.equal(read().eax,1);
+    assert.equal(view.getUint32(count,true),0);
+  }
+});

@@ -224,3 +224,44 @@ test('under 80 ms latency a three-page window cuts stalls without reading extra 
   assert.deepEqual(await trial(1),{duration:240,starts:[0,80,160]});
   assert.deepEqual(await trial(3),{duration:144,starts:[0,32,64]});
 });
+
+test('a single large Sounds.bsa ReadFile fills each paced window without extra pages',async t=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const {readFiles}=await import('../../web/vfs/read_files.mjs');
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  async function trial(soundWindow) {
+    const name='Data/Oblivion - Sounds.bsa',size=5*page,at=Date.now(),starts=[];
+    const reader=pacedReader(async url=>{
+      const index=Number(url.at(-1));
+      starts.push(index);
+      await new Promise(resolve=>setTimeout(resolve,80));
+      return body(page,index);
+    },version,{profile:'balanced-audio',clock:Date.now});
+    const source=assets([{path:name,bytes:9*page}],fetch,8,version,{...reader,windowPages:3});
+    const mount=mountReadOnly([{id:'base',source}],1);
+    const out=70000,guest=new Uint8Array(out+size);
+    const {call}=readFiles(guest,{mount,cachedReads:true,soundWindow});
+    guest.set(Buffer.from(name+'\0'),65536);
+    const h=call('CreateFileA',[65536,0x80000000,3,0,3,128,0]).eax;
+    assert.equal(call('SetFilePointer',[h,page+1,0,0]).eax,page+1);
+    const read=()=>call('ReadFile',[h,out,size,66000,0]);
+    const job=read();
+    await flush();
+    for (let n=0;n<500 && source.receivedBytes()<6*page;n++) {
+      t.mock.timers.tick(1);
+      await flush();
+    }
+    assert.equal(source.receivedBytes(),6*page);
+    await job.ready;
+    assert.equal(read().eax,1);
+    assert.deepEqual(starts,[1,2,3,4,5,6]);
+    assert.ok(guest.subarray(out).every((v,i)=>v===1+Math.floor((i+1)/page)));
+    const {pace}=source.stats();
+    assert.equal(pace.requested,6*page);
+    assert.equal(pace.arrived,6*page);
+    assert.ok(pace.requestPeak100ms<=4*page);
+    return Date.now()-at;
+  }
+  const before=await trial(false),after=await trial(true);
+  assert.deepEqual([before,after],[303,237]);
+});

@@ -71,7 +71,7 @@ def summarize(data):
             require(len(row) == 6 and all(type(x) is int and x >= 0 for x in row), 'invalid sound row')
             first, last, offset, size, us, pages = row
             require(1 <= first <= last and prev['frame'] < last <= cur['frame'] and
-                    size <= 131072 and offset+size <= 2**32, 'invalid sound range')
+                    size <= 3*65536-offset%65536 and offset+size <= 2**32, 'invalid sound range')
             count += 1
             spans.append((first, last))
             frames.add(last)

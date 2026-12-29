@@ -51,7 +51,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     const tileCenter=menuExtent?(await import('../../tools/dialogue_input.mjs')).tileCenter:undefined;
     const route=newGameRoute(w,heap,race,{resume,menuExtent,tileCenter});
     const rt=createRuntime(route.driver,{layout,imports,soundProfile:action?.soundProfile,graphicsProfile:{...graphicsProfile,cube:true},
-      profile:{mount:tracked,pluginPlan,saves,cachedReads:config.cachedReads===true},services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
+      profile:{mount:tracked,pluginPlan,saves,cachedReads:config.cachedReads===true,
+        soundWindow:config.ioWorker && config.ioWindow===3 && config.soundWindow!==false},
+      services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
     rt.attachDisplay(target);
     const mem=new DataView(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength);
     const word=at=>mem.getUint32(at,true);

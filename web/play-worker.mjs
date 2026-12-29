@@ -75,6 +75,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     const shortDistance=config.reducedGraphics===true && config.shortDistance===true;
     if (config.reducedGraphics===true) postMessage({reducedGraphics:true,shortDistance});
     const profile={mount,pluginPlan,saves:db.saves,cachedReads,existingIni:settings.existingIni,
+      soundWindow:cachedReads && config.soundWindow!==false,
       reducedGraphics:config.reducedGraphics===true,shortDistance,reducedLighting,backgroundPathing,
       async saveIni(bytes) {
         try {await settings.saveIni(bytes);}
