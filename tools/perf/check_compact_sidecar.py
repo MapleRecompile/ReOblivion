@@ -132,7 +132,7 @@ test('compact worker submission order',async t=>{
 """
 
 
-def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False,
+def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,music_timer=False,reduced_graphics=False,short_distance=False,
                    background_pathing=False,reduced_lighting=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
@@ -149,6 +149,9 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
             'wrong render pass policy')
     require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
             'wrong music start policy')
+    require(profile.get('musicTimer') is True if music_timer else 'musicTimer' not in profile,
+            'wrong music timer policy')
+    music_resume=music_resume or music_timer
     require(profile.get('musicResume') is True if music_resume else 'musicResume' not in profile,
             'wrong music resume policy')
     if music_resume:
@@ -199,7 +202,7 @@ def check_scripts(get,host,bundle,lock_cache):
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
-          music_resume=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
+          music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
           background_pathing=False,reduced_lighting=False,check_stream=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
     require(not (lock_cache and planes),'select a single player variant')
@@ -249,7 +252,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--merge-passes')
     if async_music:
         cmd.append('--async-music')
-    if music_resume:
+    if music_timer:
+        cmd.append('--music-timer')
+    elif music_resume:
         cmd.append('--music-resume')
     if reduced_graphics:
         cmd.append('--reduced-graphics')
@@ -317,7 +322,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
-                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume,
+                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
                                reduced_graphics=reduced_graphics,short_distance=short_distance,
                                background_pathing=background_pathing,reduced_lighting=reduced_lighting)
                 check_scripts(get,host,bundle,lock_cache)
@@ -378,7 +383,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['mergePasses']=True
     if async_music:
         result['asyncMusicStart']=True
-    if music_resume:
+    if music_timer:
+        result['musicTimer']=True
+    if music_resume or music_timer:
         result['musicResume']=True
     return result
 
@@ -396,7 +403,7 @@ def main():
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
-                           music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
+                           music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                            bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                            background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting,

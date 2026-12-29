@@ -41,6 +41,8 @@ const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:t
   shortDistance:(process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1' &&
                  process.env.REOBLIVION_PLAY_SHORT_DISTANCE==='1')||undefined,
   musicResume:process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1'||undefined,
+  musicTimer:(process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1' &&
+              process.env.REOBLIVION_PLAY_MUSIC_TIMER==='1')||undefined,
   asyncMusicStart:process.env.REOBLIVION_PLAY_ASYNC_MUSIC==='1'||undefined,
   mergePasses:process.env.REOBLIVION_PLAY_MERGE_PASSES==='1'||undefined,
   batchPoll:process.env.REOBLIVION_PLAY_BATCH==='1'||undefined,

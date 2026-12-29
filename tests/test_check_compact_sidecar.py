@@ -8,7 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False,
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,music_timer=False,reduced_graphics=False,short_distance=False,
                   background_pathing=False,reduced_lighting=False):
         def get(path):
             if path=='/profile':
@@ -19,7 +19,7 @@ class CompactGraphics(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
-            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,
+            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
                                  reduced_graphics=reduced_graphics,short_distance=short_distance,
                                  background_pathing=background_pathing,reduced_lighting=reduced_lighting)
 
@@ -80,6 +80,16 @@ class CompactGraphics(unittest.TestCase):
         for path in ('/web/play-worker.mjs','/web/gpu/display.mjs','/web/gpu/programmable.mjs'):
             with self.assertRaisesRegex(ValueError,'changed'):
                 self.run_probe(True,{'mergePasses':True},path)
+
+    def test_buffered_timer_requires_both_profile_flags(self):
+        profile={'musicResume':True,'musicTimer':True}
+        self.run_probe(False,profile,music_timer=True)
+        with self.assertRaisesRegex(ValueError,'music timer policy'):
+            self.run_probe(False,profile,music_resume=True)
+        with self.assertRaisesRegex(ValueError,'music timer policy'):
+            self.run_probe(False,dict(profile,musicTimer=1),music_timer=True)
+        with self.assertRaisesRegex(ValueError,'music resume policy'):
+            self.run_probe(False,{'musicTimer':True},music_timer=True)
 
     def test_music_resume_requires_verified_modules_and_explicit_enable(self):
         self.run_probe(False,{'musicResume':True},music_resume=True)

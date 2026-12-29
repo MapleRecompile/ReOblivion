@@ -91,7 +91,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume}) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer}) {
   const target=display(device,canvas,{batch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
@@ -146,7 +146,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
         const begin=performance.now();
         // A chain of boosted yield continuations can outrun fetch callbacks.
         // Give pending soundtrack reads a normal task boundary.
-        if (reading && resume) await resume.park();
+        if (reading && resume)
+          await resume.park(musicTimer===true && rt.serviceMusic.buffered()?globalThis:undefined);
         else if (reading && globalThis.scheduler?.postTask) await scheduler.postTask(()=>{},{priority:'background'});
         else await yieldTask();
         lastYield=performance.now();

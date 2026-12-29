@@ -113,3 +113,26 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.music_pages build/phase-audio-control.json build/phase-audio-resume.json
 .venv/bin/python -B -m unittest tests.test_path_resume tests.test_music_pages
 ```
+
+## 只在音乐缓冲充足时提前恢复
+
+本地试玩器可选择 `--music-timer`，它会同时打开 `--music-resume`。如需恢复原来的补页完成后再升优先级，用 `--music-resume` 替换 `--music-timer`。两者都省略则保留原调度。此开关按会话生效。
+
+仅在音乐读取尚未完成、所有活跃曲目均在播放且已有至少三秒音频数据时，为同一个后台任务安排 2 ms 定时器。定时器和曲目读取完成事件都可以将该任务提升至普通优先级，只有先到的生效。仍须等待浏览器实际执行任务，2 ms 并非恢复耗时上限。连续四次定时提升后，若没有曲目读完新页，恢复原后台调度。未开始播放、缓冲不足、缺少调度接口时不会启用定时提升。不改变文件读取、音频采样、游戏时钟和限速器。
+
+本地运行以下校验命令，首次请求包括压缩引擎和三页音频，复用缓存时只请求元数据。实测请求量分别为 16,436,547 和 18,458 B，冷启动每 100 ms 和 1 秒发起量峰值为 262,144 和 2,085,380 B。该校验还检查试玩器脚本、配置和辅助模块，结束后清理临时服务及构建。它不包含完整存档加载。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.check_compact_sidecar \
+  --lock-cache \
+  --merge-passes \
+  --async-music \
+  --music-timer \
+  --cold-spike \
+  --background-pathing \
+  --lean-engine \
+  --short-distance \
+  --reduced-lighting \
+  --check-stream
+```

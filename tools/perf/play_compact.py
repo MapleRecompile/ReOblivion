@@ -69,6 +69,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
                             help='start music asynchronously during play')
+        parser.add_argument('--music-timer',action='store_true',
+                            help='allow early wakeups on buffered refills (implies --music-resume)')
         parser.add_argument('--music-resume',action='store_true',
                             help='restore normal task priority once a music page completes')
         mode.add_argument('--lock-cache',action='store_true',
@@ -230,7 +232,7 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
+               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,
                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
                background_pathing=False,reduced_lighting=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
@@ -315,7 +317,10 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
         env.pop('REOBLIVION_PLAY_MUSIC_RESUME',None)
-        if music_resume:
+        env.pop('REOBLIVION_PLAY_MUSIC_TIMER',None)
+        if music_timer:
+            env['REOBLIVION_PLAY_MUSIC_TIMER']='1'
+        if music_resume or music_timer:
             env['REOBLIVION_PLAY_MUSIC_RESUME']='1'
         env.pop('REOBLIVION_PLAY_ASYNC_MUSIC',None)
         if async_music:
@@ -353,7 +358,7 @@ def main():
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
-                    music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
+                    music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
