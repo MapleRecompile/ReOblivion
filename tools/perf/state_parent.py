@@ -14,7 +14,9 @@ from tools.perf.stack_trial import build_trial
 
 CALL = re.compile(r'return (?:[a-z_]+_)?zone_006d7200\(c,va,left,prev\);')
 CONTROL = """
-static unsigned state_parent_disabled,state_parent_hits,state_parent_misses;
+// This probe is inserted before the CPU declaration. Use Wasm globals
+// so the counters cannot change the runtime's guest and CPU offsets.
+static unsigned __attribute__((address_space(1))) state_parent_disabled,state_parent_hits,state_parent_misses;
 extern "C" void state_parent_select(unsigned on) { state_parent_disabled=!on; }
 extern "C" unsigned state_parent_count(unsigned i) {
     return i==0 ? state_parent_hits : i==1 ? state_parent_misses : 0;

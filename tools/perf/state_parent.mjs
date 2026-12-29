@@ -133,7 +133,10 @@ function check(config,budgets,{hit=false,disabled=false,trap,normal=true,finish=
   if(finish) {
     assert.equal(result.pc,exit,label);
     assert.equal(result.last,0x6dffc3,label);
-    assert.deepEqual([...a.r.slice(0,8)],[config.ax??8,last,lastVt,0xabcdef01,
+    // The final lookup loads AX only. A wide slot takes the original
+    // fallback and preserves its high word in EAX.
+    const eax=(((config.slot??3)&0xffff0000)|(config.ax??8))>>>0;
+    assert.deepEqual([...a.r.slice(0,8)],[eax,last,lastVt,0xabcdef01,
       esp-28,0x81020304,t,0xfedcba98],label);
     assert.equal(a.r[15],config.df??0,label);
   }
