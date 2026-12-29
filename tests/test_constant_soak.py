@@ -35,6 +35,18 @@ class ConstantSoak(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     coverage(samples)
 
+    def test_math_requires_baseline_constant_hits_and_accounts_for_both_categories(self):
+        samples=windows()
+        for index,sample in enumerate(samples):
+            sample['constantHits']=index*40
+            if index:
+                sample['mathCalls']=sample.pop('constants')
+        result=coverage(samples,math=True)
+        self.assertEqual(result['BAABABBA']['B'],dict(frames=4,polls=16,matrix=8,vector=4,hits=12))
+        samples[1]['constantHits']=0
+        with self.assertRaisesRegex(ValueError,'baseline constant'):
+            coverage(samples,math=True)
+
     def test_reject_hits_on_a_even_if_total_unchanged(self):
         data=windows()
         data[1]['constants'][0][3],data[1]['constants'][1][3]=3,0
@@ -53,6 +65,14 @@ class ConstantSoak(unittest.TestCase):
                 body=('memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,'
                       if name=='runtime' else (ROOT/f'web/host/{name}.mjs').read_text())
                 (host/f'web/host/{name}.mjs').write_text(body)
+            math=routes.copy()
+            install(math,host,math=True)
+            subject=math[SOAK][1]().decode()
+            self.assertIn('constantHits:rt.constantCount()',subject)
+            self.assertEqual(subject.count('rt.mathBatch(trial.enabled())'),2)
+            self.assertNotIn('rt.constantBatch(',subject)
+            self.assertEqual(math['/web/host/startup.mjs'][1]().count(b'counters.get("d3dx9_27.dll!D3DX'),8)
+            subprocess.run(['node','--input-type=module','--check'],input=subject,text=True,check=True)
             timed=routes.copy()
             install(timed,host,timing=True)
             standalone=timed[SOAK][1]()
