@@ -50,6 +50,24 @@ class LeanEngine(unittest.TestCase):
             self.assertEqual(info['wasm']['sha256'],expected)
             self.assertEqual((root/'out'/wasm.name).read_bytes(),self.lean)
 
+    def test_lookup_clear_requires_exact_driver_and_module(self):
+        raw=sha256(self.original).hexdigest()
+        reduced=sha256(self.lean).hexdigest()
+        with TemporaryDirectory() as folder,patch.object(lean,'LOOKUP_CLEAR',raw),patch.object(lean,'LEAN_LOOKUP_CLEAR',reduced):
+            root=Path(folder)
+            wasm=root/'oblivion.wasm'
+            wasm.write_bytes(self.original)
+            record=dict(latePrefix=True,wasm=dict(path=wasm.name,sha256=raw))
+            for drivers in ([],['wrong'],[lean.LOOKUP_DRIVER]*2,[lean.LOOKUP_DRIVER]):
+                record['objects']=[dict(source='driver.cpp',sha256=d) for d in drivers]
+                (root/'objects.json').write_text(json.dumps(record))
+                if drivers==[lean.LOOKUP_DRIVER]:
+                    result=lean.strip_build(root,root/'out')
+                    self.assertEqual(result['wasm']['sha256'],reduced)
+                else:
+                    with self.assertRaisesRegex(ValueError,'lookup clear driver'):
+                        lean.strip_build(root,root/'out')
+
     def test_pinned_new_directory_and_cleanup(self):
         base=sha256(self.original).hexdigest()
         reduced=sha256(self.lean).hexdigest()

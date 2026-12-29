@@ -10,6 +10,9 @@ from tools.perf.cold_spike import COLD
 from tools.perf.driver_sizes import sections,number
 from tools.perf.play_compact import SCAN, ZERO_STOS, scan_objects
 
+LOOKUP_CLEAR='6fe36c3bf2e5e52c950ad029455713a73e10a1ffecb9b7187cc848b2a6e8266a'
+LOOKUP_DRIVER='4a3a5d879d7e894d4e837705ab7b03dd32a10f9b01cfc938baaab544a0e08bde'
+LEAN_LOOKUP_CLEAR='98a1e12114fd7583e611e80c7ca99a537fa6f724db9940be41dabf613dcf54a4'
 LEAN_COLD='76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822'
 LEAN_ZERO_STOS='c27e4838ac534993221fb1a7a3459efbaa179958f37d9066b6574df5c209ce89'
 LEAN='6c0132724c772876eb13a3cfe9c3ada4232224fc0a366fca15063110ca7d23bc'
@@ -36,8 +39,11 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD,ZERO_STOS) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
+    if base==LOOKUP_CLEAR:
+        drivers=[o['sha256'] for o in record['objects'] if o['source']=='driver.cpp']
+        require(drivers==[LOOKUP_DRIVER],'unexpected lookup clear driver')
     if base==ZERO_STOS:
         scan_objects(record,zero_stos=True)
     data=(build/'oblivion.wasm').read_bytes()
@@ -50,7 +56,7 @@ def strip_build(build,output):
         with wasm.open('xb') as f:
             copy_release(data,f)
         del data
-        expected=LEAN_ZERO_STOS if base==ZERO_STOS else LEAN_COLD if base==COLD else LEAN
+        expected={ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR}.get(base,LEAN)
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')
         record.update(postLink=dict(mode='lean',base=base))
         record['wasm']['sha256']=expected
