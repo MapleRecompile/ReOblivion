@@ -186,6 +186,27 @@ test('unchanged commits produce no audio traffic and source-only deferred change
   assert.equal(events.at(-1).volume,-300);
 });
 
+test('each 3D play and update owns all listener and source vectors',()=>{
+  const {call,dev,out,desc,events,get}=fixture();
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  assert.equal(call(id,12,0,0,1),0);
+  const expected={
+    ear:{Position:[0,0,0],Velocity:[0,0,0],Orientation:[0,0,1,0,1,0],
+      DistanceFactor:[1],RolloffFactor:[1],DopplerFactor:[1]},
+    Position:[0,0,0],Velocity:[0,0,0],MinDistance:[1],MaxDistance:[1e9],Mode:[0]
+  };
+  for (let i=0;i<2;i++) {
+    const {spatial}=events[i];
+    assert.deepEqual(spatial,expected);
+    for (const item of [spatial,spatial.ear])
+      for (const vector of Object.values(item)) if (Array.isArray(vector)) vector.fill(42);
+    assert.equal(call(id,15,(-100-i)>>>0),0);
+  }
+  assert.deepEqual(events[2].spatial,expected);
+  assert.deepEqual(events.map(e=>e.type),['play','update','update']);
+});
+
 test('a pre-play position comes from the validated guest call frame and is not reused after completion',()=>{
   const {call,dev,out,desc,events,get,put,advance}=fixture();
   assert.equal(call(dev,3,desc,out,0),0);

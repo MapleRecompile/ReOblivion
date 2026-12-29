@@ -195,9 +195,20 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
     }
     return event;
   }
+  // The mixer owns each event. Copy the small, fixed set of vectors
+  // directly instead of serializing them before the worker posts them.
+  function spatialSnapshot() {
+    return {
+      ear:{Position:ear.Position.slice(),Velocity:ear.Velocity.slice(),Orientation:ear.Orientation.slice(),
+        DistanceFactor:ear.DistanceFactor.slice(),RolloffFactor:ear.RolloffFactor.slice(),
+        DopplerFactor:ear.DopplerFactor.slice()},
+      Position:params.Position.slice(),Velocity:params.Velocity.slice(),
+      MinDistance:params.MinDistance.slice(),MaxDistance:params.MaxDistance.slice(),Mode:params.Mode.slice()
+    };
+  }
   function settings() {
     return {id,volume:controls.Volume+device.volume,pan:controls.Pan,frequency:controls.Frequency,
-      loop,spatial:flags&16?structuredClone({ear,...params}):undefined};
+      loop,spatial:flags&16?spatialSnapshot():undefined};
   }
   function update(commit=false,listenerMoved) {
     const changed=commit && deferred.size && applyDeferred(params,deferred);
