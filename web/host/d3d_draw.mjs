@@ -136,13 +136,16 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     if (error) return error;
     let streams;
     if (bindings) {
-      streams=[];
-      for (const {slot,binding} of bindings) {
+      // Validation is complete. Replace the private bindings in place so
+      // the packet owns the array and contains only GPU stream descriptors.
+      streams=bindings;
+      for (let i=0;i<streams.length;i++) {
+        const {slot,binding}=streams[i];
         if (binding.buffer!==vb) {
           const error=binding.buffer.ensure();
           if (error) return error;
         }
-        streams.push({slot,stride:binding.stride,offset:binding.offset,vertices:binding.buffer.gpu});
+        streams[i]={slot,stride:binding.stride,offset:binding.offset,vertices:binding.buffer.gpu};
       }
     }
     const viewport=state.drawViewport();

@@ -38,6 +38,17 @@ test('active split streams follow current semantics and bindings without mutatin
   assert.deepEqual(packets[1].streams[2],{slot:3,stride:20,offset:16,vertices:{slot:33}});
   assert.deepEqual(packets[0].streams[3],{slot:3,stride:20,offset:0,vertices:{slot:3}});
 
+  // A late upload failure must discard the partially prepared packet.
+  const last=records[7].buffer;
+  last.ensure=()=>0x80004005;
+  assert.equal(draw(),0x80004005);
+  assert.equal(packets.length,2);
+  last.ensure=()=>{last.gpu={slot:77};return 0;};
+  assert.equal(draw(),0);
+  assert.equal(packets[2].streams.at(-1).vertices,last.gpu);
+  assert.deepEqual(packets[1].streams.at(-1).vertices,{slot:7});
+  assert.equal(records[3].buffer.gpu.slot,33);
+
   elements[7][5]=4;
   assert.match(draw().pending,/ambiguous/);
   assert.deepEqual(reads,[]);
@@ -47,5 +58,5 @@ test('active split streams follow current semantics and bindings without mutatin
   assert.deepEqual(reads,[]);
   inputs.length=0;
   assert.match(draw().pending,/missing/);
-  assert.equal(packets.length,2);
+  assert.equal(packets.length,3);
 });
