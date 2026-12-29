@@ -23,6 +23,8 @@ LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
 SETTERS='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd'
 SCAN='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d'
 SCAN_PREFIX='0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'
+WATCH_PAIR='efd842b8df80b46d48d4c710383620fca9d4e2e85332bb7f848f69acfa4b8200'
+LEAN_WATCH_PAIR='94a192e9c511c2139fdfeaf47571a40af97da519c71db7e13f61183268a04a80'
 ZERO_STOS='1956dce27cc8f7e9f6bf803548cf185cc021a1c2b848c2c6dbe2daa6b30fe842'
 ZERO_STOS_DRIVER='b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'
 PLANES='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5'
@@ -47,6 +49,8 @@ def add_modes(parser,*,allow_scan=False):
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
         fills=parser.add_mutually_exclusive_group()
+        fills.add_argument('--watch-pair',action='store_true',
+                           help='load adjacent watch and dirty controls together (implies --cold-spike)')
         fills.add_argument('--frontier',action='store_true',
                            help='batch bounded ordered-list scans (implies --cold-spike)')
         fills.add_argument('--zero-stos',action='store_true',
@@ -75,9 +79,12 @@ def add_modes(parser,*,allow_scan=False):
 
 
 def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
-                zero_stos=False,frontier=False):
+                zero_stos=False,frontier=False,watch_pair=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if watch_pair:
+        require(scan and not (planes or zero_stos or frontier),'--watch-pair requires a compatible scan engine')
+        return LEAN_WATCH_PAIR if lean_engine else WATCH_PAIR
     if frontier:
         from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
         require(scan and not (planes or zero_stos),'--frontier requires a compatible scan engine')
@@ -164,11 +171,17 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False):
+def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
-    require(not (frontier and zero_stos),'select a single player variant')
-    cold_spike=cold_spike or zero_stos or frontier
+    require(sum(map(bool,(frontier,zero_stos,watch_pair)))<=1,'select a single player variant')
+    require(('watchPair' in trial)==watch_pair,'unexpected watch pair record')
+    if watch_pair:
+        from tools.perf.cold_spike import COLD
+        info=trial['watchPair']
+        require(isinstance(info,dict) and info.get('baseline')==COLD and info.get('sites')==606063 and
+                info.get('functions')==240460 and info.get('savedBytes')==6099604,'unexpected watch pair layout')
+    cold_spike=cold_spike or zero_stos or frontier or watch_pair
     objects=trial.get('objects')
     prefix=PLANE_PREFIX if planes else SCAN_PREFIX
     if cold_spike:
@@ -192,13 +205,13 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
-               zero_stos=False,frontier=False,reduced_graphics=False,short_distance=False):
+               zero_stos=False,frontier=False,watch_pair=False,reduced_graphics=False,short_distance=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    cold_spike=cold_spike or zero_stos or frontier
-    variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier)
+    cold_spike=cold_spike or zero_stos or frontier or watch_pair
+    variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier,watch_pair=watch_pair)
     digest=engine_hash(virtual,lookup,setters,scan,**variant)
     if lean_engine:
         reduced=engine_hash(virtual,lookup,setters,scan,lean_engine=True,**variant)
@@ -232,6 +245,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                 build_trial(build,True,generate,late_prefix=True)
             else:
                 build_trial(build,False,generate)
+        if watch_pair:
+            from tools.perf.cold_spike import COLD
+            base=measured(build,COLD)
+            verify_visits(original,scan_objects(base,cold_spike=True))
+            output=Path(folder)/'watch'
+            subprocess.run(['node',str(Path(__file__).with_name('watch_pair.mjs')),str(build),str(output)],
+                           stdout=subprocess.DEVNULL,check=True)
+            build=output
         trial=measured(build,digest)
         if cold_spike:
             require('postLink' not in trial and trial.get('wasm')==dict(path='oblivion.wasm',sha256=digest),
@@ -294,7 +315,7 @@ def main():
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
-                    zero_stos=args.zero_stos,frontier=args.frontier,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
+                    zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine}
+import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -57,6 +57,7 @@ test('pin measured cold scan and zero STOS engine hashes',()=>{
 const cold={source:'driver.cpp',sha256:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'};
 const zero={source:'driver.cpp',sha256:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'};
 for (const [name,engine,stripped,driver,other,otherBase] of [
+  ['watch pair',watchEngine,watchLeanEngine,cold,zero,coldEngine],
   ['frontier',frontierEngine,frontierLeanEngine,cold,zero,coldEngine],
   ['cold scan',coldEngine,coldLeanEngine,cold,zero,zeroEngine],
   ['zero STOS',zeroEngine,zeroLeanEngine,zero,cold,coldEngine]
@@ -66,6 +67,11 @@ for (const [name,engine,stripped,driver,other,otherBase] of [
   const scan={...prefix,sha256:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'};
   const original={...driver,sha256:'2718012145692c6c608cc1e095a84f2bd6d47464e5414c916d99abce105e1d97'};
   const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:engine}};
+  if (engine===watchEngine) {
+    assert.throws(()=>dispatchObjects(full),/watchPair/);
+    full.watchPair={baseline:coldEngine,sites:606063,functions:240460,savedBytes:6099604};
+    assert.throws(()=>dispatchObjects({...full,watchPair:{...full.watchPair,sites:1}}),/watchPair/);
+  }
   const postLink={mode:'lean',base:engine};
   const lean={...full,wasm:{sha256:stripped},postLink};
   for (const trial of [full,lean]) {
@@ -81,7 +87,7 @@ for (const [name,engine,stripped,driver,other,otherBase] of [
       {...lean,postLink:{mode:'lean',base:scanEngine}},{...lean,postLink:{...postLink,extra:0}},
       {...lean,postLink:{mode:'lean',base:otherBase}},
       {...lean,postLink:{mode:'other',base:engine}},{...lean,wasm:{sha256:leanEngine}}])
-    assert.throws(()=>dispatchObjects(wrong),/postLink/);
+    assert.throws(()=>dispatchObjects(wrong),/postLink|watchPair/);
   for (const sha256 of [scanEngine,planeEngine,engine.toUpperCase()])
     assert.throws(()=>dispatchObjects({...full,wasm:{sha256}}),/scan object|dispatch build/);
 });

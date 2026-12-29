@@ -9,7 +9,7 @@ from tools.analyze.pe import require
 from tools.perf.cold_spike import COLD
 from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
 from tools.perf.driver_sizes import sections,number
-from tools.perf.play_compact import SCAN, ZERO_STOS, scan_objects
+from tools.perf.play_compact import SCAN, ZERO_STOS, WATCH_PAIR, LEAN_WATCH_PAIR, scan_objects
 
 LOOKUP_CLEAR='6fe36c3bf2e5e52c950ad029455713a73e10a1ffecb9b7187cc848b2a6e8266a'
 LOOKUP_DRIVER='4a3a5d879d7e894d4e837705ab7b03dd32a10f9b01cfc938baaab544a0e08bde'
@@ -40,8 +40,10 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER,WATCH_PAIR) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
+    if base==WATCH_PAIR:
+        scan_objects(record,watch_pair=True)
     if base==FRONTIER:
         scan_objects(record,frontier=True)
     if base==LOOKUP_CLEAR:
@@ -60,7 +62,7 @@ def strip_build(build,output):
             copy_release(data,f)
         del data
         expected={ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR,
-                  FRONTIER:LEAN_FRONTIER}.get(base,LEAN)
+                  FRONTIER:LEAN_FRONTIER,WATCH_PAIR:LEAN_WATCH_PAIR}.get(base,LEAN)
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')
         record.update(postLink=dict(mode='lean',base=base))
         record['wasm']['sha256']=expected
