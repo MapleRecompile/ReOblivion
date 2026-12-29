@@ -198,7 +198,7 @@ def check_scripts(get,host,bundle,lock_cache):
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
           music_resume=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
-          background_pathing=False):
+          background_pathing=False,check_stream=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
@@ -255,12 +255,17 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--short-distance')
     if background_pathing:
         cmd.append('--background-pathing')
+    if check_stream:
+        cmd.extend(['--budget','balanced-audio'])
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
         try:
+            audio_url=False
             for line in proc.stdout:
+                if line.rstrip().endswith(f'http://{address}:{port}/#balanced-audio-engine-io3'):
+                    audio_url=True
                 print(line.rstrip(), flush=True)
                 if line.rstrip() == f'http://{address}:{port}/':
                     break
@@ -296,7 +301,14 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
             require(('inlineMathBatch(true);' in bundle['runtime'])==inline,'wrong inline math policy')
             require(('w.plane_select(1);' in bundle['runtime'])==planes,'wrong plane policy')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
-            get('/game.wasm')
+            if check_stream:
+                require(audio_url, 'missing matched audio URL')
+                # Exercise the player's compressed path without downloading a
+                # second, uncompressed copy under the same server budget.
+                stream=json.loads(subprocess.check_output(
+                    ['node','tools/perf/http_stream.mjs',f'{address}:{port}',expected],cwd=ROOT,text=True))
+            else:
+                get('/game.wasm')
             with TemporaryDirectory() as tmp:
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
@@ -331,6 +343,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
     _,helper=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline,lock_cache=lock_cache)
     result=dict(engine=expected, sidecar=helper, scripts=len(bundle), cleaned=True, seconds=round(monotonic() - start, 3))
+    if check_stream:
+        result['stream']=stream
     if lock_cache:
         result['lockCache']=True
     if lean_engine:
@@ -368,6 +382,8 @@ def main():
     parser.add_argument('--math',action='store_true')
     parser.add_argument('--constants',action='store_true')
     parser.add_argument('--build',type=Path)
+    parser.add_argument('--check-stream',action='store_true',
+                        help='check compressed engine and three audio pages on the balanced-audio server')
     args=parser.parse_args()
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
@@ -376,7 +392,7 @@ def main():
                            music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                            bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
-                           background_pathing=args.background_pathing)))
+                           background_pathing=args.background_pathing,check_stream=args.check_stream)))
 
 
 if __name__ == '__main__':
