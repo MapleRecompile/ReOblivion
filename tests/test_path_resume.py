@@ -6,7 +6,7 @@ import unittest
 
 from tests.test_ini_soak import routes
 from tools.analyze.pe import REPORT, ROOT
-from tools.perf import lock_soak, opt_soak, path_phases, path_resume
+from tools.perf import lock_soak, opt_soak, outdoor_io, path_phases, path_resume
 
 
 class PathResume(unittest.TestCase):
@@ -22,6 +22,12 @@ class PathResume(unittest.TestCase):
                 modules[key] = 'text/javascript', (ROOT/key[1:]).read_bytes
             lock_soak.install(modules, host, timing=True, seconds=120)
             opt_soak.instrument(modules)
+            timed = modules.copy()
+            outdoor_io.instrument_timer(timed)
+            for name in (media, path_resume.SOAK):
+                subprocess.run(['node', '--input-type=module', '--check'], input=timed[name][1](), check=True)
+            self.assertIn(b'resume.park(service.buffered()?globalThis:undefined)', timed[media][1]())
+            self.assertIn(b'timedPromotions:rt.serviceMusic.takeTimers()', timed[path_resume.SOAK][1]())
             path_resume.instrument(modules)
             path_phases.instrument(modules)
             for name in (media, path_resume.SOAK):

@@ -51,9 +51,40 @@ def traffic(game):
                 peaks={k: v for k, v in last['pace'].items() if 'Peak' in k})
 
 
+def timer_counts(samples):
+    counts = []
+    for sample in samples[1:]:
+        count = sample['timedPromotions']
+        require(type(count) is int and 0 <= count <= sum(p[2] for p in sample['parks']),
+                'invalid timed promotion count')
+        counts.append(count)
+    return counts
+
+
+def instrument_timer(routes, install=path_resume.instrument):
+    install(routes)
+    for name, changes in (
+        ('/web/host/media_graph.mjs', [
+            ('        consecutive++;', '        consecutive++;\n        timedPromotions++;'),
+            ('  service.park=resume.park;', '''  service.park=()=>resume.park(service.buffered()?globalThis:undefined);
+  service.takeTimers=()=>{const count=timedPromotions;timedPromotions=0;return count;};'''),
+            ('export function musicResume(', 'let timedPromotions=0;\nexport function musicResume(')]),
+        (path_resume.SOAK, [('parks:parks.splice(0),',
+                             'parks:parks.splice(0),timedPromotions:rt.serviceMusic.takeTimers(),')])):
+        mime, read = routes[name]
+        code = read().decode()
+        for marker, replacement in changes:
+            require(code.count(marker) == 1, 'unexpected music timer hook')
+            code = code.replace(marker, replacement)
+        routes[name] = mime, lambda raw=code.encode(): raw
+
+
 def evidence(data, engine=None):
     if engine:
-        return dict(**outdoor_engine.verify(data, engine), io=traffic(data['reload']))
+        result = dict(**outdoor_engine.verify(data, engine), io=traffic(data['reload']))
+        if any('timedPromotions' in s for s in data['reload']['soak']):
+            result['timers'] = timer_counts(data['reload']['soak'])
+        return result
     clock = path_clock.evidence(data)
     with path_resume.lighting(True), path_trial.configuration('1'):
         timing = stability.analyze(data)
@@ -61,10 +92,14 @@ def evidence(data, engine=None):
                 budget=frame_budget.budget(data['reload']['soak']))
 
 
-def run(image, chrome, key, build, engine=None):
+def run(image, chrome, key, build, engine=None, timer=False):
     paced = partial(quick_soak.check, audio_window=True)
+    require(not timer or engine, 'timer needs an engine')
     if engine:
         with patch.object(quick_soak, 'check', paced):
+            if timer:
+                with patch.object(path_resume, 'instrument', instrument_timer):
+                    return outdoor_engine.run(image, chrome, key, build, engine)
             return outdoor_engine.run(image, chrome, key, build, engine)
     browser = exterior.check_browser
     scripts = []
@@ -86,9 +121,10 @@ if __name__ == '__main__':
     cli.add_argument('--from-wasm', required=True)
     cli.add_argument('--engine', choices=outdoor_engine.ENGINES,
                      help='measure the specified engine without the game-hour probe')
+    cli.add_argument('--music-timer', action='store_true', help='try bounded priority boosts for buffered music')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.engine)
+    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.engine, args.music_timer)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
     print(evidence(data, args.engine))

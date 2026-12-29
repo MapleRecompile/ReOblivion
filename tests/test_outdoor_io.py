@@ -65,3 +65,10 @@ class OutdoorIO(unittest.TestCase):
         self.assertEqual(data['reload']['music']['underruns'], 0)
         with self.assertRaisesRegex(ValueError, 'unexpected player build'):
             outdoor_io.evidence(data, 'cold')
+
+    def test_timed_promotions_are_a_subset(self):
+        row = dict(timedPromotions=1, parks=[[1, 100, 0], [2, 2000, 1]])
+        self.assertEqual(outdoor_io.timer_counts([{}, row]), [1])
+        for n in (True, -1, 2):
+            with self.assertRaisesRegex(ValueError, 'timed promotion'):
+                outdoor_io.timer_counts([{}, dict(row, timedPromotions=n)])

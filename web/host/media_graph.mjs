@@ -48,6 +48,12 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
     for (const refill of playing) if (refill()) pending=true;
     return pending;
   }
+  // Check every active stream. A deferred Run or a low lead always keeps
+  // the original background yield, even when a second track is buffered.
+  service.buffered=()=>{
+    for (const refill of playing) if (!refill.buffered()) return false;
+    return playing.size>0;
+  };
   const {guid,put,view,span}=com;
   com.define(graph,'a9'+suffix,[['AddFilter',3],['RemoveFilter',2],['EnumFilters',2],
     ['FindFilterByName',3],['ConnectDirect',4],['Reconnect',2],['Disconnect',2],
@@ -84,6 +90,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       read(file);
       return true;
     }
+    refill.buffered=()=>status===2 && file && !file.failed && file.samples/rate-position()>=3;
     function close() {
       playing.delete(refill);
       cancelWake();

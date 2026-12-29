@@ -135,6 +135,7 @@ test('a deferred Run begins serial, bounded refills after delivery even without 
   assert.deepEqual(f.types(),['open','pause']);
   for (let i=0;i<3;i++) {
     assert.equal(f.service(),true);
+    assert.equal(f.service.buffered(),i===2);
     assert.equal(f.reads.length,i+1);
     assert.equal(f.alarms.size,0);
     assert.equal(f.reads[i].p,i*65536);
