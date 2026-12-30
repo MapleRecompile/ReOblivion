@@ -7,7 +7,7 @@ from statistics import mean, median
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import (music_shared, music_wake, outdoor_engine, path_resume, pump_clock,
+from tools.perf import (music_wake, outdoor_engine, path_resume, pump_clock,
                         sound_capacity, sound_stages, sound_timing, turn_delays)
 
 ORDER = 'ABBABAAB'*5
@@ -78,6 +78,105 @@ def capture(image,chrome,key,build,packs):
     return data
 
 
+def slots(boundaries,frames,order=ORDER):
+    """Validate slot selection and charge in-flight work to the initiating arm."""
+    require(len(boundaries)==len(order)+1 and boundaries[0][:3]==[0,0,False]
+            and boundaries[-1][0]==len(frames),'wrong crossover extent')
+    elapsed = [0]
+    for row in frames:
+        elapsed.append(elapsed[-1]+row['us'])
+    for i,b in enumerate(boundaries):
+        require(len(b)==8 and type(b[2]) is bool and
+                all(type(v) is int and v>=0 for v in b[:2]+b[3:]),'invalid crossover fields')
+        n,us,shared,asked,issued,early,active,mail = b
+        require(n<len(elapsed) and elapsed[n]-n-1<=us<=elapsed[n]+1 and
+                early<=issued<=asked and mail<=min(active,2) and active<=asked and
+                (not i or i==len(order) or not active),'inconsistent crossover clock or pending page')
+        if not i:
+            require(issued==early==0,'unexpected shared preroll')
+            continue
+        prev = boundaries[i-1]
+        arm = order[i-1]
+        require(shared==(arm=='B') and prev[0]<n and
+                i*SPAN*1000<=us<(i+1)*SPAN*1000,'wrong crossover schedule')
+        requests = asked-prev[3]
+        sent = issued-prev[4]
+        delivered = early-prev[5]
+        require(0<=delivered<=sent<=requests and (shared or not sent),'misattributed music request')
+        yield dict(arm=arm,start=prev[0],end=n,us=us-prev[1],requests=requests,
+                   shared=sent,early=delivered)
+
+
+def metrics(group):
+    frames = [f for slot in group for f in slot['frames']]
+    regular = [f for f in frames if f['ordinary']]
+    require(regular,'empty ordinary samples')
+    elapsed = sum(s['us'] for s in group)
+    return dict(frames=len(frames),fps=len(frames)*1e6/elapsed,meanMs=elapsed/len(frames)/1000,
+                meanCpuMs=mean(f['cpu'] for f in frames)/1000,
+                waitMs=sum(f['wait'] for f in frames)/1000,
+                yieldMs=sum(f['park'] for f in frames)/1000,
+                musicMs=sum(f['music'] for f in frames)/1000,
+                longestMusicMs=max(f['music'] for f in frames)/1000,
+                longFrames=sum(f['us']>100000 for f in frames),
+                requests=sum(s['requests'] for s in group),shared=sum(s['shared'] for s in group),
+                early=sum(s['early'] for s in group),ordinary=len(regular),
+                ordinaryMs=mean(f['us'] for f in regular)/1000,
+                ordinaryCpuMs=mean(f['cpu'] for f in regular)/1000,
+                ordinaryMedianCpuMs=median(f['cpu'] for f in regular)/1000,
+                draws=mean(f['draws'] for f in regular))
+
+
+def paired(groups):
+    require(len(groups)==len(ORDER) and ''.join(s['arm'] for s in groups)==ORDER,
+            'wrong pair sequence')
+    pairs = []
+    for a,b in zip(groups[::2],groups[1::2],strict=True):
+        x,y = sorted((a,b),key=lambda item:item['arm'])
+        left,right = metrics([x]),metrics([y])
+        pairs.append(dict(order=a['arm']+b['arm'],bothRead=bool(x['requests'] and y['shared']),
+                          **{k:right[k]-left[k] for k in
+                             ('meanMs','meanCpuMs','ordinaryMs','ordinaryCpuMs','ordinaryMedianCpuMs','musicMs')}))
+    def stats(rows):
+        if not rows:
+            return None
+        return dict(count=len(rows),**{k:dict(median=median(r[k] for r in rows),
+                    mean=mean(r[k] for r in rows),lower=sum(r[k]<0 for r in rows))
+                    for k in pairs[0] if k not in ('order','bothRead')})
+    return dict(arms={arm:metrics([s for s in groups if s['arm']==arm]) for arm in 'AB'},
+                allPairs=stats(pairs),bothRead=stats([r for r in pairs if r['bothRead']]),
+                byOrder={order:stats([r for r in pairs if r['order']==order]) for order in ('AB','BA')})
+
+
+def summarize(data):
+    samples = data['reload']['soak']
+    trial = pump_clock.wall_evidence(data,'object-list')
+    clocks = pump_clock.summarize(samples,data['pumpClock'],False,data['engineSpans'])
+    sound = sound_stages.analyze(data)
+    require(sound_capacity.resolution(samples)==1024,'unexpected packed pacing')
+    frames = turn_delays.frames(samples)
+    for f,(_,cpu) in zip(frames,data['pumpClock']['frames'],strict=True):
+        f.update(cpu=cpu,music=0)
+    checkpoints = {w['frame']+1 for w in samples[:-1]}
+    music = set()
+    for sample in samples[1:]:
+        for n,us,_ in sample['parks']:
+            music.add(n)
+            frames[n-1]['music']+=us
+    for f in frames:
+        f['ordinary'] = not (f['wait'] or sum(f['pages']) or f['frame'] in checkpoints or f['frame'] in music)
+    require(sum(f['ordinary'] for f in frames)==clocks['ordinary']['frames'],'ordinary frames differ')
+    groups = list(slots(samples[-1]['musicPair'],frames))
+    for s in groups:
+        s['frames'] = frames[s['start']:s['end']]
+    result = paired(groups)
+    box = data['reload']['musicMailbox']
+    shared = result['arms']['B']
+    require(result['arms']['A']['requests'] and shared['shared']==box['issued'] and
+            shared['early']==box['early'] and not box['pending'],'unmatched music totals')
+    return dict(timing=trial['timing'],audioBytes=sound['bytes'],peak=pump_clock.busiest(data),**result)
+
+
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('chrome','build','packs','output'):
@@ -88,3 +187,4 @@ if __name__=='__main__':
     data = capture(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.packs)
     with args.output.open('x') as out:
         json.dump(data,out,separators=(',',':'),allow_nan=False)
+    print(json.dumps(summarize(data),indent=2))
