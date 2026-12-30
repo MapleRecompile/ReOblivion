@@ -136,3 +136,23 @@ test('seven-word COM frames re-read the sixth argument after a blocked call',()=
   assert.deepEqual(retry('fixed'),expected);
   assert.deepEqual(retry('mutable'),expected);
 });
+
+test('bound COM frames read exactly their declared words up to the guest memory boundary',()=>{
+  for (const n of [3,5,6]) {
+    const {arm,host,cpu,events,com,ptr,ret}=fixture('fixed');
+    const values=Array.from({length:n},(_,i)=>(0x80000000+i)>>>0);
+    const sp=com.guest.length-4*(n+2);
+    arm(4+n);
+    cpu[4]=sp;
+    [ret,ptr,...values].forEach((v,i)=>com.put(sp+i*4,v));
+    assert.equal(host.handle(2).reason,'wait');
+    assert.equal(cpu[4],sp);
+    com.put(com.guest.length-4,0xffffffff);
+    assert.equal(host.handle(2).eax,0xffffffff);
+    assert.deepEqual(events[0][1],values);
+    assert.deepEqual(events[1][1],[...values.slice(0,-1),0xffffffff]);
+    assert.equal(cpu[4],com.guest.length);
+    assert.equal(cpu[8],ret);
+    assert.deepEqual([...host.completed().values()],[1]);
+  }
+});

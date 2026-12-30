@@ -113,12 +113,13 @@ export function guestCom(guest,layout) {
         // The validated signature includes the receiver. Construct fresh
         // arrays at their final size for common draw and constant calls.
         const p=frame.start+8;
+        // Three explicit arguments dominate the outdoor COM trace.
+        if (slot.words===4) return invoke(obj,slot,[read(p),read(p+4),read(p+8)],thread,frame,ptr);
         let args;
         switch (slot.words) {
           case 1: args=[]; break;
           case 2: args=[read(p)]; break;
           case 3: args=[read(p),read(p+4)]; break;
-          case 4: args=[read(p),read(p+4),read(p+8)]; break;
           case 5: args=[read(p),read(p+4),read(p+8),read(p+12)]; break;
           // DrawIndexedPrimitive has six arguments after the receiver.
           case 7: args=[read(p),read(p+4),read(p+8),read(p+12),read(p+16),read(p+20)]; break;
