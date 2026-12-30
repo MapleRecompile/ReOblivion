@@ -18,6 +18,13 @@ ENGINE = 'named-object-list'
 
 def install(routes, host, *, base=lock_soak.install, **options):
     slow_cpu.instrument(routes)
+    # Under load the sampler can miss most of a 10 ms anchor. Spend a
+    # little more time there, outside the intervals used for ranking.
+    anchor = '/tools/perf/spike_anchor.mjs'
+    kind,load = routes[anchor]
+    helper = load()
+    require(helper.count(b'end-begin<10')==1,'unexpected anchor')
+    routes[anchor] = kind,lambda:helper.replace(b'end-begin<10',b'end-begin<25')
     mime,read = routes[SOAK]
     code = read().decode()
     for old,new in [
@@ -100,7 +107,8 @@ def top(windows,category):
     return [[k[1],*[window[k] for window in windows]] for k in ordered[:10]]
 
 
-def summarize(data):
+def summarize(data, *, first_three=False):
+    """Keep the complete trial as the default. A prefix never certifies the last window."""
     profiles = data['phaseProfiles']
     with patch.dict(outdoor_engine.ENGINES,{ENGINE:object_list.FULL}):
         trial = outdoor_io.evidence(data,ENGINE)
@@ -112,6 +120,8 @@ def summarize(data):
     groups = []
     burst = None
     for prev,row,p in zip(samples[:-1],samples[1:],profiles,strict=True):
+        if first_three and len(groups)==3:
+            break
         frames,bounds = classify(prev,row,p)
         ordinary = [f for n,f in frames.items() if f['ordinary'] and n!=peak]
         require(ordinary,'empty phase window')
@@ -127,7 +137,8 @@ def summarize(data):
             groups[-1][key] = details(c)
     ranking = {key:{kind:top(windows,kind) for kind in ('zone','unit','fn','js','router','wasm')}
                for key,windows in phases.items()}
-    return dict(timing=trial['timing'],groups=groups,peak=peak,burst=burst,ranking=ranking)
+    return dict(timing=trial['timing'],profileWindows=len(groups),omitted=[4] if first_three else [],
+                groups=groups,peak=peak,burst=burst,ranking=ranking)
 
 
 if __name__=='__main__':
