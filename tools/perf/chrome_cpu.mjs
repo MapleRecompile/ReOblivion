@@ -23,11 +23,24 @@ export function reduce(profile,timeline=false) {
   if (timeline) {
     const {samples,timeDeltas}=profile;
     if (!samples.length || samples.length!==timeDeltas.length) throw Error('missing spike samples');
-    const labels=[],index=new Map();
+    const labels=[],index=new Map(),unique=new Map();
     for (const {id,callFrame} of nodes) {
       const [kind,name]=leaf(callFrame);
-      index.set(id,labels.length);
-      labels.push([kind,name]);
+      if (timeline==='phases') {
+        // Preserve JS declaration lines, never the function or its URL.
+        const label=kind==='js' && name!=='other' && name!=='spike_anchor.mjs' &&
+          Number.isSafeInteger(callFrame.lineNumber) && callFrame.lineNumber>=0 ?
+          name+':'+(callFrame.lineNumber+1) : name;
+        const key=kind+'/'+label;
+        if (!unique.has(key)) {
+          unique.set(key,labels.length);
+          labels.push([kind,label]);
+        }
+        index.set(id,unique.get(key));
+      } else {
+        index.set(id,labels.length);
+        labels.push([kind,name]);
+      }
     }
     let us=0;
     const ticks=samples.map((id,i)=>{
@@ -88,9 +101,9 @@ async function launch([chrome,log,rate,...args]) {
       save({event:'armed'});
     }
     if (method==='Profiler.consoleProfileStarted') save({event:'started'});
-    if (method==='Profiler.consoleProfileFinished' && ['walk-steady','walk-spike'].includes(params.title)) {
+    if (method==='Profiler.consoleProfileFinished' && ['walk-steady','walk-spike','walk-phases'].includes(params.title)) {
       const {profile}=params;
-      save({event:'result',interval,...reduce(profile,params.title==='walk-spike')});
+      save({event:'result',interval,...reduce(profile,params.title==='walk-phases'?'phases':params.title==='walk-spike')});
     }
   }
   child.stdio[4].setEncoding('utf8').on('data',chunk=>{

@@ -40,3 +40,11 @@ test('retain just relative sample times and sanitized leaf labels for frame alig
   assert.throws(()=>reduce({...profile,samples:[14,4,788]},true),/invalid spike/);
   assert.throws(()=>reduce({...profile,timeDeltas:[]},true),/missing spike/);
 });
+
+test('phase profiles merge equivalent JS leaves without exposing symbols or clock epochs',()=>{
+  const nodes=['draw.mjs','draw.mjs','draw.mjs','spike_anchor.mjs'].map((name,id)=>({id,
+    callFrame:{functionName:'hidden',url:'http://127.0.0.1:3000/private/'+name,lineNumber:id>>1,scriptId:'1'}}));
+  const result=reduce({nodes,samples:[1,0,2,3],startTime:300,endTime:380,timeDeltas:[1,4,2,7]},'phases');
+  assert.deepEqual(result,{elapsedUs:80,labels:[['js','draw.mjs:1'],['js','draw.mjs:2'],['js','spike_anchor.mjs']],
+    ticks:[[1,0],[5,0],[7,1],[14,2]]});
+});
