@@ -1119,3 +1119,26 @@ test('merged encoder tracks resources on both sides of the short registration li
   }
   renderer.close();
 });
+
+test('a sparse sampler slot registers the same texture again after each submit',async t=>{
+  const {draw,renderer,packet}=setup(t,{batch:true,mergePasses:true});
+  const first=packet.images[0],s={type:'2d',textureBinding:4,samplerBinding:5};
+  packet.ps.result.reflection.samplers.push(s);
+  const source={createView:()=>({})};
+  packet.images.push({...first,s,image:{texture:source,lod:0}});
+  // The null first cube leaves a hole in the per-encoder sampler list.
+  // Repeat with a clear-only encoder between draws and with a full spill set.
+  for (let i=0;i<4;i++) {
+    if (i===2) for (let j=0;j<33;j++) renderer.clearEncoder({});
+    await draw();
+    renderer.flush(source);
+    assert.equal(renderer.stats().submissions,i*2+1);
+    const clear={};
+    renderer.clearEncoder(clear);
+    renderer.flush(source);
+    assert.equal(renderer.stats().submissions,i*2+1);
+    renderer.flush(clear);
+    assert.equal(renderer.stats().submissions,i*2+2);
+  }
+  renderer.close();
+});

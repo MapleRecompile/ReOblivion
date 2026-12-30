@@ -375,8 +375,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       uploaded=cursor;
     }
     device.queue.submit([enc.finish()]);
-    sampled.length=0;
-    firstResources.length=0;
+    // These lists are short (sampler slots and 32 early registrations).
+    // Pop releases references and lets V8 reuse space on the next batch.
+    while (sampled.length) sampled.pop();
+    while (firstResources.length) firstResources.pop();
     if (batch) stats.submissions++;
     enc=open=undefined;
     used.clear();
