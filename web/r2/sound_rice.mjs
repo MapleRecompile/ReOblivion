@@ -11,59 +11,67 @@ export function decodeRice(data, raw) {
   output[0] = data[0];
   if (end !== raw) output[end] = data[1];
 
+  const input = new DataView(data.buffer, data.byteOffset, data.byteLength);
   for (let at = 1; at < end;) {
     if (pos === data.length) throw new Error('truncated Rice header');
     const header = data[pos++];
     const step = 2 + 2 * (header >>> 7), order = (header >>> 4) & 7, k = header & 15;
     if (order > 4) throw new Error('invalid Rice predictor');
-    const limit = Math.min(end, at + 512), maxQ = 65535 >>> k;
-    // The unread bits occupy the low end of the accumulator, MSB first.
-    // At most 7 bits survive a word, so refilling for k needs at most 22.
+    const block = at, limit = Math.min(end, at + 512), maxQ = 65535 >>> k, mask = (1 << k) - 1;
+    // Left-align the unread bits. Refill in 16-bit chunks so a typical
+    // unary prefix and remainder fit together in the same register.
     let bits = 0, left = 0;
     for (; at < limit; at += 2) {
+      if (left <= 16 && pos + 2 <= data.length) {
+        bits |= input.getUint16(pos) << (16 - left);
+        left += 16;
+        pos += 2;
+      }
       let q = 0;
       while (!bits) {
         q += left;
         if (q > maxQ) throw new Error('Rice quotient overflow');
         if (pos === data.length) throw new Error('truncated Rice quotient');
-        bits = data[pos++];
+        bits = data[pos++] << 24;
         left = 8;
       }
-      const zeros = Math.clz32(bits) + left - 32;
+      const zeros = Math.clz32(bits);
       q += zeros;
       if (q > maxQ) throw new Error('Rice quotient overflow');
       left -= zeros + 1;
-      bits ^= 1 << left;
+      // Separate shifts because JavaScript masks a shift by 32 to zero.
+      bits = (bits << zeros) << 1;
       while (left < k) {
         if (pos === data.length) throw new Error('truncated Rice remainder');
-        bits = (bits << 8) | data[pos++];
+        bits |= data[pos++] << (24 - left);
         left += 8;
       }
+      const n = (q << k) | ((bits >>> (32 - k)) & mask);
       left -= k;
-      const n = (q << k) | (bits >>> left);
-      bits &= (1 << left) - 1;
-      let value = (n >>> 1) ^ -(n & 1);
-      // Invert (1 - delay)^order modulo 2^16. All word offsets are odd,
-      // so history before the page contributes zero, never a literal byte.
-      if (order) {
-        const a = at > step ? words.getUint16(at - step, true) : 0;
-        if (order === 1) value += a;
-        else {
-          const b = at > 2 * step ? words.getUint16(at - 2 * step, true) : 0;
-          if (order === 2) value += 2 * a - b;
-          else {
-            const c = at > 3 * step ? words.getUint16(at - 3 * step, true) : 0;
-            if (order === 3) value += 3 * (a - b) + c;
-            else {
-              const d = at > 4 * step ? words.getUint16(at - 4 * step, true) : 0;
-              value += 4 * (a + c) - 6 * b - d;
-            }
-          }
+      bits <<= k;
+      words.setUint16(at, (n >>> 1) ^ -(n & 1), true);
+    }
+    if (order) {
+      // Restore each lane separately. Seed the predictor from the already
+      // decoded page, even when the preceding block used a different stride.
+      for (let start = block; start < limit && start < block + step; start += 2) {
+        let a = start > step ? words.getUint16(start - step, true) : 0;
+        let b = start > 2 * step ? words.getUint16(start - 2 * step, true) : 0;
+        let c = start > 3 * step ? words.getUint16(start - 3 * step, true) : 0;
+        let d = start > 4 * step ? words.getUint16(start - 4 * step, true) : 0;
+        for (let i = start; i < limit; i += step) {
+          const pred = order === 1 ? a : order === 2 ? 2 * a - b :
+            order === 3 ? 3 * (a - b) + c : 4 * (a + c) - 6 * b - d;
+          d = c; c = b; b = a;
+          a = (pred + words.getUint16(i, true)) & 65535;
+          words.setUint16(i, a, true);
         }
       }
-      words.setUint16(at, value, true);
     }
-    if (bits) throw new Error('nonzero Rice padding');
+    // Whole prefetched bytes belong to the following block. Only the
+    // partial byte immediately following the last code must be zero.
+    pos -= left >>> 3;
+    if ((left & 7) && (bits >>> (32 - (left & 7)))) throw new Error('nonzero Rice padding');
   }
   if (pos !== data.length) throw new Error('trailing Rice bytes');
   return output;

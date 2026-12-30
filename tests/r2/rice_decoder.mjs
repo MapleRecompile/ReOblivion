@@ -64,6 +64,31 @@ test('all remainder widths, signed wrap and maximum unary quotient', () => {
   assert.deepEqual([...decodeRice(maximum, 3)], [0, 0, 128]);
 });
 
+test('16-bit lookahead leaves whole bytes for the next header at every bit alignment', () => {
+  for (let extra = 0; extra < 8; extra++) {
+    const page = new Uint8Array(521);
+    const words = new DataView(page.buffer);
+    // 256 single-bit codes plus the unary zeros in the first word.
+    words.setInt16(1, extra & 1 ? -(extra + 1) / 2 : extra / 2, true);
+    words.setUint16(513, 0x78ab, true);
+    const data = encode(page, i => i ? [2, 4, 15] : [1, 0, 0]);
+    assert.deepEqual(decodeRice(data, page.length), page);
+    assert.throws(() => decodeRice(data.subarray(0, -1), page.length), /truncated/);
+    assert.throws(() => decodeRice(Uint8Array.of(...data, 0), page.length), /trailing/);
+  }
+});
+
+test('a unary terminator in bit 32 consumes the entire register', () => {
+  const page = new Uint8Array(25);
+  const words = new DataView(page.buffer);
+  // Eight one-bit codes and an eight-bit code leave 16 bits before refill.
+  // Use k=0 so a quotient of 31 ends exactly on the final register bit.
+  words.setInt16(17, -4, true);
+  words.setInt16(19, -16, true);
+  words.setInt16(21, 2, true);
+  assert.deepEqual(decodeRice(encode(page, () => [1, 0, 0]), page.length), page);
+});
+
 test('padding is checked before the next block header', () => {
   const page = new Uint8Array(515);
   page[1] = 1; // k=0 first block uses 258 bits, leaving six padding bits.
