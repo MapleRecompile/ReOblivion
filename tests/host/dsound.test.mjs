@@ -186,6 +186,34 @@ test('unchanged commits produce no audio traffic and source-only deferred change
   assert.equal(events.at(-1).volume,-300);
 });
 
+test('invalid spatial setters leave pending float vectors and the integer mode intact',()=>{
+  const {call,dev,out,desc,events,get,put,guest,fmt}=fixture();
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  guest.set(Buffer.from('86fa9a278149ce11a5210020af0be560','hex'),fmt);
+  assert.equal(call(id,0,fmt,out),0);
+  const spatial=get(out);
+  put(desc+4,0x91);put(desc+8,0);put(desc+16,0);
+  assert.equal(call(dev,3,desc,out,0),0);
+  guest.set(Buffer.from('84fa9a278149ce11a5210020af0be560','hex'),fmt);
+  assert.equal(call(get(out),0,fmt,out),0);
+  const listener=get(out),one=0x3f800000,neg=0xbf800000,inf=0x7f800000,invalid=0x80070057;
+  assert.equal(call(id,12,0,0,1),0);
+  assert.equal(call(listener,13,one,0,0,0,neg,0,1),0);
+  assert.equal(call(listener,13,0,one,0,0,0,inf,0),invalid);
+  assert.equal(call(spatial,20,neg,one,0,1),0);
+  assert.equal(call(spatial,20,0,0,inf,1),invalid);
+  assert.equal(call(spatial,18,2,1),0);
+  assert.equal(call(spatial,18,3,0),invalid);
+  assert.equal(call(spatial,18,0,2),invalid);
+  assert.equal(events.length,1);
+  assert.equal(call(listener,17),0);
+  assert.equal(events.length,2);
+  assert.deepEqual(events[1].spatial.ear.Orientation,[1,0,0,0,-1,0]);
+  assert.deepEqual(events[1].spatial.Velocity,[-1,1,0]);
+  assert.deepEqual(events[1].spatial.Mode,[2]);
+});
+
 test('each 3D play and update owns all listener and source vectors',()=>{
   const {call,dev,out,desc,events,get}=fixture();
   assert.equal(call(dev,3,desc,out,0),0);

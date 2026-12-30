@@ -15,9 +15,21 @@ const listenerSlots=[['GetAllParameters',2],['GetDistanceFactor',2],['GetDoppler
   ['SetOrientation',8],['SetPosition',5],['SetRolloffFactor',3],['SetVelocity',5],
   ['CommitDeferredSettings',1]];
 const converter=new DataView(new ArrayBuffer(4));
-function float(word) {
-  converter.setUint32(0,word,true);
-  return converter.getFloat32(0,true);
+// The final DWORD selects immediate or deferred application. Decode
+// directly into the owned vector so a rejected setter cannot partially
+// overwrite a pending change. SetMode is the only integer property.
+function spatialValues(args,integer=false) {
+  const data=new Array(args.length-1);
+  for (let i=0;i<data.length;i++) {
+    let value=args[i];
+    if (!integer) {
+      converter.setUint32(0,value,true);
+      value=converter.getFloat32(0,true);
+    }
+    if (!Number.isFinite(value)) return null;
+    data[i]=value;
+  }
+  return data;
 }
 
 function replaceVector(state,key,data) {
@@ -46,8 +58,8 @@ function listenerState({span,view},notify) {
     const key=name.slice(3);
     if (!Object.hasOwn(current,key)) return;
     if (name.startsWith('Set')) {
-      const mode=args.at(-1), data=args.slice(0,-1).map(float);
-      if (mode>1 || !data.every(Number.isFinite) ||
+      const mode=args[args.length-1],data=spatialValues(args);
+      if (mode>1 || !data ||
           (key==='DistanceFactor' && data[0]<=0) ||
           (['DopplerFactor','RolloffFactor'].includes(key) && (data[0]<0 || data[0]>10)))
         return invalid;
@@ -221,10 +233,10 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
     const key=name.slice(3);
     if (!Object.hasOwn(params,key)) return;
     if (name.startsWith('Set')) {
-      const data=args.slice(0,-1).map(x=>key==='Mode'?x:float(x));
-      if (args.at(-1)>1 || !data.every(Number.isFinite) || (key==='Mode' && data[0]>2) ||
+      const mode=args[args.length-1],data=spatialValues(args,key==='Mode');
+      if (mode>1 || !data || (key==='Mode' && data[0]>2) ||
           (key.endsWith('Distance') && data[0]<=0)) return invalid;
-      if (args.at(-1)) deferred.set(key,data);
+      if (mode) deferred.set(key,data);
       else {
         deferred.delete(key);
         if (replaceVector(params,key,data)) update();
