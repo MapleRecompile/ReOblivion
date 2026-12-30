@@ -24,8 +24,13 @@ def instrument(routes, prefix):
     mime,read = routes[name]
     code = read().decode()
     for old,new in (
+        ('  target.drawProgrammable=function(packet) {',
+         '  let firstDrawFrame=-1;\n  target.drawProgrammable=function(packet) {'),
         ('    const status=drawProgrammable.call(target,packet);',
-         f'''    if (!programs) tag({DRAW}+2*frame);
+         f'''    if (firstDrawFrame!==frame) {{
+      tag({DRAW}+2*frame);
+      firstDrawFrame=frame;
+    }}
     const status=drawProgrammable.call(target,packet);'''),
         ('    const status=present();',f'''    tag({DRAW+1}+2*frame);
     const status=present();''')):
@@ -40,9 +45,11 @@ def split(samples, marks):
     basic = [m for m in marks if m[0]<DRAW]
     clock = pump_clock.compact(samples,basic)
     points = {m[0]:m[1:] for m in marks}
-    require(len(points)==len(marks)==len(basic)+2*n and
-            all(type(k) is int and (k<DRAW or k<DRAW+2*n) for k in points),
-            'missing or repeated draw marks')
+    actual = points.keys()-{m[0] for m in basic}
+    expected = set(range(DRAW,DRAW+2*n))
+    require(len(points)==len(marks) and actual==expected,
+            f'missing or repeated draw marks ({len(marks)-len(points)} duplicates, '
+            f'missing {sorted(expected-actual)[:10]}, extra {sorted(actual-expected)[:10]})')
     stages = []
     for i in range(n):
         timeline = [points[j] for j in (i,DRAW+2*i,DRAW+2*i+1,i+1)]

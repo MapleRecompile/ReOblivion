@@ -19,6 +19,8 @@ class RenderClock(unittest.TestCase):
         trial.instrument(routes,'local-test-')
         source = routes[trial.path_resume.SOAK][1]().decode()
         self.assertEqual(source.count('tag(2000000+2*frame)'),1)
+        self.assertIn('if (firstDrawFrame!==frame)',source)
+        self.assertLess(source.index('firstDrawFrame=frame;'),source.index('drawProgrammable.call(target,packet)'))
         self.assertLess(source.index('tag(2000001+2*frame)'),source.index('const status=present();'))
         self.assertIn('at=tag(frame+1);',source)
         self.assertIn('gpuPasses.finish()',source)
