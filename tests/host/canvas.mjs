@@ -5,6 +5,9 @@ try {
   const canvas=document.querySelector('canvas'), outside=document.querySelector('button');
   const worker=new Worker('/tests/host/input-worker.mjs',{type:'module'});
   worker.onerror=e=>report({error:e.message});
+  await new Promise((resolve,reject)=>{
+    worker.onmessage=({data})=>data==='running'?resolve():reject(Error('missing player loop'));
+  });
   worker.onmessage=({data})=>report(data);
   const bridge=attachInput(canvas,e=>worker.postMessage(e));
   const key=target=>target.dispatchEvent(new KeyboardEvent('keydown',

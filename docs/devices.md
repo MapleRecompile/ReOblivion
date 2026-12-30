@@ -170,3 +170,13 @@ node --test tests/host/{dsound,wave,audio}.test.mjs
 试玩和验收 Worker 每次准备让出时都检查正在播放的曲目。只有补页在途时才使用优先级为 background 的 `scheduler.postTask`，给 fetch 相关任务执行机会，其他时候仍用 `scheduler.yield`。没有增加额外预读页，也没有让客体同步等待网络。正常事件轮询、定时器和逐帧检查共用同一个读取状态。单测覆盖完全没有定时器回调和 GetEvent 轮询的播放、暂停恢复、销毁和并发检查。
 
 [调整后的 Chrome 长测](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-1800-local.json)在第二次启动中测得 44,100 Hz 音频时钟推进 1,937.82 秒，含进场与 1,800 秒室外观察。累计处理 708 包，解码 84,822,912 帧，最长一次读取 292 ms，最小提前量 2,665 ms，音乐调度欠载为 0。输出增益为静音，未验证扬声器听感、设备切换或真实公网延迟。
+
+## 主菜单光标延迟
+
+[试玩 Worker](../web/play-worker.mjs) 在每次 Present 成功后交还控制权。Chrome 上反复使用 `scheduler.yield()` 时，续任务能一直排在输入消息前面。菜单资源命中缓存后，可以连续提交几百帧仍收不到鼠标位移。改为 `scheduler.postTask` 的 `user-visible` 普通任务，让已经排队的鼠标、按键和焦点消息有机会执行。浏览器缺少该接口时使用计时器。保留音乐读取时的独立调度，也保留 DirectInput 累加相对位移和读后清零的行为。
+
+在独立 Chrome 的 640×480 真实主菜单中，先聚焦画布，等待菜单绘制 120 帧，再由 [attachInput](../web/input.mjs) 发送交替 ±32 的模拟水平位移。按 [Options 测试](../tools/menu_input.mjs) 的方法从绘制命令识别光标，记录首次提交新位置的时间，25 毫秒后再移动。使用本机同一精简 Wasm 和独立存档，原始资源直接按页读取。前 6 秒沿用旧调度，再在同一 Worker 中切到普通任务。
+
+- 旧调度前两次分别耗时 548 和 2,757 毫秒。第二次中有 2,702 毫秒耗在 Worker 收到输入之前。第三次跨过切换边界，未计入新版。
+- 切换后连续 100 次位置均正确。发送到新位置提交的中位数约 2.6 毫秒，P95 约 5.8 毫秒，最长 11.4 毫秒。另一次独立运行的 P95 约 7.5 毫秒。该时间不含触摸板硬件、操作系统采样、GPU 完成和显示器扫描。
+- [Chrome 回归检查](../tools/accept_input.py) 用约 2 毫秒的合成帧持续运行同一个调度函数。要求在循环结束前收到完整的画布输入序列。运行 `.venv/bin/python -B -m tools.accept_input --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`。

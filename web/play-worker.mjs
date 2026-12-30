@@ -14,7 +14,12 @@ import '/vendor/d9wg.js';
 
 const status=text=>postMessage({text});
 let runtime;
-const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
+// A chain of scheduler.yield() continuations can outrank incoming input
+// messages for seconds, even while presenting hundreds of frames per second.
+// Queue a normal task so earlier mouse, keyboard and focus messages can run.
+const frameTask=()=>{};
+const yieldTask=()=>globalThis.scheduler?.postTask?.(frameTask,{priority:'user-visible'})??
+  new Promise(resolve=>setTimeout(resolve,0));
 async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,usePacks) {
   const config=await fetch('/profile').then(r=>r.json());
   const {files,layout,imports,assetVersion,modManager,packed}=config;
@@ -104,7 +109,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
   if (musicResume===true && rt.serviceMusic && globalThis.scheduler?.postTask && globalThis.TaskController) {
     const helper=await import('./host/music_resume.mjs');
     resume=helper.musicResume(globalThis.scheduler);
-    if (source.pollMusicPage && globalThis.scheduler.yield) {
+    if (source.pollMusicPage) {
       musicTurns=helper.musicFrameTurns();
       rt.serviceMusic.onRead=()=>{musicTurns.reset();resume.ready();};
     } else rt.serviceMusic.onRead=resume.ready;

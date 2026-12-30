@@ -14,13 +14,19 @@ def check(chrome):
     for path in ('tests/host/canvas.mjs', 'tests/host/input-worker.mjs',
                  'web/input.mjs', 'web/host/input_events.mjs'):
         routes['/'+path] = ('text/javascript', (ROOT/path).read_bytes)
+    # Exercise the same turn boundary as the player, without loading the game.
+    player = (ROOT/'web/play-worker.mjs').read_text()
+    turn = player[player.index('const frameTask='):player.index('async function run(')]
+    routes['/turn.mjs'] = ('text/javascript', (turn+'export {yieldTask};').encode)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     expected = dict(point=[80, 40], records=[
         ['focus', 0, 0], ['focus', 0, 1], ['keyboard', 17, 128],
         ['mouse', 0, 5], ['mouse', 4, -3], ['mouse', 13, 128],
         ['mouse', 13, 0], ['mouse', 8, -120], ['focus', 0, 0]
     ])
-    require(json.loads(body) == expected, 'input mismatch '+body)
+    data = json.loads(body)
+    require(data.pop('duringLoop', False), 'input starved by player turns '+body)
+    require(data == expected, 'input mismatch '+body)
     print('Chrome canvas focus, physical key, scaled pointer, wheel, release and detach verified')
 
 

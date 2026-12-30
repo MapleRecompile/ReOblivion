@@ -71,3 +71,36 @@ test('lighting is independent of the distance preset and announces only an expli
     assert.equal(badges.length,0);
   }
 });
+
+test('the next player turn runs behind queued input even when boosted yields exist',async()=>{
+  const tasks=[],seen=[];
+  const scheduler={
+    yield(){throw Error('boosted continuation can starve input');},
+    postTask(fn,options){
+      assert.equal(options.priority,'user-visible');
+      return new Promise(resolve=>tasks.push(()=>resolve(fn())));
+    }
+  };
+  const next=runInNewContext(code.slice(begin,end)+'\nyieldTask',{scheduler});
+  for (const type of ['mousemove','mousedown','mouseup','keyup','blur']) {
+    tasks.push(()=>seen.push(type));
+    const pending=next().then(()=>seen.push('frame'));
+    assert.equal(tasks.length,2);
+    while(tasks.length) tasks.shift()();
+    await pending;
+    assert.deepEqual(seen.splice(0),[type,'frame']);
+  }
+});
+
+test('the player still yields a task without postTask',async()=>{
+  for(const scheduler of [undefined,{yield(){throw Error('boosted continuation');}}]) {
+    let resume;
+    const next=runInNewContext(code.slice(begin,end)+'\nyieldTask',{
+      scheduler,setTimeout(fn,ms){assert.equal(ms,0);resume=fn;}
+    });
+    const pending=next();
+    assert.equal(typeof resume,'function');
+    resume();
+    await pending;
+  }
+});
