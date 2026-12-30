@@ -4,9 +4,13 @@ import {assets} from './play-assets.mjs';
 // handoff independent of the 64 KiB page IDs, buffers and counters.
 export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),
-    windowPages=1,engine=false,release) {
+    windowPages=1,engine=false,release,sharedMusic=false) {
   if (release && (!engine || !profile || windowPages!==3)) throw Error('packs require a paced engine and three-page I/O');
   const pending=new Map();
+  const mailboxes=sharedMusic && globalThis.crossOriginIsolated===true &&
+    typeof SharedArrayBuffer==='function' && typeof globalThis.Atomics?.load==='function' &&
+    typeof Atomics.store==='function'?new Map():null;
+  let issued=0,early=0;
   let loading,summary,flushing,started=false;
   let serial=0,peak=0,pace,failed,responses=0,transferred=0,errors=0,cancelled=0;
   const reader={
@@ -15,8 +19,22 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
       if (failed) return Promise.reject(failed);
       const id=++serial;
       return new Promise((resolve,reject)=>{
-        pending.set(id,{resolve,reject,bytes});
+        const job={resolve,reject,bytes};
+        pending.set(id,job);
         peak=Math.max(peak,pending.size);
+        if (mailboxes && mailboxes.size<2 && /^data[\\/]music[\\/].+\.mp3$/i.test(path)) {
+          try {
+            const music=new SharedArrayBuffer(4+bytes);
+            job.state=new Int32Array(music,0,1);
+            mailboxes.set(id,job);
+            worker.postMessage({id,url,bytes,path,music});
+            issued++;
+            return;
+          } catch {
+            // Some worker boundaries cannot clone shared memory.
+            mailboxes.delete(id);
+          }
+        }
         try {worker.postMessage({id,url,bytes,path});}
         catch (e) {stop(e);}
       });
@@ -26,6 +44,21 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
   };
   const source=assets(files,fetch,capacity,version,reader);
   const worker=spawn();
+  if (mailboxes) {
+    source.sharedMusicStats=()=>({issued,early,pending:mailboxes.size});
+    source.pollMusicPage=()=>{
+      // Only the transfer reply retires the request and advances the drain.
+      for (const job of mailboxes.values()) {
+        if (job.delivered || Atomics.load(job.state,0)!==job.bytes) continue;
+        const page=new Uint8Array(job.state.buffer,4).slice();
+        job.delivered=true;
+        early++;
+        transferred+=job.bytes;
+        job.resolve(page);
+      }
+      return mailboxes.size!==0;
+    };
+  }
   function stop(error,aborted=false) {
     if (failed) return;
     failed=error;
@@ -38,6 +71,7 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     flushing=undefined;
     for (const row of pending.values()) row.reject(error);
     pending.clear();
+    mailboxes?.clear();
   }
   function requestDrain() {
     try {worker.postMessage({id:-1});}
@@ -73,14 +107,17 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     const job=pending.get(data?.id);
     if (!job) return stop(Error(data?.error||'unexpected page worker response'));
     pending.delete(data.id);
+    mailboxes?.delete(data.id);
     if (data.pace) pace=data.pace;
     if (data.error || !(data.page instanceof Uint8Array) || data.page.byteLength!==job.bytes) {
       errors++;
       job.reject(Error(data.error||'invalid transferred page'));
     } else {
-      transferred+=job.bytes;
       responses++;
-      job.resolve(data.page);
+      if (!job.delivered) {
+        transferred+=job.bytes;
+        job.resolve(data.page);
+      }
     }
     if (flushing && data.id<=flushing.through && --flushing.remaining===0) requestDrain();
   };

@@ -52,6 +52,13 @@ export function pageMessages(send,request=fetch,engineOptions) {
         throw Error('invalid page worker request');
       const page=await reader.readPage(url,bytes,path);
       if (page.length!==bytes || page.buffer.byteLength!==bytes) throw Error('short asset page');
+      const {music}=data;
+      if (music!==undefined) {
+        if (!/^data[\\/]music[\\/].+\.mp3$/i.test(path) || !(music instanceof SharedArrayBuffer) ||
+            music.byteLength!==4+bytes) throw Error('invalid shared music page');
+        new Uint8Array(music,4).set(page);
+        Atomics.store(new Int32Array(music,0,1),0,bytes);
+      }
       send({id,page,pace:reader.stats?.()},[page.buffer]);
     } catch (error) {
       send({id,pace:reader?.stats?.(),error:String(error).slice(0,300)});
