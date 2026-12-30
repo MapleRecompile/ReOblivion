@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine}
+import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine,storePairLeanEngine,isScanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -93,4 +93,28 @@ for (const [name,engine,stripped,driver,other,otherBase] of [
     assert.throws(()=>dispatchObjects(wrong),/postLink|watchPair/);
   for (const sha256 of [scanEngine,planeEngine,engine.toUpperCase()])
     assert.throws(()=>dispatchObjects({...full,wasm:{sha256}}),/scan object|dispatch build/);
+});
+
+test('store-pair lean requires its exact edit count and the original transform objects',()=>{
+  assert.equal(storePairLeanEngine,'ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec');
+  assert.equal(isScanEngine(storePairLeanEngine),true);
+  const driver={source:'driver.cpp',sha256:'0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40'};
+  const prefix={source:'prefix.cpp',sha256:'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
+  const raw={objects:[driver,prefix],latePrefix:true,wasm:{sha256:storePairLeanEngine}};
+  const postLink={mode:'store-pair-lean',base:combinedTransformEngine,sites:12185};
+  const trial={...raw,postLink};
+  assert.deepEqual(dispatchObjects(trial),[driver]);
+  assert.throws(()=>dispatchObjects(raw),/postLink/);
+  for (const bad of [null,{mode:'lean',base:combinedTransformEngine},{...postLink,mode:'lean'},
+      {mode:postLink.mode,base:postLink.base},{...postLink,sites:'12185'},{...postLink,sites:12184},
+      {...postLink,base:combinedTransformLeanEngine},{...postLink,base:combinedEngine},{...postLink,extra:true}])
+    assert.throws(()=>dispatchObjects({...raw,postLink:bad}),/postLink/);
+  for (const sha256 of [combinedTransformEngine,combinedTransformLeanEngine,combinedLeanEngine,'0'.repeat(64)])
+    assert.throws(()=>dispatchObjects({...trial,wasm:{sha256}}),/postLink/);
+  for (const objects of [[cold,prefix],[driver,driver,prefix],[prefix]])
+    assert.throws(()=>dispatchObjects({...trial,objects}),/scan driver/);
+  for (const objects of [[driver,{...prefix,sha256:'0'.repeat(64)}],[prefix,driver],[driver,prefix,prefix]])
+    assert.throws(()=>dispatchObjects({...trial,objects}),/scan object/);
+  assert.throws(()=>dispatchObjects({...trial,latePrefix:false}),/scan object/);
+  assert.throws(()=>dispatchObjects({...trial,watchPair:{}}),/watchPair/);
 });
