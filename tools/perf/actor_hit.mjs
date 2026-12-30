@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs';
 import {load} from './trial_wasm.mjs';
 
 const module=new WebAssembly.Module(readFileSync(process.argv[2]));
-const full=process.argv[3]?await load(process.argv[3]):null;
+const reference=process.argv.slice(3).find(arg=>arg!=='--benchmark');
+const full=reference?await load(reference):null;
 const table=0x9f62b8,pc=0x452f10,limit=12<<20;
 if (full) assert.equal(full.hash,'f4c42011dceca18860385acbdc348c39edd2aedcdde7cef06e68321c2259f314');
 const stats={checks:0,hits:0,declined:0,traps:0,full:0,engine:full?.hash};
@@ -109,4 +110,67 @@ for (const alter of [
   compare(slow,fast,String(alter));
   stats.traps++;
 }
+
+function benchmark(timed) {
+  const rounds=32,n=timed?65536:3;
+  const cases=[
+    ['first',{},1],['chain',{collision:true},0],['empty',{empty:true},0],
+    ['busy',{busy:1},0],['other',{back:0x453c1a},0],
+  ];
+  const samples=Object.fromEntries(cases.map(([name])=>[name,[]]));
+  // Compare both batches with a single original execution, including
+  // stack remnants and result. All checks and JS setup are outside timing.
+  const one=setup(new WebAssembly.Instance(module).exports);
+  function pair([name,input,hit],reverse,record) {
+    one.init(input);
+    const left=one.w.probe(20,0);
+    const times=[];
+    for (const mode of reverse?[1,0]:[0,1]) {
+      const test=mode?fast:slow;
+      test.init(input);
+      const cpuStart=record && process.threadCpuUsage();
+      const start=record && process.hrtime.bigint();
+      const remaining=test.w.batch(n,mode);
+      if (record) {
+        const wall=Number(process.hrtime.bigint()-start)/n;
+        const {user,system}=process.threadCpuUsage(cpuStart);
+        times[mode]={wall,cpu:(user+system)*1000/n};
+      }
+      assert.equal(remaining,n*left,name);
+      assert.equal(test.w.count(),n*mode*hit,name);
+      assert.equal(test.w.fault(),0,name);
+      compare(test,one,name);
+    }
+    if (record) samples[name].push(times);
+  }
+  if (!timed) {
+    for (const test of cases) pair(test,false,false);
+    return;
+  }
+  const warmup=8;
+  for (let r=0;r<warmup+rounds;r++) {
+    for (let j=0;j<cases.length;j++) pair(cases[(j+r)%cases.length],r&1,r>=warmup);
+  }
+  function quantile(values,q) {
+    values.sort((a,b)=>a-b);
+    const i=(values.length-1)*q,k=Math.floor(i);
+    return values[k]+(i-k)*(values[k+1]-values[k]);
+  }
+  function summary(pairs,clock) {
+    const rows=pairs.map(pair=>pair.map(time=>time[clock]));
+    const saved=rows.map(([a,b])=>a-b);
+    return {
+      originalNs:quantile(rows.map(row=>row[0]),0.5),
+      guardedNs:quantile(rows.map(row=>row[1]),0.5),
+      savedNs:[0.1,0.5,0.9].map(q=>quantile(saved,q)),
+      savedMs1919:quantile(saved,0.5)*1919/1e6,
+    };
+  }
+  const result={};
+  for (const [name,pairs] of Object.entries(samples)) {
+    result[name]={cpu:summary(pairs,'cpu'),wall:summary(pairs,'wall')};
+  }
+  return {node:process.version,v8:process.versions.v8,arch:process.arch,rounds,n,result};
+}
+stats.benchmark=benchmark(process.argv.includes('--benchmark'));
 console.log(JSON.stringify(stats));
