@@ -1,8 +1,11 @@
+import json
+import os
+from pathlib import Path
 import subprocess
 import unittest
 
 from tests.test_music_wake import modules
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import music_shared as trial
 
 
@@ -57,3 +60,62 @@ assert.equal(tasks,2);
         wake[2] = 2999
         with self.assertRaisesRegex(ValueError,'ineligible'):
             trial.summarize(game)
+
+    def test_shared_outdoor_run_and_longest_wait(self):
+        from tools.pack import assets
+        from tools.perf import audio_exact, sound_reads, turn_delays
+        from tools.perf.sound_demand import SOUNDS
+
+        data = json.loads((REPORT/'outdoor-object-list-compact-shared-io3-120s-1920x1080-f7d07887f563-local.json').read_bytes())
+        game = data['reload']
+        result = trial.summarize(game)
+        self.assertEqual((result['issued'],result['early']), (99,38))
+        self.assertEqual(result['shared'],dict(turns=116,totalUs=32105,over20ms=0,longestUs=16795))
+        self.assertEqual((game['music']['underruns'],game['music']['minLeadMs']), (0,2684))
+        self.assertEqual(sound_reads.summarize(data),dict(reads=90,frames=36,longestUs=381340))
+        delay = turn_delays.summarize(data,'object-list')['elapsedTop'][0]
+        self.assertEqual((delay['frame'],delay['us'],delay['wait']), (6199,505606,483335))
+        self.assertEqual(turn_delays.stalls(game['soak'])['music'],[])
+        demand = game['soak'][-1]['demand']
+        reads = [r for r in demand['soundReads'] if r[0]==r[1]==6199]
+        pages = [r[1] for r in demand['soundReceipts'] if r[0]==6199]
+        self.assertEqual([r[5] for r in reads],[3,2,2,1])
+        self.assertEqual(sorted(pages),list(range(8,16)))
+        groups = []
+        for _,_,offset,size,_,count in reads:
+            first = offset//assets.PAGE
+            requested = range(first,(offset+size-1)//assets.PAGE+1)
+            group = sorted(pages[:count])
+            self.assertEqual(group,[p for p in requested if p in pages])
+            groups.append(group)
+            pages = pages[count:]
+        self.assertFalse(pages)
+        if directory := os.environ.get('REOBLIVION_COMPACT_PACKS'):
+            release = json.loads((REPORT/'packs-sound-compact.json').read_bytes())
+            reader = assets.Reader(Path(directory),release['catalog'])
+            def size_of(number):
+                reader.page(reader.files[SOUNDS.casefold()],number)
+                return assets.RECORD.unpack_from(reader.index,(number%assets.PAGES)*assets.RECORD.size)[4]
+            sizes = [[size_of(n) for n in group] for group in groups]
+            self.assertEqual(sum(sizes[0]),122375)
+            self.assertEqual(sum(map(sum,sizes)),314469)
+            # Isolated payloads, full idle credit and zero response time.
+            self.assertEqual(audio_exact.replay(sizes,0,4096),(100.001,[0]*5+[100.001]*3))
+
+    def test_same_host_control_and_trial(self):
+        control, shared = [json.loads((REPORT/name).read_bytes()) for name in (
+            'outdoor-object-list-compact-isolated-io3-120s-1920x1080-f7d07887f563-local.json',
+            'outdoor-object-list-compact-shared-io3-120s-1920x1080-f7d07887f563-local.json')]
+        result = trial.compare(control,shared)
+        self.assertTrue(result['camera']['comparable'])
+        self.assertLess(result['camera']['maxXY'],0.8)
+        self.assertEqual(result['control']['timing']['status'],
+                         dict(fps='pass',worst10sFps='fail',p99Ms='fail',low1Fps='fail'))
+        self.assertEqual(set(result['shared']['timing']['status'].values()),{'fail'})
+        self.assertEqual(result['control']['music']['normal']['totalUs'],984860)
+        self.assertEqual(result['control']['over100']['music'],3)
+        self.assertEqual((result['control']['turn'],result['shared']['turn']),(8482240,9514451))
+        with self.assertRaisesRegex(ValueError,'different scripts'):
+            trial.compare(control,dict(shared,hostDigest='0'*64))
+        with self.assertRaisesRegex(ValueError,'control then shared'):
+            trial.compare(shared,control)
