@@ -880,11 +880,18 @@ test('stream bindings validate resource types and keep storage alive without ret
     assert.equal(dev(100,1,vb,40,20),0);
     assert.equal(dev(104,ib),0);
   }
+  // Matching a handle alone must not bypass range checks or freeze the offsets.
+  assert.equal(dev(100,0,vb,2048,20),invalid);
+  assert.equal(dev(100,0,vb,0,2049),invalid);
+  assert.equal(dev(100,1,vb,48,20),0);
+  assert.equal(dev(100,1,vb,48,24),0);
+  assert.deepEqual(graphics.stateStats().bindings[1],{slot:1,ptr:vb,offset:48,stride:24});
   assert.equal(dev(89,258),0);
   assert.equal(graphics.stateStats().fvf,258);
   assert.deepEqual(graphics.stateStats().bindings.map(x=>x.ptr),[vb,vb,ib]);
   assert.equal(call(vb,2,[]).eax,0);
   assert.equal(call(ib,2,[]).eax,0);
+  assert.equal(dev(104,ib),invalid);
   assert.equal(dev(100,0,vb,0,20),invalid);
   assert.equal(dev(100,0,0,0,0),0);
   assert.deepEqual(destroyed,[]);
@@ -1017,6 +1024,8 @@ test('texture bindings retain managed storage, reject incompatible pools and dro
   assert.equal(dev(65,0,system),invalid);
   assert.equal(call(system,2,[]).eax,0);
   assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(dev(65,0,tex),invalid);
+  assert.equal(dev(65,1,tex),invalid);
   assert.equal(dev(65,2,tex),invalid);
   assert.equal(dev(65,0,0),0);
   assert.equal(destroyed(),0);

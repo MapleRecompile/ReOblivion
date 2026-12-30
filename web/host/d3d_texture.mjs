@@ -28,7 +28,11 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   }
   function bind(stage,ptr) {
     if (!Number.isInteger(stage) || stage<0 || stage>=bindings.length) return invalid;
-    const old=bindings[stage],next=resources.get(ptr);
+    const old=bindings[stage];
+    // A stage keeps the texture alive even after its last public release.
+    // Rebinding a stale pointer must still fail without dropping that stage.
+    if (old && old.ptr===ptr) return old.external?0:invalid;
+    const next=ptr?resources.get(ptr):undefined;
     if (ptr && (!next?.external || next.pool===2)) return invalid;
     if (next) {
       next.refs++;
@@ -217,7 +221,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         cpuBytes-=layout.bytes;
       }
     }
-    const resource={copy:null,layout,locks:0,dispose,pool,refs:1,external:true,
+    const resource={ptr:0,copy:null,layout,locks:0,dispose,pool,refs:1,external:true,
       sample() {
         // Lock and residency checks run before this lookup. Keep only the
         // current descriptor, leaving packets held by earlier draws intact.
@@ -258,6 +262,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       throw e;
     }
     retain(device);
+    resource.ptr=self;
     resource.copy=copy;
     resources.set(self,resource);
     created++;

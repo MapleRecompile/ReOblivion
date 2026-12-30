@@ -23,10 +23,17 @@ export function bufferFactory(com,reserve,{limits={}}={}) {
   }
   function bind(slot,ptr,offset=0,stride=0) {
     if (!Number.isInteger(slot) || slot< -1 || slot>=streams) return invalid;
-    const next=resources.get(ptr);
+    const old=bindings[slot+1],same=old && old.ptr===ptr;
+    const next=same?old.buffer:resources.get(ptr);
     if (ptr && (!next?.external || next.indices!==(slot===-1) ||
                 offset>=next.size || stride>2048)) return invalid;
-    const old=bindings[slot+1];
+    // Same storage, possibly a new byte range. Preserve earlier binding
+    // snapshots without cycling the buffer's reference count.
+    if (same) {
+      if (offset!==old.offset || stride!==old.stride)
+        bindings[slot+1]={ptr,buffer:next,offset,stride};
+      return 0;
+    }
     if (next) {
       next.refs++;
       bindings[slot+1]={ptr,buffer:next,offset,stride};
