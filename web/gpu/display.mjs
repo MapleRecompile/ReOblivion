@@ -200,8 +200,16 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   // The game's streaming vertex buffer wraps several times per frame
   // with multiple actors. Append verified copies in disjoint ranges.
   // Present submits every reader before the next frame can reuse offset 0.
-  const vertexLimit=Math.min(512*1024,device.limits.maxBufferSize);
-  let retained,used=0;
+  const vertexLimit=Math.min(1024*1024,device.limits.maxBufferSize);
+  let retained,staging,used=0,uploaded=0;
+  // Retained vertices are consumed only by programmable draws. Coalesce
+  // adjacent ranges right before their encoder is submitted, including
+  // submissions triggered internally by a full uniform arena.
+  function uploadVertices() {
+    if (uploaded===used) return;
+    device.queue.writeBuffer(retained,uploaded,staging,uploaded,used-uploaded);
+    uploaded=used;
+  }
   function retainVertices(data) {
     if (!data.length || data.length%4 || used+data.length>vertexLimit) return;
     if (retained===undefined) {
@@ -215,7 +223,14 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     }
     if (!retained) return;
     const offset=used;
-    device.queue.writeBuffer(retained,offset,data);
+    if (batch && programs && mergePasses) {
+      staging??=new Uint8Array(vertexLimit);
+      staging.set(data,offset);
+    } else {
+      uploadVertices();
+      device.queue.writeBuffer(retained,offset,data);
+      uploaded+=data.length;
+    }
     used+=data.length;
     return {buffer:retained,offset};
   }
@@ -223,7 +238,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     flush();
     const encoder=device.createCommandEncoder();
     if (current.msaa) resolve(encoder,current.resolved);
-    used=0;
+    uploaded=used=0;
     const screen=context.getCurrentTexture();
     if (correct) gamma.draw(encoder,current,screen);
     else encoder.copyTextureToTexture({texture:current.color},{texture:screen},
@@ -339,7 +354,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   }
   const api={resize,clear,resolveBackBuffer,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
     fixed?.flush();
-    programs??=programRenderer(device,{batch,mergePasses});
+    programs??=programRenderer(device,{batch,mergePasses,beforeSubmit:uploadVertices});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },retainVertices,flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
   return api;

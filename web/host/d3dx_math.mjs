@@ -4,13 +4,7 @@ export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatri
   ['D3DXVec4Transform',3],['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
   ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2],['D3DXPlaneNormalize',2],['D3DXPlaneTransform',3]]);
 
-export function mathImports(view) {
-  const bits=new DataView(new ArrayBuffer(4));
-  function angle(word) {
-    bits.setUint32(0,word,true);
-    return bits.getFloat32(0,true);
-  }
-  const scratch=new Uint32Array(16);
+export function matrixInverter(view) {
   const augmented=new Float64Array(32);
   function invert(out,det,p) {
     // Gauss-Jordan on [M | I] with partial pivoting. Delay publication
@@ -47,6 +41,17 @@ export function mathImports(view) {
     for (let i=0;i<16;i++) view.setFloat32(out+4*i,augmented[8*(i>>2)+4+(i&3)],true);
     return out;
   }
+  return invert;
+}
+
+export function mathImports(view) {
+  const bits=new DataView(new ArrayBuffer(4));
+  function angle(word) {
+    bits.setUint32(0,word,true);
+    return bits.getFloat32(0,true);
+  }
+  const scratch=new Uint32Array(16);
+  const invert=matrixInverter(view);
   function writable(p,n,frame) {
     return p>=65536 && p+n<=view.byteLength && (!frame || p+n<=frame.start || p>=frame.end);
   }

@@ -30,7 +30,7 @@ function fixture(retainVertices) {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({96:80,98:80,101:80,105:80,260:16,263:16,374:112,375:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,260:16,263:16,374:112,375:112})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -638,6 +638,123 @@ test('unequal skin partitions keep their draw counts and current shadow bindings
         assert.equal(p.images,packet.images);
         assert.equal(p.clipPlanes,packet.clipPlanes);
       }
+    }
+  }
+});
+
+test('skinned shadow receivers use their own transform and the current wrapped face upload',()=>{
+  const retained={buffer:{},offset:352},copies=[];
+  const {scene,write,draw,packet,packets,target,rt}=fixture(bytes=>{
+    copies.push(bytes.slice());
+    return retained;
+  });
+  const data=0x25000,instance=0x31000,info=0x32000,root=0x33000,node=0x34000;
+  const f=new Float32Array(rt.guest.buffer);
+  const identity=[1,0,0,0,1,0,0,0,1,0,0,0,1];
+  const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  write(a+0x20c,0x30000);write(b+0x20c,instance);write(b+0x208,data);
+  write(data,0xa3f038);write(data+8,4);write(data+44,0x80000001);
+  write(instance,0xa2499c);write(instance+8,info);write(instance+16,root);
+  write(instance+36,3);write(instance+40,0x35000);
+  write(light+0x100,node);
+  for (const p of [info+12,root+332,b+332]) f.set(identity,p/4);
+  f.set(matrix,light/4+4);
+  const {vertices,indices,vs}=packet,values=new Float32Array(packet.constants.vs.F.buffer);
+  Object.assign(packet,{stride:88,base:0,offset:0,start:0,indexSize:2,primitives:2,strip:true,
+    elements:[[0,0,2,0,0,0],[0,24,4,0,2,0],[0,56,1,0,5,0]]});
+  vs.result.reflection.floatRegionBytes=4096;
+  vs.result.reflection.inputs=[0,2,5].map(usage=>({usage,usageIndex:0}));
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    f[b/4+92]=i;
+    f[node/4+92]=20;
+    const vb=new Uint8Array(4*88),ib=new Uint8Array(8);
+    vb[0]=i;
+    target.beforeMutation(vertices.buffer,true,0,vb);
+    target.beforeMutation(indices.buffer,true,0,ib);
+    packet.clipPlanes=undefined;
+    values[168]=100+i;
+    assert.equal(draw(b,105,[1,light,2]),false);
+    target.beforeMutation(vertices.buffer,true,0,new Uint8Array(4));
+    packet.images=[{image:{texture:{}}}];
+    packet.clipPlanes=new Float32Array(24).fill(i);
+    values.fill(0);
+    assert.equal(draw(a,375,[light]),false);
+    if (i<=3) {
+      vb[40]=99;
+      target.beforeMutation(vertices.buffer,true,0,vb);
+      values.set(matrix,32);values[35]=i;values[64]=20-i;
+    }
+    if (i===5) write(instance+40,0);
+    assert.equal(draw(b,375,[light]),i===4);
+    if (i===4) {
+      const q=packets.at(-1),v=new Float32Array(q.constants.vs.F.buffer);
+      assert.equal(q.vertices,retained);
+      assert.deepEqual([q.offset,v[35],v[64],v[168],q.clipPlanes[0]],[352,4,16,104,4]);
+    }
+  }
+  assert.deepEqual(copies.map(bytes=>bytes[0]),[4]);
+});
+
+test('first skin lighting shares flicker only for matching roots and keeps the mesh palette',()=>{
+  const {scene,write,draw,packet,packets,rt}=fixture();
+  const data=0x23000,info=0x24000,parts=0x25000,root=0x26000,bones=0x27000;
+  const part=0x28000,order=0x29000,records=0x30000,bone=0x31000;
+  const f=new Float32Array(rt.guest.buffer),values=new Float32Array(packet.constants.vs.F.buffer);
+  const pose=[1,0,0,0,1,0,0,0,1,0,0,0,1];
+  for (const [obj,instance] of [[a,0x21000],[b,0x22000]]) {
+    write(obj+0x208,data);write(obj+0x20c,instance);
+    write(instance,0xa2499c);write(instance+8,info);write(instance+12,parts);
+    write(instance+16,root);write(instance+20,bones);write(instance+28,1);
+    write(instance+36,3);write(instance+40,0x35000);
+  }
+  write(data,0xa3f038);write(data+44,0x40000001);
+  write(info+64,1);write(info+68,records);
+  write(parts,0xa417e8);write(parts+8,1);write(parts+12,part);
+  write(part,0xa417e4);write(part+4,order);write(part+32,1);write(bones,bone);
+  for (const p of [info+12,records,root+332,bone+332]) f.set(pose,p/4);
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  const lights=[1,light,light+4];
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    f[bone/4+92]=i;
+    values.set([1,0,0,i,0,1,0,0,0,0,1,0],168);
+    values[80]=i+10;
+    packet.constants.ps.F[48]=i+20;
+    assert.equal(draw(a,101,lights),false);
+    if (i===5) write(0x22000+16,root+4);
+    assert.equal(draw(b,101,lights),i===4);
+    if (i===4) {
+      const {vs,ps}=packets.at(-1).constants,v=new Float32Array(vs.F.buffer);
+      assert.deepEqual([v[171],v[80],ps.F[48]],[4,14,24]);
+    }
+  }
+});
+
+test('shadow generation requires the depth pass call site and a live target for each light',()=>{
+  const {scene,write,draw,packet,packets,rt}=fixture();
+  const data=0x23000,f=new Float32Array(rt.guest.buffer);
+  write(data+44,1);
+  write(sp+104,0x85be69);
+  const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  f.set([...matrix,...matrix],(renderer+0x980)/4);
+  for (const obj of [a,b]) {
+    write(obj+0x208,data);
+    f.set([1,0,0,0,1,0,0,0,1,0,0,0,1],obj/4+83);
+  }
+  packet.vs.result.reflection.floatRegionBytes=272;
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([...matrix,...matrix.slice(0,12)]);
+  for (let i=1;i<=6;i++) {
+    scene.present();
+    packet.color={texture:{},width:1024,height:1024,format:114};
+    packet.constants.ps.F[8]=i;
+    if (i===6) write(sp+104,0x85c40f);
+    assert.equal(draw(a,6,[i===5?light+4:light]),false);
+    assert.equal(draw(b,6,[light]),i===4);
+    if (i===4) {
+      assert.equal(packets.at(-1).color,packet.color);
+      assert.equal(packets.at(-1).constants.ps.F[8],i);
     }
   }
 });

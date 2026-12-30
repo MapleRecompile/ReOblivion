@@ -8,7 +8,7 @@ function transform(m,i,v,j,out,k) {
   out[k+1]=round(s*round(m[i+5]*z+m[i+3]*x+m[i+4]*y))+m[i+10];
   out[k+2]=round(s*round(m[i+8]*z+m[i+6]*x+m[i+7]*y))+m[i+11];
 }
-function compose(a,i,b,j,out,k) {
+export function compose(a,i,b,j,out,k) {
   for (let n=0;n<3;n++) {
     const x=b[j+n],y=b[j+3+n],z=b[j+6+n];
     const u=a[i]*x,v=a[i+1]*y,w=a[i+2]*z;
@@ -18,6 +18,18 @@ function compose(a,i,b,j,out,k) {
   }
   transform(a,i,b,j+9,out,k+9);
   out[k+12]=a[i+12]*b[j+12];
+}
+export function skinTransform(f,root,data,inverse,model) {
+  const m=root/4+83;
+  if (!f[m+12]) return false;
+  for (let i=0;i<9;i++) inverse[i]=f[m+3*(i%3)+Math.floor(i/3)];
+  inverse[12]=1/f[m+12];
+  for (let i=0;i<3;i++) {
+    const x=-inverse[3*i]*f[m+9],y=-inverse[3*i+1]*f[m+10],z=-inverse[3*i+2]*f[m+11];
+    inverse[i+9]=round(i?z+x+y:z+y+x)*inverse[12];
+  }
+  compose(f,data/4+3,inverse,0,model,0);
+  return true;
 }
 // 0x749d40 expands an enclosing sphere in child order.
 function merge(a,i,b,j,epsilon) {
@@ -59,15 +71,7 @@ export function prisonBounds({mem,get,valid}) {
       move(f,bone/4+83,f,records/4+19*i+13,i?next:sphere);
       if (i) merge(sphere,0,next,0,f[0xad0e74/4]);
     }
-    const m=root/4+83;
-    if (!f[m+12]) return false;
-    for (let i=0;i<9;i++) inverse[i]=f[m+3*(i%3)+Math.floor(i/3)];
-    inverse[12]=1/f[m+12];
-    for (let i=0;i<3;i++) {
-      const x=-inverse[3*i]*f[m+9],y=-inverse[3*i+1]*f[m+10],z=-inverse[3*i+2]*f[m+11];
-      inverse[i+9]=round(i?z+x+y:z+y+x)*inverse[12];
-    }
-    compose(f,data/4+3,inverse,0,model,0);
+    if (!skinTransform(f,root,data,inverse,model)) return false;
     move(model,0,sphere,0,next);
     return true;
   }

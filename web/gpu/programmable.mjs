@@ -331,7 +331,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
   return {pipeline,layout,group:bindings.group,vertexReflection:vertex.reflection};
 }
 
-export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false}={}) {
+export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false,beforeSubmit}={}) {
   const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   const links={vertices:new Map(),layouts:new Map(),id};
@@ -425,6 +425,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       stats.uploadBytes+=cursor-start;
       uploaded=cursor;
     }
+    beforeSubmit?.();
     device.queue.submit([enc.finish()]);
     // Reuse slot records but release both GPU references on submission.
     // Null samplers can leave holes before the first bound texture.

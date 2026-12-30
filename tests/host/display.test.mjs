@@ -335,3 +335,33 @@ test('retained geometry falls back after an allocation failure',async t=>{
   assert.equal(attempts,1);
   target.close();
 });
+
+test('retained face uploads are snapshotted and merged before each programmable submission',async t=>{
+  const {target,device,events,program,draw}=await fixture(t);
+  await draw();
+  const bytes=new Uint8Array(48).fill(1);
+  assert.equal(target.retainVertices(bytes),undefined);
+  await new Promise(resolve=>setImmediate(resolve));
+  const first=target.retainVertices(bytes);
+  const writes=[];
+  device.queue.writeBuffer=(buffer,offset,data,start,length)=>{
+    if (buffer===first.buffer) writes.push([events.length,offset,data.slice(start,start+length)]);
+  };
+  program.vertices=first;
+  await draw();
+  bytes.fill(2);
+  program.vertices=target.retainVertices(bytes);
+  program.offset=program.vertices.offset;
+  await draw();
+  assert.deepEqual(writes,[]);
+  target.flush(first.buffer);
+  assert.deepEqual(writes,[[0,0,new Uint8Array(96).fill(1).fill(2,48)]]);
+  bytes.fill(3);
+  program.vertices=target.retainVertices(bytes);
+  program.offset=program.vertices.offset;
+  await draw();
+  target.present();
+  assert.deepEqual(writes[1],[1,96,bytes]);
+  assert.equal(target.retainVertices(bytes).offset,0);
+  target.close();
+});
