@@ -61,6 +61,22 @@ export function expectedEngineParent(sha,previous) {
   return bases.get(sha);
 }
 
+// The full parent shares its first unchanged stack blocks only near the
+// end of the code section. The preceding lean sibling instead shares every
+// byte from 1 MiB onward. Move just the driver growth out of that late gap
+// so all subsequent sibling boundaries follow the shifted code.
+export function pairedBlockLengths(sha,parent,lengths) {
+  if (sha!==objectListLeanEngine || parent!==objectListEngine) return lengths;
+  const block=1<<20, growth=1655;
+  const gaps=new Map([[4,926720],[107,160984+growth],[114,753053]]);
+  if (lengths.length!==115 || lengths.some((n,i)=>n!==(gaps.get(i)??block)))
+    throw Error('unexpected object list anchor layout');
+  const adjusted=lengths.slice();
+  adjusted[107]-=growth;
+  adjusted.splice(1,0,growth);
+  return adjusted;
+}
+
 export function dispatchObjects(trial) {
   const rows=trial.objects;
   const sha=trial.wasm?.sha256,base=bases.get(sha),full=base??sha;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine,storePairLeanEngine,
-  listMissEngine,listMissLeanEngine,objectListEngine,objectListLeanEngine,expectedEngineParent,isScanEngine}
+  listMissEngine,listMissLeanEngine,objectListEngine,objectListLeanEngine,pairedBlockLengths,expectedEngineParent,isScanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -180,4 +180,21 @@ test('compression anchors select the full parent for the exact paired engine onl
     assert.throws(()=>expectedEngineParent(sha,undefined),/unexpected engine parent/);
   for (const previous of [listMissEngine,storePairLeanEngine,combinedTransformEngine])
     assert.throws(()=>expectedEngineParent(listMissLeanEngine,previous),/wrong previous/);
+});
+
+test('only the pinned object pair moves the driver growth ahead of the old suffix',()=>{
+  const layout=Array(115).fill(1<<20);
+  layout[4]=926720;
+  layout[107]=162639;
+  layout[114]=753053;
+  const sibling=layout.slice();
+  sibling[107]=160984;
+  const result=pairedBlockLengths(objectListLeanEngine,objectListEngine,layout);
+  assert.deepEqual(result,[1<<20,1655,...sibling.slice(1)]);
+  assert.equal(result.reduce((s,n)=>s+n,0),119282924);
+  assert.equal(layout[107],162639);
+  assert.equal(pairedBlockLengths(listMissLeanEngine,objectListEngine,layout),layout);
+  assert.equal(pairedBlockLengths(objectListLeanEngine,listMissEngine,layout),layout);
+  for (const bad of [layout.slice(1),layout.with(4,926721),layout.with(107,160984),layout.with(1,0)])
+    assert.throws(()=>pairedBlockLengths(objectListLeanEngine,objectListEngine,bad),/anchor layout/);
 });

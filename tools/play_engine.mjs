@@ -36,7 +36,11 @@ async function pack(current,previous) {
     const old=await previous();
     try {
       const {engineLengths}=await import('./engine_anchors.mjs');
-      lengths.push(...await engineLengths(current,old));
+      const measured=await engineLengths(current,old);
+      if (old.lengths) {
+        const {pairedBlockLengths}=await import('./perf/reference_build.mjs');
+        lengths.push(...pairedBlockLengths(sha,old.sha,measured));
+      } else lengths.push(...measured);
     } finally {await old.file.close();}
     if (lengths.length>400 || lengths.some(n=>!Number.isSafeInteger(n) || n<1 || n>blockBytes) ||
         lengths.reduce((sum,n)=>sum+n,0)!==size) throw Error('invalid engine anchor lengths');
