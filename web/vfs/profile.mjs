@@ -36,7 +36,7 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,
+export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,bindMenuSettings,
     reducedGraphics=false,shortDistance=false,reducedLighting=false,backgroundPathing=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
@@ -133,41 +133,79 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
     personal=undefined;
     return {eax:1};
   }
-  // Work on the per-session user copy only. Match the same first key as
-  // lookup() and preserve every other line and its original terminator.
-  function writeSetting(section,item,value,thread,frame) {
-    if (!user || user.some(c=>!c || c>127) || /[\r\n]/.test(value) ||
-        !/^[a-z0-9_ ]+$/i.test(section) || !/^[a-z0-9_ ]+$/i.test(item))
-      return {pending:'unsupported profile write'};
-    const lines=new TextDecoder().decode(user).split(/(?<=\n)/);
-    let match=false;
+  // Update the same first key as lookup(), preserving other lines. Some
+  // guest keys (fDifficulty, Attack, Ready Weapon) are missing on first run.
+  function edit(lines,section,item,value) {
+    let match=false,insert=-1;
     for (let i=0;i<lines.length;i++) {
       const line=lines[i],trim=line.trim();
       if (trim.startsWith('[') && trim.endsWith(']')) {
         match=trim.slice(1,-1).trim().toLowerCase()===section.toLowerCase();
+        if (match && insert<0) insert=i;
         continue;
       }
       const pos=line.indexOf('=');
       if (!match || pos<1 || line.slice(0,pos).trim().toLowerCase()!==item.toLowerCase()) continue;
       const ending=line.endsWith('\r\n')?'\r\n':line.endsWith('\n')?'\n':'';
-      const id=section.toLowerCase()+'\0'+item.toLowerCase();
-      if (session && temporaryKeys.has(id)) {
-        // All accepted input is ASCII. Account for other session edits
-        // and replace only the previous delta of this particular key.
-        const delta=value.length-(line.length-pos-1-ending.length);
-        const size=sessionDelta-(session.get(id)?.delta??0)+delta;
-        if (user.length+size>1048576) return {eax:0,error:112};
-        if (saving) return {eax:0,error:32};
-        session.set(id,{value:value.trim(),delta});
-        sessionDelta=size;
-        return {eax:1};
-      }
       lines[i]=line.slice(0,pos+1)+value+ending;
-      const bytes=new TextEncoder().encode(lines.join(''));
-      if (bytes.length>1048576 || bytes.length+sessionDelta>1048576) return {eax:0,error:112};
-      return commit(bytes,thread,frame);
+      return lines[i].length-line.length;
     }
-    return {pending:'missing profile setting'};
+    if (insert<0) return;
+    const ending=lines[insert].endsWith('\n') && !lines[insert].endsWith('\r\n')?'\n':'\r\n';
+    if (!lines[insert].endsWith('\n')) lines[insert]+=ending;
+    const line=item+'='+value+ending;
+    lines.splice(insert+1,0,line);
+    return line.length;
+  }
+  const split=()=>new TextDecoder().decode(user).split(/(?<=\n)/);
+  function writeSetting(section,item,value,thread,frame) {
+    if (!user || user.some(c=>!c || c>127) || /[\r\n]/.test(value) ||
+        !/^[a-z0-9_ ]+$/i.test(section) || !/^[a-z0-9_ ]+$/i.test(item))
+      return {pending:'unsupported profile write'};
+    const lines=split(),id=section.toLowerCase()+'\0'+item.toLowerCase();
+    const delta=edit(lines,section,item,value);
+    if (delta===undefined) return {pending:'missing profile setting'};
+    if (temporaryKeys.has(id)) {
+      lookup(userKey,section,item);
+      if (!personal.has(id)) return {pending:'missing profile setting'};
+      const size=sessionDelta-(session.get(id)?.delta??0)+delta;
+      if (user.length+size>1048576) return {eax:0,error:112};
+      if (saving) return {eax:0,error:32};
+      session.set(id,{value:value.trim(),delta});
+      sessionDelta=size;
+      return {eax:1};
+    }
+    const bytes=new TextEncoder().encode(lines.join(''));
+    if (bytes.length>1048576 || bytes.length+sessionDelta>1048576) return {eax:0,error:112};
+    return commit(bytes,thread,frame);
+  }
+  // Called between frames with the guest paused. Commit the changed menu
+  // fields together (including both dimensions of a new display mode).
+  async function saveOptions(changes) {
+    if (!user || saving) throw Error('profile unavailable');
+    const lines=split(),local=new Map();
+    let size=sessionDelta;
+    for (const [section,item,value] of changes) {
+      const id=section.toLowerCase()+'\0'+item.toLowerCase();
+      if (!/^[a-z0-9_ ]+$/i.test(section) || !/^[a-z0-9_ ]+$/i.test(item) ||
+          !/^-?\d+(?:\.\d+)?$/.test(value)) throw Error('invalid menu setting');
+      const temporary=temporaryKeys.has(id);
+      const delta=edit(temporary?lines.slice():lines,section,item,value);
+      if (delta===undefined) throw Error('missing menu section');
+      if (temporary) {
+        size+=delta-(session.get(id)?.delta??0);
+        local.set(id,{value,delta});
+      }
+    }
+    const bytes=new TextEncoder().encode(lines.join(''));
+    if (bytes.length>1048576 || bytes.length+size>1048576) throw Error('profile too large');
+    if (user.length!==bytes.length || !user.every((b,i)=>b===bytes[i])) {
+      await saveIni?.(bytes.slice());
+      user=bytes;
+      personal=undefined;
+    }
+    for (const [id,change] of local) session.set(id,change);
+    sessionDelta=size;
   }
   function text(ptr,empty=false) {
     if (ptr<65536 || ptr>=guest.length) throw RangeError('invalid profile string');
@@ -297,5 +335,6 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       return {eax:Number(value)>>>0};
     }
   };
-  return Object.assign([kernel,shell],{snapshot:()=>user?.slice()});
+  bindMenuSettings?.(saveOptions);
+  return Object.assign([kernel,shell],{snapshot:()=>user?.slice(),saveOptions});
 }

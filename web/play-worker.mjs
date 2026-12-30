@@ -1,5 +1,6 @@
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
+import {menuSettings,legacyMenu} from './host/menu_settings.mjs';
 import {createRuntime} from './host/runtime.mjs';
 import {mountReadOnly} from './vfs/readonly.mjs';
 import {previewPlugins} from './vfs/plugins.mjs';
@@ -103,6 +104,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
   const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
+  let saveOptions,menuBlock;
+  profile.bindMenuSettings=save=>{saveOptions=save;};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   let resume,musicTurns;
@@ -120,6 +123,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     Object.defineProperty(target,'lost',{writable:false,configurable:false});
     rt.attachDisplay(target,{constantReadOnly:true});
   } else rt.attachDisplay(target);
+  const checkOptions=menuSettings({view:rt.view,saveOptions});
   let swapped=false,lastYield=performance.now();
   const present=target.present;
   target.present=()=>{
@@ -137,6 +141,13 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       await stop.ready;
       metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
+      // Pinned performance trials predate the Options callbacks.
+      // Only these old engines need the locally compiled additional blocks.
+      if (stop.reason==='unmapped' && !menuBlock &&
+          (stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
+        menuBlock=await legacyMenu(w);
+      }
+      if (stop.reason==='unmapped' && menuBlock && w.pc()===stop.pc && menuBlock(w.regs(),w.guest())) continue;
       let saved;
       if (stop.reason==='unmapped' && wasmSha256) {
         const {pc,site,reason}=stop;
@@ -145,6 +156,16 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
         saved=ok?'已记录停点':'停点未保存';
       }
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
+    }
+    if (swapped) {
+      const saving=checkOptions();
+      if (saving) {
+        try {await saving;}
+        catch (error) {
+          // saveIni already notified the page. Keep playing with this session's values.
+          if (error.name!=='QuotaExceededError' && error.message!=='stale profile revision') throw error;
+        }
+      }
     }
     if (swapped || !(i%2048)) {
       const now=performance.now(),row=metrics.sample(now,source);

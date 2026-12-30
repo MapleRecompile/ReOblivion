@@ -1,12 +1,38 @@
 # 试玩页个人设置
 
-在游戏的选项菜单修改字幕，退出菜单并等游戏完成写入。重开同一浏览器配置下、同一地址和端口的页面即可读回。将鼠标停留在 FPS 上查看个人设置版本。每次写入都会递增，一次操作可能写多次。
+在主菜单打开 Options，修改 Gameplay、Video、Audio 或 Controls 后点 Return 退出相应页面，等写入完成再关闭标签页。重开同一浏览器配置下、同一地址和端口的页面即可读回。将鼠标停留在 FPS 上查看个人设置版本。每次写入都会递增，一次操作可能写多次。
 
 试玩 Worker 为 1.0.228 原版和各个 Mod 锁文件指纹分别打开 IndexedDB 的 `ReOblivion-profiles/ini`。更换插件顺序或内容会切换配置，切回原配置可取回原设置。带宽档位不参与分区。INI 与 ESS 独立，[备份存档](save-backups.md)不包含 INI。清除站点数据会同时清理两者。
 
-首次启动使用原版模板，后续由运行时使用已保存的字节。当前支持原版英文 INI 的既有键，设置能保存不代表渲染器已实现所有画质选项。遇到冲突、配额不足或其它写入错误时，页面会报告失败。两个标签页同时修改时，过期版本不能覆盖新版本。重新打开页面后再修改。
+首次启动使用原版模板，后续由运行时使用已保存的字节。游戏通过原生 INI 接口写入玩法和按键，也能在已有分节内补入模板缺少的键。音量、显示和鼠标设置在退出子菜单时按页保存，只写入有变化的值。遇到冲突、配额不足或其它写入错误时，页面会报告失败。两个标签页同时修改时，过期版本不能覆盖新版本。重新打开页面后再修改。
+
+亮度通过 Direct3D 9 的三通道 Gamma 表作用于最终画面。分辨率和部分画质设置按游戏提示重新启动后生效。虚拟显示器提供 640×480、800×600 和 1024×768。当前设备不提供 MSAA，原版菜单中置灰的功能也不可用。配置读回只能证明游戏收到了这些值，具体场景中的阴影、水面、视距等效果还受渲染器支持程度影响。
+
+试玩启动参数仍会生效。`--short-distance` 限制物体距离，关闭高草、水面反射、远处建筑和树木。`--reduced-lighting` 关闭树冠阴影、高光和水深。菜单对这些临时覆盖项的改动只在本次运行生效。要保留自己的对应选项，请关闭相关启动预设后再设置。
+
+## 构建与性能版兼容
+
+新生成的 post-window 构建包含 Video 点击分支、HDR 冲突提示和重置键位回调。若仍需保留 418733 个基本块的旧版 `generated/post` 和锁定该版本的性能构建，可在独立目录生成新版本，并用 Emscripten 7.0.5 编译补充模块。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/menu
+.venv/bin/python -m tools.export.menu_blocks
+JOBS=6 .venv/bin/python tools/build_client.py --source generated/menu --output build/menu --cache build/obj-cache
+```
+
+第二条命令核对两份源码映射和编译结果，生成仅供本机使用的 `web/host/menu_blocks_local.mjs`。其中的 330 个基本块来自同一份静态翻译。旧版首次遇到相应未映射入口时加载并校验模块，其余未知入口仍会中断。新版无需该文件。最后一条命令生成独立的完整构建，不会替换性能版。
 
 ## 本机验收
+
+使用临时 Chrome 配置操作四个子菜单，检查 42 个 INI 键、游戏内存、Gamma 表和重启后的 WebGPU 缓冲区尺寸。测试还会处理键位重置确认和画质提示。以下命令针对独立构建，移除 `--build build/menu` 则测试默认的 `build/post`。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_settings \
+  --options --batch --build build/menu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+只测试普通字幕的双向切换可执行以下命令。
+
 
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_settings --report \

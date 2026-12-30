@@ -15,7 +15,7 @@ function fixture(options) {
   const dir=path=>kernel.call('CreateDirectoryA',[put(0,path),0]);
   const get=path=>kernel.call('GetPrivateProfileIntA',[put(0,'GENERAL'),
     put(1,'bUseMyGamesDirectory'),1,put(2,path)]);
-  return {guest,put,shell,kernel,dir,get,snapshot:services.snapshot};
+  return {guest,put,shell,kernel,dir,get,saveOptions:services.saveOptions,snapshot:services.snapshot};
 }
 test('install INI and template are distinct, lookups respect the caller default',()=>{
   assert.equal(fixture().get('.\\Oblivion.ini').eax,1);
@@ -518,4 +518,46 @@ test('reduced lighting changes just three existing personal keys for one session
   }
   const missing=graphics(distanceIni,{reducedLighting:true});
   for(const k of light) assert.equal(missing.int(k).eax,27);
+});
+
+test('first-run slider and control writes insert missing keys once in the correct section',()=>{
+  const raw='[GamePlay]\r\n;notes\r\n[Controls]\nForward=0011FFFF';
+  const {kernel,put,snapshot}=fixture({existingIni:new TextEncoder().encode(raw)});
+  const write=(section,key,value)=>kernel.call('WritePrivateProfileStringA',
+    [put(0,section),put(1,key),put(2,value),put(3,userIni)]);
+  assert.equal(write('GamePlay','fDifficulty','0.02').eax,1);
+  assert.equal(write('Gameplay','fdifficulty','0.04').eax,1);
+  assert.equal(write('Controls','Ready Weapon','0021FFFF').eax,1);
+  assert.ok(write('Bad','Unknown','1').pending);
+  assert.equal(new TextDecoder().decode(snapshot()),
+    '[GamePlay]\r\nfDifficulty=0.04\r\n;notes\r\n[Controls]\nReady Weapon=0021FFFF\nForward=0011FFFF');
+});
+
+test('menu edits commit together, exclude temporary overrides and survive a failed save',async()=>{
+  const raw='[Display]\niSize W=640\niSize H=480\nbDoCanopyShadowPass=1\n';
+  const writes=[];
+  let fail=true;
+  const services=profileServices(new Uint8Array(0x20000),{
+    existingIni:new TextEncoder().encode(raw),reducedLighting:true,
+    saveIni:async bytes=>{if (fail) throw Error('stale profile revision');writes.push(bytes);}
+  });
+  const edits=[['Display','iSize W','800'],['Display','iSize H','600'],
+    ['Display','fGamma','0.736000'],['Display','bDoCanopyShadowPass','0']];
+  await assert.rejects(services.saveOptions(edits),/stale/);
+  assert.equal(new TextDecoder().decode(services.snapshot()),raw);
+  fail=false;
+  await services.saveOptions(edits);
+  await services.saveOptions(edits);
+  assert.equal(writes.length,1);
+  assert.deepEqual(services.snapshot(),writes[0]);
+  assert.equal(new TextDecoder().decode(writes[0]),
+    '[Display]\nfGamma=0.736000\niSize W=800\niSize H=600\nbDoCanopyShadowPass=1\n');
+});
+
+test('Video menu changes to short distance overrides stay readable for the current session',async()=>{
+  const {read,saveOptions,existingIni,snapshot}=graphics(distanceIni,{shortDistance:true});
+  await saveOptions([['LOD','fLODFadeOutMultObjects','1.140000'],['LOD','bDisplayLODTrees','1']]);
+  assert.equal(read(fade),'1.140000');
+  assert.equal(read(trees),'1');
+  assert.deepEqual(snapshot(),existingIni);
 });

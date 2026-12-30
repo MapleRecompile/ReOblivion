@@ -63,6 +63,10 @@ def local_walk(rows,start,limit=64):
 def guarded_switch(image,ops):
     # MSVC schedules register saves and stores between the unsigned CMP
     # and JA. Only skip instructions preserving both EFLAGS and the index.
+    # VideoMenu saves EBX after mapping the bounded index to a byte.
+    # Ignore only the register save in the proof, never in guest execution.
+    if len(ops)>=3 and ops[-3][1]=='movzx' and ops[-2][1:]==('push','ebx'):
+        ops=[*ops[:-2],ops[-1]]
     branch=len(ops)-(3 if len(ops)>=2 and ops[-2][1]=='movzx' else 2)
     # A bounded selector may save callee registers after the range test.
     # Retain every original address for the exporter's incoming-edge audit.

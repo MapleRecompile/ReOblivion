@@ -3201,5 +3201,29 @@
       ]
     ],
     "sha256": "2a2fc2ab0a50ab5926d0a5e8c88cc223b157f23dfb929e9c1cb22a261dc30389"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "VideoMenu click handler at 005D0D20 checks IDs 1 through 48, maps them to 20 targets via 005D1C08 and saves EBX before dispatch. Return selects 005D0D6F.",
+    "guardsAndSites": [
+      [
+        "0x001D0D57",
+        "0x001D0D68"
+      ]
+    ],
+    "sha256": "03ac821b54f5dbcaf06a314ebb6f52f107a792b066587c8d24903255fecc1eb7"
+  },
+  {
+    "kind": "message-replies",
+    "evidence": "Controls reset confirmation and Video HDR / anti-aliasing warnings after VideoMenu dispatch.",
+    "messageSites": [
+      "0x0018F349",
+      "0x001D11FA",
+      "0x001D143C",
+      "0x001D14F5",
+      "0x001D1871"
+    ],
+    "replyCount": 2,
+    "messageSitesSha256": "409ad398eaffaefecbd5e34b30821bc7659abe09808b1c51efbb5c158257c2c9"
   }
 ]

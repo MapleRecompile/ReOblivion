@@ -2471,8 +2471,8 @@ class Evidence(unittest.TestCase):
     def test_message_replies(self):
         from tools.export.refine import message_replies
         image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='message-replies')
+        row,options=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                     if r['kind']=='message-replies']
         starts=sorted(int(s,16) for s in row['messageSites'])
         lengths={0x108ff1:18,0x18d683:21}
         mapping={pe.hx(a):dict(endRva=pe.hx(a+lengths.get(a,11))) for a in starts}
@@ -2488,6 +2488,11 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
         with self.assertRaises(ValueError):
             verify(image,dict(row,messageSitesSha256='0'*64))
+        starts=sorted(int(s,16) for s in options['messageSites'])
+        mapping={pe.hx(a):dict(endRva=pe.hx(a+11)) for a in starts}
+        self.assertEqual(verify(image,options),{0x18e560:0x18f349,0x1d0260:0x1d11fa})
+        with self.assertRaises(ValueError):
+            verify(image,dict(options,messageSites=options['messageSites'][1:]))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_new_game_message(self):

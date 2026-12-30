@@ -28,7 +28,7 @@ function caps(com,p,frame,limits,cube) {
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
   const streams=Math.min(8,limits.maxVertexBuffers??8);
   const samplers=Math.min(8,limits.maxSampledTexturesPerShaderStage??8);
-  words(0,1,0,0,0,0,1,0,0x9a400); // HAL, interval one, hardware VP and rasterization
+  words(0,1,0,0,0x20000,0,1,0,0x9a400); // HAL, interval one, hardware VP and rasterization
   words(32,0x70,0x1000010,255,0x33,0x33,255,0x20208);
   words(60,cube?0x804:4,0x3030300,cube?0x3030300:0,0,7);
   words(88,side,side,0,side,side,1);

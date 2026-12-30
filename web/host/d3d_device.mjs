@@ -17,6 +17,7 @@ const deviceSlots=slots(119,{
   6:['GetDirect3D',2],7:['GetDeviceCaps',2],8:['GetDisplayMode',3],9:['GetCreationParameters',2],
   13:['CreateAdditionalSwapChain',3],14:['GetSwapChain',3],15:['GetNumberOfSwapChains',1],
   16:['Reset',2],17:['Present',5],18:['GetBackBuffer',5],
+  21:['SetGammaRamp',4],22:['GetGammaRamp',3],
   23:['CreateTexture',9],25:['CreateCubeTexture',8],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
   28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
   32:['GetRenderTargetData',3],36:['CreateOffscreenPlainSurface',7],
@@ -90,6 +91,9 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
     let scene=false,swap=0,color,depth=true,cubeDepth,explicit;
+    // D3DGAMMARAMP is three consecutive arrays of 256 little-endian WORDs.
+    const gamma=Uint16Array.from({length:768},(_,i)=>(i&255)*257);
+    const gammaBytes=new Uint8Array(gamma.buffer);
     const depthSurfaces=new Map();
     const mismatch=()=>explicit && (explicit.width!==(color?.width??params[0]) ||
       explicit.height!==(color?.height??params[1]));
@@ -212,6 +216,15 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       }
       const [a,b,c,d,e,f]=args;
       switch (method) {
+        case 'SetGammaRamp':
+          if (a || b>1 || !span(c,gammaBytes.length,frame)) return invalid;
+          gammaBytes.set(com.guest.subarray(c,c+gammaBytes.length));
+          target.setGammaRamp?.(gamma);
+          return 0;
+        case 'GetGammaRamp':
+          if (a || !span(b,gammaBytes.length,frame)) return invalid;
+          com.guest.set(gammaBytes,b);
+          return 0;
         case 'CreateQuery':
           // No sample-count readback on this adapter. The guest checks
           // the output pointer at 00859617 and handles unavailable queries.

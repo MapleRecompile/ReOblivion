@@ -17,7 +17,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
     globalThis[name]=value;
     t.after(()=>{delete globalThis[name];});
   }
-  const passes=[],events=[],screen={};
+  const passes=[],events=[],screen={createView(){return {texture:this};}};
   // Each submitted array represents one finished command encoder. Reject
   // overlapping passes or an attachment destroyed before its submission.
   function createCommandEncoder() {
@@ -33,7 +33,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
           if (attachment) textures.push(attachment.view.texture);
         let pipeline,count=0;
         return {setPipeline(p){pipeline=p;},setBindGroup(){},setVertexBuffer(){},setIndexBuffer(){},
-          setViewport(){},drawIndexed(){assert.ok(active && pipeline);count++;},
+          setViewport(){},draw(n){assert.equal(n,3);assert.equal(pipeline.kind,'gamma');count++;},drawIndexed(){assert.ok(active && pipeline);count++;},
           end(){
             assert.ok(active);
             active=false;
@@ -59,6 +59,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
     createTexture:({format})=>({format,createView(){return {texture:this};},destroy(){this.destroyed=true;}}),
     createBuffer:()=>({destroy(){}}),createShaderModule:()=>({}),createBindGroup:()=>({}),
     createPipelineLayout:()=>({}),createBindGroupLayout:()=>({}),
+    createRenderPipeline:()=>({kind:'gamma',getBindGroupLayout:()=>({})}),
     createRenderPipelineAsync:async({layout})=>({kind:layout==='auto'?'fixed':'program',getBindGroupLayout:()=>({})}),
     createCommandEncoder,queue:{writeBuffer(){},writeTexture(){events.push('upload');},
       submit(buffers) {
@@ -190,4 +191,22 @@ test('fixed draws submit on both sides of programmable batches and before clears
   target.flush();
   target.close();
   assert.deepEqual(events.slice(4),[['clear']]);
+});
+
+test('nonlinear gamma affects only Present and identity restores direct copies',async t=>{
+  const {target,events,passes}=await fixture(t);
+  const original=target.colorTexture();
+  const ramp=Uint16Array.from({length:768},(_,i)=>(i&255)*257);
+  target.setGammaRamp(ramp);
+  target.present();
+  ramp[512+64]=100;
+  target.setGammaRamp(ramp);
+  target.present();
+  assert.notEqual(passes.at(-1).colorAttachments[0].view.texture,original);
+  assert.equal(original,target.colorTexture());
+  ramp[512+64]=64*257;
+  target.setGammaRamp(ramp);
+  target.present();
+  assert.deepEqual(events,[['present'],['gamma'],['present']]);
+  target.close();
 });

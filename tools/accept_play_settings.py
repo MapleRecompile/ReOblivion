@@ -1,4 +1,4 @@
-"""Verify two subtitle changes through the playable Worker and a genuine Chrome restart."""
+"""Verify menu changes through the playable Worker and a genuine Chrome restart."""
 import argparse
 import json
 import os
@@ -72,8 +72,8 @@ def validate(raw,restored):
     return row
 
 
-def check(image,chrome,batch=False):
-    wasm=ROOT/'build/post/oblivion.wasm'
+def check(image,chrome,batch=False,options=False,build=ROOT/'build/post'):
+    wasm=build/'oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
     report=dict(mode='Chrome, playable Worker, temporary local profile, 640x480, WebGPU',wasmSha256=sha)
@@ -82,10 +82,23 @@ def check(image,chrome,batch=False):
         del routes['/checkpoint']
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
         instrument(routes,batch)
+        if options:
+            routes['/tests/host/play_settings.mjs']=('text/javascript',(ROOT/'tests/host/play_options.mjs').read_bytes)
+            report['mode']='Chrome, playable Worker, temporary local profile, 640x480 to 800x600, WebGPU'
+        def result(raw,restored):
+            if not options:
+                return validate(raw,restored)
+            row=json.loads(raw)
+            require(row.get('restored') is restored and row['checked']>=40 and row['revision']>0,raw[:800])
+            if restored:
+                require(row['revision']==report['first']['revision'],'profile changed during restart')
+            else:
+                require(row['dialogs']>0,'missing Video dialogs')
+            return row
         def restart(raw,_):
-            report['first']=validate(raw,False)
-        raw,_=check_browser(None,chrome,routes=routes,expected=None,timeout=180,restart=restart,autoplay=True)
-    report['reopened']=validate(raw,True)
+            report['first']=result(raw,False)
+        raw,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240 if options else 180,restart=restart,autoplay=True)
+    report['reopened']=result(raw,True)
     require(sha==digest(wasm),'changed settings build')
     if batch:
         for row in (report['first'],report['reopened']):
@@ -98,9 +111,12 @@ if __name__=='__main__':
     parser.add_argument('--chrome',required=True,type=Path)
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--batch',action='store_true',help='enable adaptive scalar polling')
+    parser.add_argument('--options',action='store_true',help='exercise all four Options pages')
+    parser.add_argument('--build',type=Path,default=ROOT/'build/post')
     args=parser.parse_args()
-    report=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.batch)
+    report=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.batch,args.options,args.build)
     if args.report:
         name='play-settings-batch-restart-local.json' if args.batch else 'play-settings-restart-local.json'
+        if args.options: name=name.replace('settings','options')
         (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))

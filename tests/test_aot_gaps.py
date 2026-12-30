@@ -136,6 +136,12 @@ class GapScan(unittest.TestCase):
         self.assertEqual(guarded_switch(image,saved)['targets'],[0x1100,0x1120])
         for op in [('pop','eax'),('push','esp'),('mov','al, 1'),('inc','eax')]:
             self.assertIsNone(guarded_switch(image,saved[:4]+[(0x100b,*op)]+saved[5:]))
+        raw[0x2100:0x2102]=bytes([1,0])
+        mapped=ops[:3]+[(0x100a,'movzx','eax, byte ptr [eax + 0x402100]'),
+                        (0x1011,'push','ebx'),(0x1012,*ops[-1][1:])]
+        self.assertEqual(guarded_switch(image,mapped)['targets'],[0x1100,0x1120])
+        for op in [('pop','eax'),('inc','eax'),('mov','al, 1')]:
+            self.assertIsNone(guarded_switch(image,mapped[:-2]+[(0x1011,*op),mapped[-1]]))
         raw[0x2007]=255
         self.assertIsNone(guarded_switch(image,ops))
 
@@ -368,7 +374,15 @@ class GapScan(unittest.TestCase):
         from tools.analyze.aot_switches import verify, fingerprint
         from tools.analyze.renderer import original_instructions
         image,_,_=pe.load()
-        mapping=json.loads((pe.ROOT/'generated/post/source-map.json').read_bytes())
+        # The compact player can pin the previous post build while the
+        # updated post-window graph is staged alongside it.
+        from hashlib import sha256
+        folder=pe.ROOT/'generated/post'
+        expected=sha256((pe.CONFIG/'post-window.json').read_bytes()).hexdigest()
+        if json.loads((folder/'manifest.json').read_bytes())['postWindowSha256']!=expected:
+            folder=pe.ROOT/'generated/menu'
+            self.assertEqual(json.loads((folder/'manifest.json').read_bytes())['postWindowSha256'],expected)
+        mapping=json.loads((folder/'source-map.json').read_bytes())
         starts=sorted(int(k,16) for k in mapping)
         ins=original_instructions(image,starts,mapping)
         batch=[]
@@ -384,9 +398,12 @@ class GapScan(unittest.TestCase):
         self.assertEqual(digest,restored['sha256'])
         self.assertFalse(set(methods)-set(starts))
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1310)
+        self.assertEqual(len(targets),1330)
         self.assertIn(0x26f5e,targets)
-        self.assertEqual(sum(row['count'] for row,_ in batch),3718)
+        self.assertIn(0x1d0d6f,targets)
+        self.assertIn(0x1d0260,starts)
+        self.assertIn(0x18e560,starts)
+        self.assertEqual(sum(row['count'] for row,_ in batch),3766)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

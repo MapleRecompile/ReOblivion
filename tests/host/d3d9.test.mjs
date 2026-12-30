@@ -2140,3 +2140,31 @@ test('a color-only offscreen strip never inherits the main depth surface',()=>{
   assert.equal(packet.depth,true);
   assert.equal(packet.write,true);
 });
+
+test('fullscreen gamma round-trips all channels and rejects bad swap chains and spans',()=>{
+  const {attach,target,guest,create,dev,invoke,get,call}=fixture();
+  const calls=[];
+  target.setGammaRamp=ramp=>calls.push(ramp.slice());
+  attach(target);
+  assert.equal(invoke(14,0,1,p+128),0);
+  assert.ok(get(p+128+12)&0x20000);
+  assert.equal(create(),0);
+  const at=0x10000;
+  const words=new Uint16Array(guest.buffer,at,768);
+  assert.equal(dev(22,0,at),0);
+  assert.deepEqual(words,Uint16Array.from({length:768},(_,i)=>(i%256)*257));
+  words[20]=1;
+  words[256+20]=200;
+  words[512+20]=300;
+  const expected=words.slice();
+  assert.equal(dev(21,0,1,at),0);
+  words.fill(0);
+  assert.equal(dev(21,1,0,at),invalid);
+  assert.equal(dev(21,0,2,at),invalid);
+  assert.equal(dev(21,0,0,0x4fa01),invalid);
+  assert.equal(call(get(out),22,[0,at],1,{start:at+1535,end:at+1543}),invalid);
+  assert.ok(words.every(n=>!n));
+  assert.equal(dev(22,0,at),0);
+  assert.deepEqual(words,expected);
+  assert.deepEqual(calls,[expected]);
+});

@@ -2,6 +2,50 @@ import {programRenderer} from './programmable.mjs';
 import {fixedRenderer} from './fixed.mjs';
 import {gpuTexture,attachmentView} from './texture.mjs';
 
+// Apply the desktop ramp only on Present. Render targets and D3D readbacks
+// must retain their original colors. One vec4 per input code keeps the
+// three independent lookup tables in a single aligned uniform buffer.
+function gammaPass(device,format) {
+  const module=device.createShaderModule({code:`
+    @group(0) @binding(0) var source: texture_2d<f32>;
+    @group(0) @binding(1) var<uniform> ramp: array<vec4f,256>;
+
+    @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      let corners = array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));
+      return vec4f(corners[i],0,1);
+    }
+    @fragment fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f {
+      let rgb = textureLoad(source,vec2i(p.xy),0).rgb;
+      let index = vec3u(round(rgb*255.0));
+      return vec4f(ramp[index.r].r,ramp[index.g].g,ramp[index.b].b,1);
+    }`});
+  const pipeline=device.createRenderPipeline({layout:'auto',vertex:{module,entryPoint:'vertex'},
+    fragment:{module,entryPoint:'fragment',targets:[{format}]}});
+  const values=new Float32Array(256*4);
+  const buffer=device.createBuffer({size:values.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  return {
+    update(ramp) {
+      for (let i=0;i<256;i++) {
+        values[4*i]=ramp[i]/65535;
+        values[4*i+1]=ramp[256+i]/65535;
+        values[4*i+2]=ramp[512+i]/65535;
+      }
+      device.queue.writeBuffer(buffer,0,values);
+    },
+    draw(encoder,row,screen) {
+      row.gammaGroup??=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+        {binding:0,resource:row.rtv},{binding:1,resource:{buffer}}]});
+      const pass=encoder.beginRenderPass({colorAttachments:[{view:screen.createView(),
+        loadOp:'clear',storeOp:'store'}]});
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0,row.gammaGroup);
+      pass.draw(3);
+      pass.end();
+    },
+    destroy(){buffer.destroy();}
+  };
+}
+
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
 export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=false}={}) {
@@ -126,10 +170,19 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     if (!shared) device.queue.submit([encoder.finish()]);
     return 0;
   }
+  let gamma,correct=false;
+  function setGammaRamp(ramp) {
+    correct=ramp.some((v,i)=>v!==(i&255)*257);
+    if (!correct) return;
+    gamma??=gammaPass(device,format);
+    gamma.update(ramp);
+  }
   function present() {
     flush();
     const encoder=device.createCommandEncoder();
-    encoder.copyTextureToTexture({texture:current.color},{texture:context.getCurrentTexture()},
+    const screen=context.getCurrentTexture();
+    if (correct) gamma.draw(encoder,current,screen);
+    else encoder.copyTextureToTexture({texture:current.color},{texture:screen},
       [current.width,current.height]);
     device.queue.submit([encoder.finish()]);
     return 0;
@@ -211,9 +264,12 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     release(current);
     if (stage?.done) release(stage);
     current=stage=undefined;
+    gamma?.destroy();
+    gamma=undefined;
+    correct=false;
     context.unconfigure();
   }
-  return {resize,clear,present,close,drawIndexed,setMergePasses,drawProgrammable(packet) {
+  return {resize,clear,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
     fixed?.flush();
     programs??=programRenderer(device,{batch,mergePasses});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);

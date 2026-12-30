@@ -1030,7 +1030,7 @@ def message_replies(image,row,ins):
                 ins(call)==('call','0x56d020'),'bad message reply binding')
         digest.update(image.data[site:call+5])
         entries.setdefault(target,site)
-    require(len(entries)==25 and digest.hexdigest()==row['messageSitesSha256'],
+    require(len(entries)==row.get('replyCount',25) and digest.hexdigest()==row['messageSitesSha256'],
             'bad message reply table')
     return entries
 

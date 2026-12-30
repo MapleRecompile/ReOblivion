@@ -22,3 +22,6 @@ __pycache__/
 
 # Browser integration test dependencies
 /tools/pack/worker/node_modules/
+
+# Local AOT extension for legacy performance builds
+/web/host/menu_blocks_local.mjs
