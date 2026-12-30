@@ -15,7 +15,7 @@ from unittest.mock import patch
 from tools.analyze.pe import require
 from tools.perf import outdoor_engine, outdoor_io, path_resume
 
-# At most 1024 six-integer rows across all checkpoints, well under 100 KiB.
+# At most 1024 reads and 3072 delivered pages across all checkpoints.
 LIMIT = 1024
 ASSETS = '/web/play-assets.mjs'
 
@@ -71,6 +71,7 @@ def summarize(data):
     count = longest = received = 0
     exact = any('soundReceipts' in sample['demand'] for sample in samples[1:])
     spans = []
+    ranges = {}
     for prev, cur in zip(samples, samples[1:]):
         d = cur['demand']
         require(cur['frame'] > prev['frame'] and d['dropped'] == 0 and
@@ -94,10 +95,17 @@ def summarize(data):
                     size <= 3*65536-offset%65536 and offset+size <= 2**32, 'invalid sound range')
             count += 1
             spans.append((first, last))
+            if exact and size:
+                for index in range(offset//65536, (offset+size-1)//65536+1):
+                    ranges.setdefault(index, []).append((first, last))
             frames.add(last)
             longest = max(longest, us)
     require(count <= LIMIT, 'incomplete sound read log')
     for sample in samples[1:]:
+        if exact:
+            for frame, index, _ in sample['demand']['soundReceipts']:
+                require(any(a <= frame <= b for a,b in ranges.get(index, ())),
+                        'sound receipt outside requested ranges')
         active = sum(a <= sample['frame'] < b for a, b in spans)
         require(active == sample['demand']['inFlight'], 'incomplete sound read log')
     return dict(reads=count, frames=len(frames), longestUs=longest)

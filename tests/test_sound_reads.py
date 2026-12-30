@@ -67,6 +67,9 @@ console.log(JSON.stringify([first,second]));
         second['soundReceipts'] = [[2, 3, 65535]]
         with self.assertRaisesRegex(ValueError, 'receipt mismatch'):
             sound_reads.summarize(data)
+        second['soundReceipts'] = [[2, 1, 65536]]
+        with self.assertRaisesRegex(ValueError, 'outside requested ranges'):
+            sound_reads.summarize(data)
         second['soundReceipts'] = receipt
         for key in ('dropped', 'inFlight'):
             second[key] = 1
