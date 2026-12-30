@@ -26,7 +26,14 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
       const codec=name.at(-1);
       if ((codec==='2' || codec==='3') && +match[2]<+match[1]) {
         const id=name.slice(0,64)+'.'+match[1]+'.'+codec;
-        if (+match[2]<(soundLengths.get(id)??Infinity)) soundLengths.set(id,+match[2]);
+        // Keep a second candidate in case the shortest entry is corrupt.
+        const lengths=soundLengths.get(id);
+        if (!lengths) soundLengths.set(id,[+match[2]]);
+        else {
+          lengths.push(+match[2]);
+          lengths.sort((a,b)=>a-b);
+          if (lengths.length>2) lengths.pop();
+        }
       }
       used+=+match[2];
     }
@@ -100,11 +107,13 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
     }
 
     return {
-      soundLength(page) {
+      soundLength(page,skip) {
         if (page.codec!==2 && page.codec!==3) return;
-        const stored=soundLengths.get(page.hash+'.'+page.raw+'.'+page.codec);
-        if (!stored || stored===page.stored) return;
-        if (files.has(nameOf({...page,stored}))) return stored;
+        const lengths=soundLengths.get(page.hash+'.'+page.raw+'.'+page.codec);
+        if (!lengths) return;
+        for (const stored of lengths) {
+          if (stored!==page.stored && stored!==skip && files.has(nameOf({...page,stored}))) return stored;
+        }
       },
       has(page) {
         const name=nameOf(page);

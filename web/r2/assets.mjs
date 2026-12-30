@@ -216,19 +216,26 @@ export async function openAssets({
 
   function localCopy(page) {
     if (pageCache?.has(page)) return page;
-    if (page.codec>1) {
-      const stored=pageCache?.soundLength?.(page);
-      if (Number.isInteger(stored) && stored>0 && stored<page.raw) return {...page,stored};
-    }
+    return alternateSound(page);
+  }
+  function alternateSound(page,skip) {
+    if (page.codec<=1) return;
+    const stored=pageCache?.soundLength?.(page,skip);
+    if (Number.isInteger(stored) && stored>0 && stored<page.raw && stored!==page.stored && stored!==skip)
+      return {...page,stored};
   }
   async function restore(page,local,options) {
     // A prior release can supply the same decoded sound page. Verify its
     // decoded hash as usual and count actual disk bytes. Any repair must
     // use the current catalog's range and length.
-    const bytes=await pageCache.read(local);
-    if (bytes?.length===local.stored) {
-      try { return await accept(local,bytes,true); }
-      catch { /* Do not trust a corrupt local page. Repair this range only. */ }
+    // Try at most two local encodings, even with many old releases.
+    for (let attempt=0;local && attempt<2;attempt++) {
+      const bytes=await pageCache.read(local);
+      if (bytes?.length===local.stored) {
+        try { return await accept(local,bytes,true); }
+        catch { /* Reject a bad digest or decoder failure. */ }
+      }
+      if (!attempt) local=alternateSound(page,local.stored);
     }
     const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total,options);
     return accept(page,data);

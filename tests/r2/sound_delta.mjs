@@ -236,6 +236,42 @@ test('upgrading sound compression reuses verified pages and repairs only a damag
   assert.deepEqual(recovered.seen,[]);
 });
 
+test('a damaged first sound candidate does not hide a verified second encoding',async t=>{
+  const old=await fixture(t),next=await fixture(t,'compact');
+  const {path}=old.files[0];
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const cold=await reader(old,{pageCache:await openPageCache(storage)});
+  await cold.mount.readAt(path,0,1);
+  await cold.mount.flush();
+  const mono=[...files.keys()].find(name=>name.endsWith('.2'));
+  const [hash,,stored]=mono.split('.');
+  const current=await reader(next);
+  await current.mount.readAt(path,0,1);
+  const [exact]=current.seen;
+  assert.notEqual(exact,+stored);
+
+  for (const size of [exact,1]) {
+    const broken=hash+'.65536.'+size+'.2';
+    files.set(broken,new Uint8Array(size));
+    const warm=await reader(next,{pageCache:await openPageCache(storage)});
+    const [a,b]=await Promise.all([warm.mount.readAt(path,0,65536),warm.mount.readAt(path,0,1)]);
+    assert.deepEqual(a,new Uint8Array(old.raw.subarray(0,65536)));
+    assert.equal(b[0],a[0]);
+    assert.deepEqual(warm.seen,[]);
+    assert.equal(warm.mount.stats().disk.restoredPages,1);
+    assert.equal(warm.mount.stats().disk.restoredBytes,+stored);
+    await warm.mount.flush();
+    files.delete(broken);
+  }
+  // With both candidates damaged, repair exactly the current catalog range.
+  for (const size of [1,exact]) files.set(hash+'.65536.'+size+'.2',new Uint8Array(size));
+  const repair=await reader(next,{pageCache:await openPageCache(storage)});
+  assert.equal((await repair.mount.readAt(path,0,1))[0],old.raw[0]);
+  await repair.mount.flush();
+  assert.deepEqual(repair.seen,[exact]);
+  assert.equal(repair.mount.stats().disk.restoredPages,0);
+});
+
 test('only match compressed variants with the same raw length, hash and delta stride',async()=>{
   const {storage,files}=storageFixture('reoblivion-pages-v1');
   const page={hash:'c'.repeat(64),raw:65536,codec:2,stored:22000};
