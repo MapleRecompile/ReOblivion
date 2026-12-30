@@ -1,10 +1,11 @@
+import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
 from tests.test_lock_soak import routes, prepare
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import ROOT, REPORT
 from tools.perf import approach, ini_soak, lock_soak, opt_soak, outdoor_io, quick_soak
 from tools.perf import unit_counts as binary, unit_soak as trial
 
@@ -66,3 +67,45 @@ class UnitCounts(unittest.TestCase):
         assert.deepEqual(samples[1].unitPeak.top,[[0x630000,2],[0x65eded,1],[0x66000a,1]]);
         """
         subprocess.run(['node', '--input-type=module'], input=js, text=True, check=True)
+
+    def test_recorded_1080p_turn(self):
+        data = json.loads((REPORT/'unit-counts-io3-120s-1920x1080-bb40c83f8016-local.json').read_bytes())
+        result = trial.evidence(data)
+        self.assertEqual(result['calls'], 235197319)
+        self.assertEqual(result['ordinary'], 7031)
+        self.assertAlmostEqual(result['meanOrdinary'], 32345.59195, places=5)
+        self.assertEqual(result['peak']['calls'], 1753422)
+        self.assertEqual(result['peak']['frame'], data['pathTrial']['mostLocks']['frame'])
+        self.assertEqual(result['peak']['top'][3], ['00630000', 123854])
+        self.assertEqual(result['peak']['sampled'], 65536)
+        self.assertTrue(all(w['top'][0][0] == '00720008' for w in result['windows']))
+        self.assertEqual([w['sample']['sampled'] for w in result['windows']], [283,283,278,275])
+        samples = data['reload']['soak']
+        bases = data['unitBases']
+        self.assertEqual(samples[-1]['unitPeak']['top'][:2], [[0x467c50,71666],[0x467c54,71666]])
+        self.assertEqual(data['reload']['music']['underruns'], 0)
+        for array, index, bad, msg in (
+                (bases, 0, 0, 'unit order'),
+                (samples[1]['unitTotals'], 0, True, 'unit vector'),
+                (samples[2]['unitCalls'], 0, 0, 'unit totals'),
+                (samples[3]['unitSample']['trace'], 0, 0, 'trace PC'),
+                (samples[4]['unitPeak']['counts'], 0, 1 << 31, 'frame counters'),
+                (samples[4]['unitPeak']['top'][0], 1, 1, 'peak ranking')):
+            original = array[index]
+            array[index] = bad
+            with self.assertRaisesRegex(ValueError, msg):
+                trial.summarize(bases, samples)
+            array[index] = original
+
+    def test_real_order_results(self):
+        path = REPORT/'unit-counts-io3-120s-1920x1080-bb40c83f8016-local.json'
+        report = json.loads((REPORT/'unit-replay-f4c42011dcec-local.json').read_bytes())
+        self.assertEqual(report['source'], trial.sha(path))
+        self.assertEqual(report['processes'], 6)
+        for key, count in [('0065eded',107), ('0066000a',1012), ('00630000',65536)]:
+            run = report['runs'][key]
+            self.assertEqual(len(run['rows']), 6)
+            self.assertTrue(all(r['held'] == count for r in run['rows']))
+            if key != '00630000':
+                self.assertTrue(all(r['windowHits'] == 0 for r in run['rows']))
+            self.assertEqual(run['wins']['faster'], sum(r['faster'] for r in run['rows']))
