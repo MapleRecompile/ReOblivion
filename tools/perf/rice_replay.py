@@ -41,14 +41,15 @@ def compare(data, root):
             frames[frame].append(page)
     result = dict(pages=summary['pages'], unique=len(sizes), frames=len(frames),
                   improved=sum(b<a for a,b,_ in sizes.values()))
+    quantum = sound_capacity.resolution(game['soak'])
     for i,label in enumerate(('compact','rice')):
-        bursts = {f:sound_capacity.capacity([sizes[p][i] for p in pages])
+        bursts = {f:sound_capacity.capacity([sizes[p][i] for p in pages],quantum)
                   for f,pages in frames.items()}
         result[label] = dict(bytes=sum(r['bytes'] for r in bursts.values()),
                              charged=sum(r['charged'] for r in bursts.values()),
                              earlyBytes=sum(r['earlyBytes'] for r in bursts.values()),
                              over=[f for f,r in bursts.items() if r['earlyPages']])
-    result['fit'] = {f:sound_capacity.capacity([sizes[p][1] for p in frames[f]])
+    result['fit'] = {f:sound_capacity.capacity([sizes[p][1] for p in frames[f]],quantum)
                      for f in result['compact']['over'] if f not in result['rice']['over']}
     require(result[('compact','rice')[observed]]['bytes']==summary['bytes'], 'missing bytes')
     return result

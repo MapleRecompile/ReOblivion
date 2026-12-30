@@ -81,7 +81,7 @@ def instrument(routes, *, pressure=False):
         ('      soundReads.push(', '''      soundSpans.push([Math.round(begin*1000),Math.round(performance.now()*1000)]);
       soundReads.push('''),
         ('soundReads:soundReads.splice(0),', '''soundReads:soundReads.splice(0),
-        soundTiming:soundTiming.splice(0),soundSpans:soundSpans.splice(0),'''),
+        soundTiming:soundTiming.splice(0),soundSpans:soundSpans.splice(0),audioQuantum:source.stats().pace?.audioQuantum??4096,'''),
         ('close(){source.setSoundProbe(undefined);','close(){source.timePages(undefined);source.setSoundProbe(undefined);')])
 
     if pressure:
@@ -89,7 +89,7 @@ def instrument(routes, *, pressure=False):
 
 
 def pressure_hooks(replace):
-    # On the first blocked poll, snapshot the 4 KiB charges still in the
+    # On the first blocked poll, snapshot the charges still in the
     # short window. No timeline of URLs, absolute clock or page data leaves
     # the page Worker. The deadline is a projection, not a measured sleep.
     replace('/web/r2/assets.mjs', [
@@ -99,20 +99,20 @@ def pressure_hooks(replace):
         ('deadline, pageGroup, trace }) {','deadline, pageGroup, trace, music }) {'),
         ('{ priority, deadline, pageGroup });','{ priority, deadline, pageGroup, trace, music });')])
     replace('/web/r2/pacing.mjs', [
-        ('  const slots=job=>', '  const kinds=new Uint8Array(512);\n  const slots=job=>'),
+        ('  const slots=job=>', '  const kinds=new Uint8Array(length);\n  const slots=job=>'),
         ('    due(job, ahead) {', '''    occupied(now) {
       const totals=[0,0,0];
-      for(let n=1;n<=64;n++) {
-        const i=(index-n)&511;
+      for(let n=1;n<=short;n++) {
+        const i=(index-n)&mask;
         if (issued[i]+100.001<=now) break;
         totals[kinds[i]]++;
       }
-      return totals;
+      return [...totals,quantum];
     },
     due(job, ahead) {'''),
-        ('n>0;n--) issued[index++&511]=now;', '''n>0;n--) {
-        kinds[index&511]=job.trace?1:job.music?2:0;
-        issued[index++&511]=now;
+        ('n>0;n--) issued[index++&mask]=now;', '''n>0;n--) {
+        kinds[index&mask]=job.trace?1:job.music?2:0;
+        issued[index++&mask]=now;
       }'''),
         ('expires, pageGroup } = {})', 'expires, pageGroup, trace, music } = {})'),
         ('pending.set(id, { id, bytes,', 'pending.set(id, { id, bytes, trace, music,'),

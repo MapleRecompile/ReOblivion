@@ -113,17 +113,21 @@ def pressure(samples):
             if block is None:
                 continue
             p,_ = unpack(row)
-            require(len(block)==5 and all(type(n) is int and n>=0 for n in block)
+            require(len(block) in (5,6) and all(type(n) is int and n>=0 for n in block)
                     and p['wire'] is not None and p['page']==receipt[1], 'invalid deferred poll')
-            now,wake,other,sound,music = block
+            now,wake,other,sound,music = block[:5]
+            quantum = block[5] if len(block)==6 else 4096
+            require(quantum in (1024,4096) and quantum==demand.get("audioQuantum",4096),
+                    "wrong audio quantum")
+            limit = 262144//quantum
             used = other+sound+music
-            require(p['queue']<=now<=p['dispatch'] and now<=wake and used<=64,
+            require(p['queue']<=now<=p['dispatch'] and now<=wake and used<=limit,
                     'impossible deferred poll')
-            cost = (p['wire']+4095)//4096
+            cost = (p['wire']+quantum-1)//quantum
             blocked.append(dict(frame=receipt[0],page=p['page'],queueUs=p['dispatch']-p['queue'],
                                 predictedUs=wake-now,afterWakeUs=p['dispatch']-wake,
                                 slots=cost,other=other,sound=sound,music=music,
-                                over=used+cost>64,musicMatters=used+cost>64>=used+cost-music))
+                                quantum=quantum,over=used+cost>limit,musicMatters=used+cost>limit>=used+cost-music))
     return blocked
 
 

@@ -64,12 +64,12 @@ export function pacedAssets(files,requestPage=fetch,capacity=2048,version,option
 export function pacedReader(requestPage,version,{
   profile='balanced',maxRate,concurrency=4,retries=0,timeoutMs=15000,
   clock=()=>performance.now(),probeCache=requestPage===globalThis.fetch && canProbe(),
-  onTransfer,pageCache
+  onTransfer,pageCache,audioQuantum
 }={}) {
   const issued=peaks(),delivered=peaks();
   let requests=0,requested=0,arrived=0,cancelled=0,peakFlight=0,cacheHits=0,cachedBytes=0;
   const {manifests,transport}=createSession({
-    pacing:{profile,maxRate,concurrency,clock},retries,timeoutMs,
+    pacing:{profile,maxRate,concurrency,clock,audioQuantum},retries,timeoutMs,
     // Local versioned URLs support browser-private caching. Keep the
     // transport's redirect, timeout, cancellation and response checks.
     fetchImpl:(url,init)=>requestPage(url,url.startsWith('/stream/') || url.startsWith('/packs/')?init:{...init,cache:'default'}),
@@ -123,6 +123,7 @@ export function pacedReader(requestPage,version,{
     stats() {
       const {rate,flight}=transport.stats();
       return {profile,rate,flight,peakFlight,requests,requested,arrived,cancelled,cacheHits,cachedBytes,
+        ...(profile==='balanced-audio' && audioQuantum?{audioQuantum}:{}),
         ...(disk?{disk:disk.stats()}:{}),...issued.stats('request'),...delivered.stats('arrival')};
     }
   };

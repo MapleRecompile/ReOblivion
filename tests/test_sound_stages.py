@@ -63,6 +63,8 @@ class SoundStages(unittest.TestCase):
             result = capacity(sizes)
             self.assertEqual(result['earlyBytes'],sum(sizes)-payload)
             self.assertEqual(result['earlyPages'],len(sizes)-count)
+        self.assertEqual(capacity([31259,46385,18809,39398,44226,31591,23712,18774],1024),
+                         dict(bytes=254154,charged=259072,earlyBytes=0,earlyPages=0))
         with self.assertRaises(ValueError):
             capacity([0])
 
@@ -99,7 +101,7 @@ clock=1010;
 const trace={stamp};
 pacer.enqueue('e',65536,{priority:'blocking',trace});
 assert.equal(pacer.poll().wakeAt,1100.001);
-assert.deepEqual(trace.block,[1010000,1100001,16,32,16]);
+assert.deepEqual(trace.block,[1010000,1100001,16,32,16,4096]);
 clock=1101;
 assert.equal(pacer.poll().id,'e');
 const path='Data/Oblivion - Sounds.bsa',version='a'.repeat(64);
@@ -142,6 +144,7 @@ console.log(JSON.stringify(info));
         self.assertNotIn(b'.bsa', raw)
         data = dict(reload=dict(soak=[dict(frame=0),dict(frame=2,demand=json.loads(raw))]))
         self.assertEqual(data['reload']['soak'][1]['demand']['soundBlocks'],[None,None])
+        self.assertEqual(data['reload']['soak'][1]['demand']['audioQuantum'],1024)
         result = sound_stages.analyze(data)
         self.assertEqual((result['pages'],result['network'],result['bytes']), (2,1,65536))
         self.assertEqual(result['totalUs'],sum(result['stagesUs'].values()))

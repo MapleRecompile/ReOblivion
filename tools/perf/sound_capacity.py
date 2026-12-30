@@ -15,20 +15,28 @@ SLOT = 4096
 LIMIT = 64
 
 
-def capacity(sizes):
-    """Keep the largest total payload in 64 slots. Prefer fewer early pages on ties."""
+def resolution(samples):
+    quanta = {s['demand'].get('audioQuantum',SLOT) for s in samples[1:]}
+    require(len(quanta)==1 and quanta <= {1024,SLOT}, 'inconsistent short window resolution')
+    return quanta.pop()
+
+
+def capacity(sizes, quantum=SLOT):
+    """Keep the most payload within 256 KiB. Prefer fewer early pages on ties."""
+    require(quantum in (1024,SLOT),'invalid accounting quantum')
+    limit = LIMIT*SLOT//quantum
     best = {0:(0,0)}
     charged = 0
     for size in sizes:
         require(type(size) is int and 0<size<=65536, 'invalid page size')
-        cost = (size+SLOT-1)//SLOT
+        cost = (size+quantum-1)//quantum
         charged += cost
-        for slots in range(LIMIT-cost,-1,-1):
+        for slots in range(limit-cost,-1,-1):
             if slots in best:
                 payload,count = best[slots]
                 best[slots+cost] = max(best.get(slots+cost,(0,0)),(payload+size,count+1))
     kept,count = max(best.values())
-    return dict(bytes=sum(sizes), charged=charged*SLOT, earlyBytes=sum(sizes)-kept,
+    return dict(bytes=sum(sizes), charged=charged*quantum, earlyBytes=sum(sizes)-kept,
                 earlyPages=len(sizes)-count)
 
 
@@ -48,10 +56,11 @@ def analyze(data, history=(), root=None):
             require(number not in sizes, 'repeated network page')
             sizes[number] = p['wire']
             frames[frame][number] = (p['wire'],p['dispatch'])
+    quantum = resolution(game['soak'])
     bursts = []
     for frame, pages in frames.items():
         lengths,starts = zip(*pages.values())
-        cost = capacity(lengths)
+        cost = capacity(lengths,quantum)
         if cost['earlyPages']:
             span = max(starts)-min(starts)
             require(span>=100000, 'observed burst violated short window')
@@ -71,7 +80,7 @@ def analyze(data, history=(), root=None):
             seen = {row[1] for w in prev['soak'][1:] for row in w['demand']['soundReceipts']}
             common = seen if common is None else common & seen
         unused = common - sizes.keys()
-        remaining = [capacity([size for n,(size,_) in pages.items() if n not in common])
+        remaining = [capacity([size for n,(size,_) in pages.items() if n not in common],quantum)
                      for pages in frames.values()]
         result['history'] = dict(common=len(common),unused=len(unused),
             usefulBytes=sum(sizes[n] for n in common-unused),

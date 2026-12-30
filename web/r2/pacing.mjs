@@ -37,27 +37,30 @@ function recoveryWindow() {
 
 // The balanced audio variant lets urgent pages draw from already earned
 // credit. Charge all requests (including retries and cancelled transfers)
-// against both rolling windows. Round up to 4 KiB to keep history bounded.
-function audioWindow() {
-  const issued=new Float64Array(512).fill(-Infinity);
-  const slots=job=>Math.ceil(job.bytes/4096);
+// against both rolling windows. The packed player uses 1 KiB charges to
+// avoid losing most of a small compressed page to rounding. The same
+// 256 KiB / 100 ms and 2 MiB / s limits apply at either resolution.
+function audioWindow(quantum) {
+  const short=256*KiB/quantum, length=2*MiB/quantum, mask=length-1;
+  const issued=new Float64Array(length).fill(-Infinity);
+  const slots=job=>Math.ceil(job.bytes/quantum);
   let index=0;
   return {
     due(job, ahead) {
-      // Both audio pages together occupy at most 32 of the 64 short
+      // Both audio pages together occupy at most half the short
       // window slots, so neither projection depends on a future timestamp.
       const end=index+slots(job)+(ahead?slots(ahead):0)-1;
       // One microsecond of slack prevents a rounded subtraction in a
       // rolling-window observer from retaining the expired request.
-      return Math.max(issued[(end-64)&511]+100.001,issued[end&511]+1000.001);
+      return Math.max(issued[(end-short)&mask]+100.001,issued[end&mask]+1000.001);
     },
     issue(now,job) {
-      for (let n=slots(job);n>0;n--) issued[index++&511]=now;
+      for (let n=slots(job);n>0;n--) issued[index++&mask]=now;
     },
     dispatched(now,job) {
       // Transport setup can be interrupted between the permit and fetch.
       // Slide every charged slot forward together, without charging twice.
-      for (let n=slots(job);n>0;n--) issued[(index-n)&511]=now;
+      for (let n=slots(job);n>0;n--) issued[(index-n)&mask]=now;
     }
   };
 }
@@ -66,10 +69,11 @@ function audioWindow() {
 // split into physical ranges. A key names identical content across consumers.
 export function createPacer({
   clock = () => performance.now(), profile = 'balanced', concurrency = 4,
-  maxRate, prefetchLimit = 2 * MiB, maxHints = 64
+  maxRate, prefetchLimit = 2 * MiB, maxHints = 64, audioQuantum = 4096
 } = {}) {
   const recovery = profile === 'balanced-recovery' ? recoveryWindow() : null;
-  const audio = profile === 'balanced-audio' ? audioWindow() : null;
+  if (audioQuantum!==4096 && audioQuantum!==1024) throw new RangeError('audioQuantum');
+  const audio = profile === 'balanced-audio' ? audioWindow(audioQuantum) : null;
   const window = audio ?? recovery;
   if (window) profile = 'balanced';
   if (!profiles.has(profile)) throw new RangeError('profile');

@@ -14,7 +14,8 @@ export function pageMessages(send,request=fetch,engineOptions) {
         const pageCache=canCompile && data.version && !data.packed?
           import('./play-page-cache.mjs').then(m=>m.playerPageCache(data.version,engineOptions?.disk))
             .catch(()=>null):null;
-        reader=data.profile?pacedReader(request,data.version,{profile:data.profile,pageCache}):{
+        reader=data.profile?pacedReader(request,data.version,{profile:data.profile,pageCache,
+          audioQuantum:data.packed?1024:4096}):{
           async readPage(url) {
             const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
             if (response.status!==200) throw Error('asset HTTP '+response.status);
