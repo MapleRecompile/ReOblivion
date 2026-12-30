@@ -69,3 +69,20 @@ GPU 计划采样 804 帧，312 帧有效，其余 492 帧因 8 个回读槽均�
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.render_clock --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/units-probe/objects-lean --output build/units-probe/render.json --packs build/turn-sound-rice
 ```
+
+## 为什么前一轮平均 60.34 FPS
+
+[逐帧复算](../tools/perf/turn_cost.py)对照六份本机记录。使用同一 Chrome 159、同一 1080p 分辨率和相同 Wasm 摘要。各组 FPS 用帧数除以原始累计秒数。常规帧排除窗口首帧、显式等待、页面回执和音乐主动让出，采用相同条件。下表按配置分组。
+
+| 资源与音乐回执 | 平均 FPS | 平均帧耗 ms | 每帧显式等待与主动让出 ms | 常规帧中位 ms | 与 60.34 轮镜头匹配 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [紧凑包，普通回执](sound-stages.md) | 60.34 | 16.574 | 0.368 | 15.900 | 基准 |
+| [紧凑包，隔离页面普通回执](music-shared.md) | 60.93 | 16.412 | 0.343 | 15.630 | 是 |
+| 紧凑包，隔离页面共享读取 | 54.42 | 18.376 | 0.458 | 17.640 | 是 |
+| [Rice，普通回执](rice-turn.md) | 52.02 | 19.224 | 0.526 | 17.700 | 否 |
+| Rice，共享读取 | 46.99 | 21.280 | 0.522 | 20.380 | 是 |
+| Rice，共享读取与分段计时 | 46.84 | 21.349 | 0.365 | 19.905 | 是 |
+
+首末两轮水平偏差最大 6.22，符合小于 10 的镜头要求。每帧绘制约 307.92 和 307.57 次。扣除显式等待和主动让出，每帧仍相差 4.778 ms。即使只看 7,040 和 5,429 个常规帧，中位数也相差 4.005 ms。前一轮没有线程 CPU 时钟，不能将全部差距计入 CPU。分段计时引入前已有一次 46.99 FPS 的记录。
+
+只有紧凑包的两次隔离页面记录具有相同的宿主脚本摘要。共享读取缩短了音乐让出，但该轮整体更慢。每种设置只有一次记录，不能把两次平均帧率之差当作固定代价。继续保留普通回执为默认，后续用相同资源版本、脚本和探针交替重复验证。运行 `.venv/bin/python -B -m tools.perf.turn_cost` 可离线复算。
