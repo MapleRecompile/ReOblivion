@@ -394,9 +394,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       uploaded=cursor;
     }
     device.queue.submit([enc.finish()]);
-    // These lists are short (sampler slots and 32 early registrations).
-    // Pop releases references and lets V8 reuse space on the next batch.
-    while (sampled.length) sampled.pop();
+    // Reuse slot records but release both GPU references on submission.
+    // Null samplers can leave holes before the first bound texture.
+    for (let i=0;i<sampled.length;i++) {
+      const cached=sampled[i];
+      if (cached) cached.resource=cached.view=null;
+    }
     while (firstResources.length) firstResources.pop();
     if (batch) stats.submissions++;
     enc=open=undefined;
@@ -646,18 +649,31 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     let pos=2;
     for (const item of packet.images) {
       const {image,s,mip}=item;
-      const texture=s.type==='cube'?cubeView(image,!mip):
+      let texture;
+      if (batch && image?.texture) {
+        // Repeated 2D bindings can bypass both texture and mip maps. The
+        // raw handle is also the hazard key. Snapshot the descriptor by
+        // value because the guest can mutate its image wrapper in place.
+        const slot=(pos-2)>>>1,resource=image.texture;
+        const cached=sampled[slot]??={resource:null,view:null,key:0};
+        if (cached.resource!==resource) {
+          registerResource(resource);
+          cached.resource=resource;
+          cached.view=null;
+        }
+        if (s.type==='cube') {
+          texture=cubeView(image,!mip);
+        } else {
+          const key=2*image.lod+(mip?0:1);
+          if (!cached.view || cached.key!==key) {
+            cached.view=view(resource,image.lod,!mip);
+            cached.key=key;
+          }
+          texture=cached.view;
+        }
+      } else texture=s.type==='cube'?cubeView(image,!mip):
         image===null?blackView('2d'):view(image.texture,image.lod,!mip);
       const sampler=sample(item);
-      // Keep the raw resource alive even if two textures resolve to the
-      // same view, or a later draw reuses a mutated image wrapper.
-      if (batch && image?.texture) {
-        const slot=(pos-2)>>>1,resource=image.texture;
-        if (sampled[slot]!==resource) {
-          registerResource(resource);
-          sampled[slot]=resource;
-        }
-      }
       // createBindGroup consumes its descriptor immediately. Reuse only
       // these two entries, replacing both references on a material change.
       const current=entries[pos],filtering=entries[pos+1];

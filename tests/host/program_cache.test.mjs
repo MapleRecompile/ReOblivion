@@ -1195,3 +1195,37 @@ test('vertex constant probes only reject reuse and never hide a changed word',as
     renderer.close();
   }
 });
+
+test('the last sampled 2D view follows mutable LOD, mip range and texture across merged passes',async t=>{
+  const {draw,renderer,packet,bound,groups,commands}=setup(t,{batch:true,mergePasses:true});
+  const item=packet.images[0];
+  item.s.type='2d';
+  const texture=id=>({createView:options=>({id,...options})});
+  const a=texture('a'),b=texture('b');
+  const image=item.image={texture:a,lod:0};
+  await draw();
+  await draw();
+  image.lod=2;
+  await draw();
+  item.mip=0;
+  await draw();
+  renderer.endPass();
+  await draw();
+  image.texture=b;
+  await draw();
+  image.texture=a;
+  await draw();
+  renderer.flush(b);
+  assert.equal(commands.at(-1),'submit');
+  await draw();
+  renderer.flush(a);
+  assert.equal(commands.filter(x=>x==='submit').length,2);
+  assert.deepEqual(bound,[1,2,3,3,4,3,3]);
+  assert.deepEqual(groups.map(entries=>entries[0].resource),[
+    {id:'a',baseMipLevel:0,mipLevelCount:undefined},
+    {id:'a',baseMipLevel:2,mipLevelCount:undefined},
+    {id:'a',baseMipLevel:2,mipLevelCount:1},
+    {id:'b',baseMipLevel:2,mipLevelCount:1}
+  ]);
+  renderer.close();
+});
