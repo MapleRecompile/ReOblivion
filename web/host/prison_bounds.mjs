@@ -84,10 +84,21 @@ export function prisonBounds({mem,get,valid}) {
     f.set(sphere,at);
     return true;
   }
-  // 0x706ab0 notifies the collision object after changing the world
-  // transform. Only handle ordinary nodes without this callback.
+  // The ordinary node and both geometry classes use 0x706ab0.
+  // The controller has already run. Only skip the collision callback
+  // when its actual entry point and flags prove it returns immediately.
+  function idle(ptr) {
+    if (!ptr) return true;
+    if (!valid(ptr,16) || !valid(get(ptr),84)) return false;
+    const method=get(get(ptr)+80);
+    if (method!==0x710940 && method!==0x718f90) return false;
+    const flags=get(ptr+12),mode=get(0xb4878c);
+    return mode===3 || !(flags&65) || (mode===2 && !!(flags&64));
+  }
   function world(obj) {
-    if (!valid(obj,0x194) || get(obj)!==0xa3af90 || get(obj+0x190)) return false;
+    if (!valid(obj,0x194) || !idle(get(obj+0x190))) return false;
+    const vt=get(obj);
+    if (vt!==0xa3af90 && vt!==0xa3e100 && vt!==0xa3e830) return false;
     const parent=get(obj+0x104),local=obj/4+70;
     if (parent) {
       if (!valid(parent,0x180) || parent===obj) return false;
@@ -107,14 +118,14 @@ export function prisonBounds({mem,get,valid}) {
     for (let i=0;i<count;i++) {
       const child=get(children+4*i);
       if (!child) continue;
-      if (!valid(child,0x210) || get(child+0x104)!==obj || get(child+0x190) ||
+      if (!valid(child,0x210) || get(child+0x104)!==obj || !idle(get(child+0x190)) ||
           (controllers && (get(child+12) || get(child+0x184)))) return false;
       const vt=get(child);
       if (vt===0xa3af90) {
         if (get(vt+0x60)!==0x7008c0 || (get(vt+0x74)!==0x400170 && get(vt+0x74)!==0x706ab0) ||
             !eligible(child,controllers,depth+1)) return false;
       } else if ((vt!==0xa3e100 && vt!==0xa3e830) || get(vt+0x60)!==0x6fd390 ||
-                 get(vt+0x74)!==0x706ab0 || (get(vt+0x78)!==0x400168 && get(vt+0x78)!==0x741880) ||
+                 (get(vt+0x74)!==0x706ab0 && get(vt+0x74)!==0x400170) || (get(vt+0x78)!==0x400168 && get(vt+0x78)!==0x741880) ||
                  get(child+0x20c) || !valid(get(child+0x208),28)) return false;
     }
     return true;

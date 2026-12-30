@@ -23,7 +23,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
   // (0x6df840). Before its first callback the destructor returns one
   // state node and its list to two large free arrays (0x6d7c60).
   // Match the duplicate check in 0x714c20 without interpreting its
-  // per-element loop. Leave refcounts and all other cleanup to TES4.
+  // per-element loop. Finish only the single pooled stage case below.
   function recycle(shader) {
     if (!valid(shader,0x50) || get(shader)!==0xa37430 || get(shader+0x38)!==1 ||
         !(get(0xae6f20)&1) || get(0xae6f1c)) return;
@@ -41,6 +41,44 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     mem[get(lists)/4+mem[lists/4+2]++]=list;
     mem[pass/4+12]=0;
     recycled++;
+    return releaseStage(shader,slots,pass,nodes,lists);
+  }
+  // 0x6c4d80 -> 0x6c4800 -> 0x6d7390. Only one stage, no heap
+  // allocations to release, no final texture reference, no callbacks.
+  // Check both remaining free arrays before committing either return.
+  function releaseStage(shader,slots,pass,nodes,lists) {
+    const table=get(pass+36);
+    if (get(pass+32)!==0xa36078 || get(pass+40)>>>16!==1 || (get(pass+44)&65535)!==1 ||
+        !valid(table,4) || (get(shader+76)&65535)!==1 ||
+        get(pass+56) || get(pass+60) || get(pass+64) || get(pass+76) || get(pass+80) || get(pass+84)) return false;
+    const stage=get(table),stages=get(0xae70fc),passes=get(0xae69dc);
+    if (!valid(stage,96) || !rt.guest[stage+91] || get(stage+92)!==1 || get(stage+20) ||
+        stages===passes || stages===nodes || stages===lists || passes===nodes || passes===lists ||
+        !space(stages,stage) || !space(passes,pass)) return false;
+    const desc=get(stage+12),texture=get(stage+4);
+    if (!valid(desc,184) || (texture && (get(0x9eb07c)!==0xc001a0 || !valid(texture,8) ||
+        get(texture+4)<=1 || get(texture+4)>0x7fffffff))) return false;
+    const bytes=rt.guest;
+    mem[shader/4+19]&=0xffff0000;
+    mem[slots/4]=mem[pass/4+24]=mem[stage/4+23]=0;
+    // Same aligned decrement as the scalar InterlockedDecrement
+    // provider. Guest threads share a single Worker and cannot race it.
+    if (texture) mem[texture/4+1]--;
+    bytes.fill(0,desc+44,desc+52);
+    bytes.fill(0,desc+92,desc+100);
+    bytes.fill(0,desc+128,desc+133);
+    bytes.fill(0,desc+164,desc+169);
+    bytes.fill(0,desc+176,desc+181);
+    mem[desc/4+1]=mem[desc/4+13]=mem[desc/4+25]=mem[desc/4+34]=mem[desc/4+43]=0;
+    mem[stage/4]=mem[stage/4+1]=mem[stage/4+2]=mem[stage/4+4]=bytes[stage+90]=0;
+    mem[get(stages)/4+mem[stages/4+2]++]=stage;
+    mem[table/4]=0;
+    mem[pass/4+10]&=65535;
+    mem[pass/4+11]&=0xffff0000;
+    mem[pass/4+5]=mem[pass/4+6]=mem[pass/4+7]=bytes[pass+92]=0;
+    mem[get(passes)/4+mem[passes/4+2]++]=pass;
+    mem[shader/4+13]=mem[shader/4+14]=mem[shader/4+15]=0;
+    return true;
   }
   function space(pool,value) {
     if (!valid(pool,12)) return false;

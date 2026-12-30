@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sceneDriver} from '../../web/host/scene_driver.mjs';
+
+function fixture(stops,active=true) {
+  const memory=new WebAssembly.Memory({initial:1});
+  const cpu=new Uint32Array(memory.buffer,32,9);
+  const runs=[],pcs=[];
+  const w={memory,regs:()=>32,run(n) {
+    runs.push(n);
+    const [reason,pc]=stops.shift();
+    cpu[8]=pc;
+    return reason;
+  }};
+  const handler={active:()=>active,resume({reason,pc}) {
+    assert.equal(reason,'unmapped');
+    pcs.push(pc);
+    return pc===0x400168 || pc===0x400188;
+  }};
+  const driver=sceneDriver(w,()=>handler);
+  assert.equal(driver.memory,w.memory);
+  return {runs,pcs,run:driver.run};
+}
+
+test('short scene calls stop at the first import, fault or unrecognized guest address',()=>{
+  for (const status of [1,2,3,4,9]) {
+    const {run,pcs,runs}=fixture([[3,0x400168],[3,0x400188],[status,0x501234]]);
+    assert.equal(run(65536),status);
+    assert.deepEqual(runs,[65536,1024,1024]);
+    assert.deepEqual(pcs,status===3?[0x400168,0x400188,0x501234]:[0x400168,0x400188]);
+  }
+});
+
+test('the scene driver leaves inactive scenes and diagnostic budgets alone and bounds long chains',()=>{
+  for (const [budget,active] of [[1,true],[65536,false]]) {
+    const {run,pcs,runs}=fixture([[3,0x400168]],active);
+    assert.equal(run(budget),3);
+    assert.deepEqual(runs,[budget]);
+    assert.deepEqual(pcs,[]);
+  }
+  const {run,pcs,runs}=fixture(Array(33).fill([3,0x400168]));
+  assert.equal(run(65536),3);
+  assert.equal(runs.length,33);
+  assert.equal(pcs.length,32);
+  const stretch=fixture([[3,0x400168],[0,0x401000],[0,0x402000]]);
+  assert.equal(stretch.run(65536),0);
+  assert.deepEqual(stretch.runs,[65536,1024,65536]);
+});

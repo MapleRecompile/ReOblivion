@@ -102,3 +102,25 @@ test('subtree updates merge rigid children in order and stop before any child ca
   put(root+0x208,257<<16);
   assert.equal(bounds.children(root,false),false);
 });
+
+test('geometry updates require a known idle collision callback',()=>{
+  const mem=new Uint32Array(0xc00000/4);
+  const bounds=prisonBounds({mem,get:p=>mem[p/4],valid:(p,n)=>p>=65536 && p+n<=mem.byteLength});
+  mem[obj/4+100]=data;
+  mem[data/4]=records;
+  for (const vt of [0xa3e100,0xa3e830]) {
+    mem[obj/4]=vt;
+    for (const method of [0x710940,0x718f90,0x710580]) {
+      mem[records/4+20]=method;
+      for (const [mode,flags,idle] of [[0,2,true],[0,1,false],[0,64,false],[2,1,false],
+                                       [2,65,true],[3,1,true],[3,64,true]]) {
+        mem[0xb4878c/4]=mode;
+        mem[data/4+3]=flags;
+        mem[obj/4+83]=123;
+        const allowed=idle && method!==0x710580;
+        assert.equal(bounds.world(obj),allowed);
+        assert.equal(mem[obj/4+83],allowed?0:123);
+      }
+    }
+  }
+});

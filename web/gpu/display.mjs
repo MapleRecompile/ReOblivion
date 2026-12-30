@@ -243,10 +243,29 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     return acquire((indices?'ib/':'vb/')+size,()=>{
       const usage=indices?GPUBufferUsage.INDEX:GPUBufferUsage.VERTEX;
       const buffer=device.createBuffer({size,usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
+      // Face and HUD geometry rewrite small index buffers for each
+      // pass. A complete byte-for-byte repeat has no GPU hazard. Still
+      // notify the draw tracker, which needs the current upload range.
+      let previous;
       return {buffer,upload(offset,data,append=false){
+          const mirror=indices && api.beforeMutation && size<=16384 && !(size%4) && !offset &&
+            data instanceof Uint8Array && data.byteLength===size && !(data.byteOffset%4);
+          if (mirror && previous) {
+            const words=new Uint32Array(data.buffer,data.byteOffset,size/4);
+            let i=0;
+            while (i<words.length && previous[i]===words[i]) i++;
+            if (i===words.length) {
+              api.beforeMutation(buffer,true,offset,data);
+              return;
+            }
+          }
           if (append) api.beforeMutation?.(buffer,true,offset,data);
           else flush(buffer,true,offset,data);
           device.queue.writeBuffer(buffer,offset,data);
+          if (mirror) {
+            previous??=new Uint32Array(size/4);
+            previous.set(new Uint32Array(data.buffer,data.byteOffset,size/4));
+          } else previous=undefined;
         },
         destroy(){flush(buffer);buffer.destroy();}};
     });

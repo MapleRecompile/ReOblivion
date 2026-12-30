@@ -1,3 +1,4 @@
+import {prisonStates} from './prison_states.mjs';
 import {prisonVertices} from './prison_vertices.mjs';
 import {prisonQueries} from './prison_queries.mjs';
 import {prisonHud} from './prison_hud.mjs';
@@ -12,13 +13,18 @@ const table=0xa36bf0,method=0x6cdf80,marker=0x400160;
 const passMarker=0x400164,boundMarker=0x400168,poolMarker=0x40016c,worldMarker=0x400170;
 const recycleMarker=0x400174;
 const supportMarker=0x400180,lightMarker=0x400184;
+const cullMarker=0x400188,stateMarker=0x40018c;
 const prisonSlots=[
+  [0xa3b670,0x7088c0,cullMarker],
+  [0xa38798,0x6dff70,stateMarker],
   [0xa48530,0x808880,supportMarker],
   [0xa4f158,0x808880,supportMarker],
   [0x9fef58,0x4a8d60,lightMarker],
   [0xa585e0+0x60,0x859af0,passMarker],
   [0xa3e100+0x78,0x741880,boundMarker],
   [0xa3e830+0x78,0x741880,boundMarker],
+  [0xa3e100+0x74,0x706ab0,worldMarker],
+  [0xa3e830+0x74,0x706ab0,worldMarker],
   [0xa3af90+0x74,0x706ab0,worldMarker],
   [0xa37430+0x80,0x6df840,recycleMarker],
   [0xa58594+4,0x4f1fe0,poolMarker]
@@ -54,6 +60,7 @@ export function characterDraws(w,rt,target) {
   };
   const bounds=prisonBounds({mem,get,valid});
   const vertices=prisonVertices({mem,get,valid});
+  const states=prisonStates({mem,get,valid});
   const queries=prisonQueries({mem,get,valid});
   const installed=new Set();
   function hookPrison(install) {
@@ -231,13 +238,25 @@ export function characterDraws(w,rt,target) {
         }
       } else if (stop.pc===worldMarker) {
         cpu[8]=0x706ab0;
-        if (valid(sp,4) && get(sp)===0x7008e0 && bounds.world(cpu[1])) {
-          cpu[8]=cpu[7]===cpu[1] && bounds.children(cpu[1],cpu[3]&255)?0x70096d:get(sp);
+        if (!valid(sp,4)) return true;
+        const obj=cpu[1],ret=get(sp),vt=get(obj);
+        if (vt===0xa3af90 && (ret===0x7008e0 || ret===0x7009b5) && bounds.world(obj)) {
+          cpu[8]=ret===0x7008e0 && cpu[7]===obj && bounds.children(obj,cpu[3]&255)?0x70096d:ret;
+          cpu[4]=sp+4;
+        } else if ((vt===0xa3e100 || vt===0xa3e830) && cpu[6]===obj &&
+                   (ret===0x6fd3ae || ret===0x6fd3f5) && bounds.world(obj)) {
+          // Both continuations immediately call UpdateWorldBound.
+          cpu[8]=ret;
+          if (get(vt+0x78)===boundMarker && bounds.shape(obj))
+            cpu[8]=ret===0x6fd3ae?0x6fd3b5:0x6fd3fc;
           cpu[4]=sp+4;
         }
       } else if (stop.pc===recycleMarker) {
         cpu[8]=0x6df840;
-        if (valid(sp,4) && get(sp)===0x6d1f9b) prison.recycle(cpu[1]);
+        if (valid(sp,4) && get(sp)===0x6d1f9b && prison.recycle(cpu[1])) {
+          cpu[8]=get(sp);
+          cpu[4]=sp+4;
+        }
       } else if (stop.pc===passMarker) {
         cpu[8]=0x859af0;
         current=undefined;
@@ -249,6 +268,10 @@ export function characterDraws(w,rt,target) {
         if (!queries.support(cpu)) cpu[8]=0x808880;
       } else if (stop.pc===lightMarker) {
         if (!queries.light(cpu)) cpu[8]=0x4a8d60;
+      } else if (stop.pc===cullMarker) {
+        if (!queries.cull(cpu)) cpu[8]=0x7088c0;
+      } else if (stop.pc===stateMarker) {
+        if (!states.stageState(cpu)) cpu[8]=0x6dff70;
       } else return vertices.resume(cpu);
       return true;
     }
@@ -313,5 +336,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,stats:()=>({...prison.stats(),hud:hud.hits()})};
+  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),hud:hud.hits()})};
 }

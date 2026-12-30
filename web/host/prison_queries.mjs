@@ -99,5 +99,40 @@ export function prisonQueries({mem,get,valid}) {
     cpu[8]=ret;
     return true;
   }
-  return {light,support};
+  // NiCullingProcess::Process (0x7088c0) orders the camera dot
+  // product Z,X,Y. Unlike the light test, a tangent rejects the
+  // object immediately and the parent mask survives the call.
+  function outside(owner,obj,mask) {
+    const at=obj/4+66,x=f[at],y=f[at+1],z=f[at+2],r=f[at+3];
+    if (!(r>=0) || !Number.isFinite(x+y+z+r)) return false;
+    for (let i=0;i<6;i++) {
+      if (!(mask&(1<<i))) continue;
+      const k=owner/4+11+4*i;
+      const d=z*f[k+2]+x*f[k]+y*f[k+1]-f[k+3];
+      if (!Number.isFinite(d)) return false;
+      if (d<=-r) return true;
+    }
+    return false;
+  }
+  // 0x701370 walks the children. Advance ESI across empty, hidden
+  // or rejected siblings only. Stop before any OnVisible callback.
+  function cull(cpu) {
+    const sp=cpu[4],owner=cpu[1],parent=cpu[7];
+    if (!valid(sp,8) || get(sp)!==0x701383 || !valid(owner,144) ||
+        get(owner)!==0xa3b66c || cpu[3]!==owner || !valid(parent,0x20c)) return false;
+    const obj=get(sp+4),mask=get(owner+0x8c),list=get(parent+0x204),count=get(parent+0x208)>>>16;
+    let i=cpu[6];
+    if (!mask || mask>63 || i>=count || count>1024 || !valid(list,count*4) ||
+        get(list+4*i)!==obj || !valid(obj,0x118) || !outside(owner,obj,mask)) return false;
+    while (i+1<count) {
+      const next=get(list+4*(i+1));
+      if (next && (!valid(next,0x118) || (!(get(next+0x100)&1) && !outside(owner,next,mask)))) break;
+      i++;
+    }
+    cpu[6]=i;
+    cpu[8]=0x701383;
+    cpu[4]=sp+8;
+    return true;
+  }
+  return {light,support,cull};
 }

@@ -1,5 +1,6 @@
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
+import {sceneDriver} from './host/scene_driver.mjs';
 import {characterDraws} from './host/character_draws.mjs';
 import {menuSettings,legacyMenu} from './host/menu_settings.mjs';
 import {createRuntime} from './host/runtime.mjs';
@@ -143,7 +144,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   let saveOptions,menuBlock;
   profile.bindMenuSettings=save=>{saveOptions=save;};
-  const rt=runtime=createRuntime(w,{layout,imports,profile,
+  const driver=profile.baseGame?sceneDriver(w,()=>scene):w;
+  const rt=runtime=createRuntime(driver,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true,enhancedShaders:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   let resume,musicTurns;
   if (musicResume===true && rt.serviceMusic && globalThis.scheduler?.postTask && globalThis.TaskController) {

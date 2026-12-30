@@ -77,3 +77,32 @@ test('point light follows the moving sphere, excludes tangency and declines unkn
   assert.equal(light(cpu),false);
   assert.equal(cpu[4],sp);
 });
+
+test('camera skips hidden and rejected siblings, leaving visible callbacks and the plane mask intact',()=>{
+  const {cpu,put,f,get,cull}=fixture();
+  put(sp,0x701383);put(sp+4,obj);
+  cpu[1]=cpu[3]=owner;cpu[7]=parent;
+  put(owner,0xa3b66c);put(owner+0x8c,3);
+  put(parent+0x204,list);put(parent+0x208,5<<16);
+  put(list,obj);put(list+8,obj+0x200);put(list+12,obj+0x400);put(list+16,obj+0x600);
+  f.set([1,0,0,0, 0,1,0,0],(owner+0x2c)/4);
+  f.set([-1,3,0,1],(obj+0x108)/4);
+  put(obj+0x300,1);
+  f.set([2,-2,0,1],(obj+0x508)/4);
+  f.set([0,0,0,1],(obj+0x708)/4);
+  assert.ok(cull(cpu));
+  assert.deepEqual([cpu[4],cpu[6],cpu[8],get(owner+0x8c)],[sp+8,3,0x701383,3]);
+  cpu[4]=sp;cpu[6]=4;put(sp+4,obj+0x600);
+  const before=cpu.slice();
+  assert.equal(cull(cpu),false);
+  assert.deepEqual(cpu,before);
+  cpu[6]=0;put(sp+4,obj);
+  for (const [p,bad] of [[sp,0x708a72],[list,obj+4],[parent+0x208,1025<<16],[owner+0x8c,0]]) {
+    const good=get(p);
+    put(p,bad);
+    assert.equal(cull(cpu),false);
+    put(p,good);
+  }
+  f[(obj+0x108)/4]=NaN;
+  assert.equal(cull(cpu),false);
+});

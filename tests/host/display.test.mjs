@@ -90,7 +90,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
   const fixed={...packet,world:matrix,view:matrix,projection:matrix,diffuse:[1,1,1,1]};
   const draw=async()=>assert.equal(await ready(()=>target.drawProgrammable(program)),0);
   const drawFixed=async()=>assert.equal(await ready(()=>target.drawIndexed(fixed)),0);
-  return {events,passes,target,draw,drawFixed,program,fixed};
+  return {events,passes,target,draw,drawFixed,program,fixed,device};
 }
 
 test('depth rebinding and clears share the programmable encoder until Present',async t=>{
@@ -266,5 +266,37 @@ test('NOOVERWRITE appends preserve a batch, but ordinary writes still submit it'
   assert.deepEqual(events,[['program']]);
   assert.deepEqual(changes,[[vb.buffer,true],[vb.buffer,true]]);
   vb.destroy();
+  target.close();
+});
+
+test('identical full index writes keep pending draws and still notify the tracker',async t=>{
+  const {device,target,draw,program,events}=await fixture(t);
+  const ib=program.indices=await ready(()=>target.createBuffer(true,16));
+  const data=new Uint8Array(16);
+  let writes=0,notifications=0;
+  device.queue.writeBuffer=buffer=>{if (buffer===ib.buffer) writes++;};
+  target.beforeMutation=(buffer,upload,offset,bytes)=>{
+    if (buffer===ib.buffer && upload) {
+      assert.equal(bytes.buffer,data.buffer);
+      notifications++;
+    }
+  };
+  ib.upload(0,data);
+  await draw();
+  ib.upload(0,data);
+  assert.deepEqual(events,[]);
+  assert.deepEqual([writes,notifications],[1,2]);
+  data[15]=1;
+  ib.upload(0,data);
+  assert.deepEqual(events,[['program']]);
+  ib.upload(12,data.subarray(0,4));
+  ib.upload(0,data,true);
+  ib.upload(0,data,true);
+  assert.deepEqual([writes,notifications],[4,6]);
+  target.beforeMutation=undefined;
+  ib.upload(0,data);
+  target.beforeMutation=()=>{};
+  ib.upload(0,data);
+  assert.equal(writes,6);
   target.close();
 });

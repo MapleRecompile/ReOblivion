@@ -353,7 +353,7 @@ test('streamed face passes follow the current vertex range and reject changed da
   }
 });
 
-test('single-node shader cleanup checks both pools before returning either object',()=>{
+function shaderFixture() {
   const {scene,cpu,write,get,rt}=fixture();
   const shader=0x20000,pass=0x21000,slots=0x22000,states=0x23000,node=0x24000;
   const nodes=0x25000,lists=0x26000,slot=0xa374b0;
@@ -368,6 +368,11 @@ test('single-node shader cleanup checks both pools before returning either objec
     write(pool,pool+16);write(pool+4,2);write(pool+8,1);
   }
   scene.present();
+  return {cpu,scene,write,get,rt,shader,pass,slots,states,node,nodes,lists,slot};
+}
+
+test('single-node shader cleanup checks both pools before returning either object',()=>{
+  const {cpu,scene,write,get,shader,pass,slots,states,node,nodes,lists,slot}=shaderFixture();
   function run() {
     const pc=get(slot),refs=get(pass+96);
     cpu[1]=shader;cpu[4]=sp;cpu[8]=pc;
@@ -450,5 +455,67 @@ test('two skinned draws with different material constants cannot seed a replay',
     draw(a,105,[1,light,2],second);
     second.constants.ps.F[16]=1;
     assert.equal(draw(a,294,[light],second),false);
+  }
+});
+
+test('geometry continuations respect bound overrides and restore owned prison methods',()=>{
+  const {scene,write,get,cpu}=fixture();
+  const slots=[[0xa3b670,0x7088c0,0x400188],[0xa38798,0x6dff70,0x40018c]];
+  for (const vt of [0xa3e100,0xa3e830]) {
+    slots.push([vt+0x74,0x706ab0,0x400170],[vt+0x78,0x741880,0x400168]);
+  }
+  for (const [p,method] of slots) write(p,method);
+  assert.equal(scene.active(),false);
+  scene.present();
+  assert.ok(scene.active());
+  for (const [p,,pc] of slots) assert.equal(get(p),pc);
+  write(a+0x208,b);
+  write(a+0x118,0x3f800000);
+  for (const [vt,ret,next] of [[0xa3e100,0x6fd3ae,0x6fd3b5],[0xa3e830,0x6fd3f5,0x6fd3fc]]) {
+    write(a,vt);
+    function resume(from) {
+      write(sp,from);
+      cpu[1]=cpu[6]=a;cpu[4]=sp;cpu[8]=0x400170;
+      assert.ok(scene.resume({reason:'unmapped',pc:cpu[8]}));
+      return [cpu[4],cpu[8]];
+    }
+    assert.deepEqual(resume(0x7008e0),[sp,0x706ab0]);
+    assert.deepEqual(resume(ret),[sp+4,next]);
+    assert.equal(get(a+0x14c),0x3f800000);
+    write(vt+0x78,0x741881);
+    assert.deepEqual(resume(ret),[sp+4,ret]);
+  }
+  write(cell+12,1);scene.present();
+  assert.equal(scene.active(),false);
+  for (const [p,method] of slots) assert.equal(get(p),method===0x741880?0x741881:method);
+});
+
+test('a pooled pass releases one stage only with a safe texture reference and two free slots',()=>{
+  const pass=0x21000,table=0x27000,stage=0x28000,desc=0x29000,texture=0x2a000,stages=0x2b000,passes=0x2c000;
+  for (const [bad,value] of [[0,0],[texture+4,1],[stage+20,a],[stage+92,2],[pass+56,b],
+                             [0x9eb07c,1],[stages+8,2],[passes+16,pass]]) {
+    const {cpu,scene,write,get,rt,shader,slots,slot}=shaderFixture();
+    write(shader+76,0x10001);write(pass+32,0xa36078);
+    write(pass+36,table);write(pass+40,0x10008);write(pass+44,0x10001);
+    write(table,stage);write(stage+12,desc);write(stage+4,texture);write(texture+4,3);
+    write(0x9eb07c,0xc001a0);write(stage+92,1);rt.guest[stage+91]=1;
+    rt.guest.fill(1,desc,desc+184);
+    write(0xae70fc,stages);write(0xae69dc,passes);
+    for (const pool of [stages,passes]) {
+      write(pool,pool+16);write(pool+4,2);write(pool+8,1);
+    }
+    if (bad) write(bad,value);
+    const refs=get(texture+4),pc=get(slot);
+    cpu[1]=shader;cpu[4]=sp;cpu[8]=pc;
+    assert.ok(scene.resume({reason:'unmapped',pc}));
+    if (bad) {
+      assert.deepEqual([cpu[8],cpu[4],get(pass+96),get(texture+4),get(slots)],[0x6df840,sp,2,refs,pass]);
+      assert.deepEqual([get(stages+20),get(passes+20),get(table),get(desc+44)],[0,0,stage,0x1010101]);
+      continue;
+    }
+    assert.deepEqual([cpu[8],cpu[4],get(pass+96),get(texture+4),get(slots)],[0x6d1f9b,sp+4,0,2,0]);
+    assert.deepEqual([get(stages+20),get(passes+20),get(table),get(desc+44)],[stage,pass,0,0]);
+    assert.deepEqual([get(stage+92),get(stage+4),get(pass+40),get(pass+44),get(shader+76)],[0,0,8,65536,65536]);
+    assert.deepEqual([rt.guest[stage+91],rt.guest[desc+180],rt.guest[desc+181],rt.guest[pass+93]],[1,0,1,1]);
   }
 });
