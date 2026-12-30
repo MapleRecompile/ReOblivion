@@ -26,7 +26,7 @@ test('verified music arrives before transfer, with private cache bytes and norma
   assert.equal(source.sharedMusicStats().early,0);
   await handler({data:structuredClone(sent[1])});
   assert.equal(source.pollMusicPage(),true);
-  source.pollMusicPage();
+  assert.equal(source.pollMusicPage(),false);
   new Uint8Array(sent[1].music,4).fill(0);
   assert.deepEqual([...(await read)],[17,17,17,17]);
   assert.equal(source.readCachedAt(music,0,1)[0],17);
@@ -85,3 +85,21 @@ for(const [enabled,isolated] of [[true,false],[false,true]])
     reply({id:1,page:new Uint8Array(65536)});
     await read;
   });
+
+test('unacknowledged deliveries do not delay ordinary fallback for a third read',async t=>{
+  const {source,sent,reply}=fixture(t);
+  const reads=[0,1,2].map(i=>source.readAt(music,i*65536,1));
+  for (const req of sent.slice(1,3)) {
+    new Uint8Array(req.music,4)[0]=req.id;
+    Atomics.store(new Int32Array(req.music,0,1),0,65536);
+    assert.equal(source.pollMusicPage(),true);
+  }
+  assert.equal(source.pollMusicPage(),false);
+  assert.deepEqual(source.sharedMusicStats(),{issued:2,early:2,pending:2});
+  assert.equal(sent[3].music,undefined);
+  for(const id of [3,2,1]) reply({id,page:new Uint8Array(65536).fill(id)});
+  assert.deepEqual((await Promise.all(reads)).map(bytes=>bytes[0]),[1,2,3]);
+  assert.equal(source.stats().ioWorker.transferred,3*65536);
+  assert.equal(source.stats().ioWorker.pending,0);
+  source.close();
+});

@@ -48,15 +48,20 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     source.sharedMusicStats=()=>({issued,early,pending:mailboxes.size});
     source.pollMusicPage=()=>{
       // Only the transfer reply retires the request and advances the drain.
+      let reading=false;
       for (const job of mailboxes.values()) {
-        if (job.delivered || Atomics.load(job.state,0)!==job.bytes) continue;
+        if (job.delivered) continue;
+        reading=true;
+        if (Atomics.load(job.state,0)!==job.bytes) continue;
         const page=new Uint8Array(job.state.buffer,4).slice();
         job.delivered=true;
         early++;
         transferred+=job.bytes;
         job.resolve(page);
       }
-      return mailboxes.size!==0;
+      // A late acknowledgement for a previous read must not suppress
+      // ordinary tasks for an unrelated request with no shared page.
+      return reading;
     };
   }
   function stop(error,aborted=false) {
