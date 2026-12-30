@@ -71,3 +71,15 @@ class RenderClock(unittest.TestCase):
         only = trial.phase_budget(rows,[1,2],passes)
         self.assertEqual(list(only['groups']),['other'])
         self.assertEqual(only['groups']['other']['frames'],2)
+
+    def test_percentage_required_uses_whole_denominator(self):
+        # Only 95/100 can fit if just the draw window changes.
+        rows = ([[10000,10000,10000,10000,0,0]]*95 +
+                [[17000,17000,0,0,0,0]]*5 + [[0]*6])
+        result = trial.cpu_targets(rows,range(1,101))
+        self.assertEqual(result['drawWindow']['unreachable'],5)
+        self.assertAlmostEqual(result['drawWindow']['p95Percent'],100/3)
+        self.assertIsNone(result['drawWindow']['p99Percent'])
+        self.assertEqual(result['present']['unreachable'],100)
+        self.assertAlmostEqual(result['beforeAndDraw']['p99Percent'],100/6)
+        self.assertEqual(trial.cpu_targets(rows,[101])['present']['p99Percent'],0)

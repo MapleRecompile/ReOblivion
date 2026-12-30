@@ -97,6 +97,27 @@ def distribution(values):
                 p99=values[ceil(.99*len(values))-1],maximum=values[-1])
 
 
+def cpu_targets(rows, ordinary):
+    """How much CPU work must disappear if only the selected phase changes?"""
+    targets = {}
+    for name,indices in (('before',(1,)),('drawWindow',(3,)),('present',(5,)),
+                         ('beforeAndDraw',(1,3))):
+        needed = []
+        for n in ordinary:
+            row = rows[n-1]
+            excess = max(0,60*sum(row[1::2])-1_000_000)
+            work = 60*sum(row[i] for i in indices)
+            if excess<=work:
+                needed.append(100*excess/work if excess else 0)
+        needed.sort()
+        def percentile(q):
+            rank = (q*len(ordinary)+99)//100
+            return needed[rank-1] if rank<=len(needed) else None
+        targets[name] = dict(unreachable=len(ordinary)-len(needed),
+                             p95Percent=percentile(95),p99Percent=percentile(99))
+    return targets
+
+
 def phase_budget(rows, ordinary, passes):
     """Count first crossings of the serial CPU budget, independent of GPU time."""
     coverage = {row[0]:row[7] for row in passes['rows']}
@@ -161,6 +182,7 @@ def summarize(data):
     peak['renderUs'] = rows[peak['frame']-1]
     return dict(timing=check['timing'],ordinary=cpu['ordinary'],maxClockDifferenceUs=cpu['maxClockDifferenceUs'],
                 stagesMs=stats(ordinary),budget=phase_budget(rows,ordinary,passes),
+                cpuTargets=cpu_targets(rows,ordinary),
                 gpu=gpu,busy=passes['busy'],invalid=passes['invalid'],peak=peak)
 
 
