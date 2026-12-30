@@ -201,3 +201,48 @@ test('an eviction permission error keeps the old budget and does not admit more 
   assert.equal(files.size,4096);
   assert.deepEqual(cache.stats(),{written:0,dropped:2,droppedBytes:2,queued:0,used:4096});
 });
+
+test('upgrading sound compression reuses verified pages and repairs only a damaged range',async t=>{
+  const old=await fixture(t),next=await fixture(t,'compact');
+  const {path,bytes}=old.files[0];
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const open=async f=>reader(f,{pageCache:await openPageCache(storage),cacheBytes:0});
+  const cold=await open(old);
+  await cold.mount.readAt(path,0,bytes);
+  await cold.mount.flush();
+  const warm=await open(next);
+  assert.deepEqual(await warm.mount.readAt(path,0,bytes),new Uint8Array(old.raw));
+  assert.deepEqual(warm.seen,[]);
+  assert.equal(warm.mount.stats().disk.restoredBytes,old.release.assets.bytes);
+  await warm.mount.flush();
+
+  // Use valid compressed content under an incorrect digest, not only a
+  // truncated file. The original index and other pages must remain usable.
+  const mono=[...files.keys()].find(name=>name.endsWith('.2') && name.includes('.65536.'));
+  const other=[...files.keys()].find(name=>name.endsWith('.3'));
+  const invalid=files.get(other);
+  files.delete(mono);
+  files.set(mono.split('.').slice(0,2).join('.')+'.'+invalid.length+'.2',invalid);
+  const repair=await open(next);
+  assert.deepEqual(await repair.mount.readAt(path,0,bytes),new Uint8Array(old.raw));
+  await repair.mount.flush();
+  const first=await reader(next);
+  await first.mount.readAt(path,0,1);
+  assert.deepEqual(repair.seen,first.seen);
+  assert.equal(repair.seen.length,1);
+  assert.equal(repair.mount.stats().disk.restoredPages,2);
+  const recovered=await open(next);
+  assert.deepEqual(await recovered.mount.readAt(path,0,bytes),new Uint8Array(old.raw));
+  assert.deepEqual(recovered.seen,[]);
+});
+
+test('only match compressed variants with the same raw length, hash and delta stride',async()=>{
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const page={hash:'c'.repeat(64),raw:65536,codec:2,stored:22000};
+  files.set(page.hash+'.65536.23000.2',new Uint8Array(23000));
+  const cache=await openPageCache(storage);
+  assert.equal(cache.has(page),false);
+  assert.equal(cache.soundLength(page),23000);
+  for (const change of [{codec:0},{codec:1},{codec:3},{raw:65535},{hash:'a'.repeat(64)}])
+    assert.equal(cache.soundLength({...page,...change}),undefined);
+});

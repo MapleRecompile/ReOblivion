@@ -214,10 +214,20 @@ export async function openAssets({
     return raw;
   }
 
-  async function restore(page,options) {
-    const bytes=await pageCache.read(page);
-    if (bytes) {
-      try { return await accept(page,bytes,true); }
+  function localCopy(page) {
+    if (pageCache?.has(page)) return page;
+    if (page.codec>1) {
+      const stored=pageCache?.soundLength?.(page);
+      if (Number.isInteger(stored) && stored>0 && stored<page.raw) return {...page,stored};
+    }
+  }
+  async function restore(page,local,options) {
+    // A prior release can supply the same decoded sound page. Verify its
+    // decoded hash as usual and count actual disk bytes. Any repair must
+    // use the current catalog's range and length.
+    const bytes=await pageCache.read(local);
+    if (bytes?.length===local.stored) {
+      try { return await accept(local,bytes,true); }
       catch { /* Do not trust a corrupt local page. Repair this range only. */ }
     }
     const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total,options);
@@ -233,8 +243,9 @@ export async function openAssets({
         i++;
         continue;
       }
-      if (pageCache?.has(first)) {
-        result.push(track(first.key,restore(first,options)));
+      const local = localCopy(first);
+      if (local) {
+        result.push(track(first.key,restore(first,local,options)));
         i++;
         continue;
       }
@@ -244,7 +255,7 @@ export async function openAssets({
         const p = pages[i];
         if (p.path !== first.path || p.total !== first.total || p.offset !== end ||
             end + p.stored - first.offset > 128 * 1024 || run.has(p.key) ||
-            cache.has(p.key) || flights.has(p.key) || pageCache?.has(p)) break;
+            cache.has(p.key) || flights.has(p.key) || localCopy(p)) break;
         run.set(p.key, p);
         end += p.stored;
       }

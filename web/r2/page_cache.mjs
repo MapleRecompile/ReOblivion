@@ -13,12 +13,21 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
     const root=await storage.getDirectory();
     const dir=await root.getDirectoryHandle('reoblivion-pages-v1',{create:true});
     const files=new Map(),pending=new Map(),reading=new Set();
+    // Index previous releases during the existing directory scan. A change
+    // in Zstd block layout can change length without changing the predictor.
+    // Only consider entries seen at mount and still present at lookup.
+    const soundLengths=new Map();
     let used=0,queued=0,written=0,dropped=0,droppedBytes=0;
     function drop(bytes) { dropped++; droppedBytes+=bytes.length; }
     for await (const [name,entry] of dir.entries()) {
       const match=pattern.exec(name);
       if (!match || entry.kind!=='file' || +match[1]>65536 || +match[2]>+match[1]) continue;
       files.set(name,+match[2]);
+      const codec=name.at(-1);
+      if ((codec==='2' || codec==='3') && +match[2]<+match[1]) {
+        const id=name.slice(0,64)+'.'+match[1]+'.'+codec;
+        if (+match[2]<(soundLengths.get(id)??Infinity)) soundLengths.set(id,+match[2]);
+      }
       used+=+match[2];
     }
     const {quota,usage}=await storage.estimate();
@@ -91,6 +100,12 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
     }
 
     return {
+      soundLength(page) {
+        if (page.codec!==2 && page.codec!==3) return;
+        const stored=soundLengths.get(page.hash+'.'+page.raw+'.'+page.codec);
+        if (!stored || stored===page.stored) return;
+        if (files.has(nameOf({...page,stored}))) return stored;
+      },
       has(page) {
         const name=nameOf(page);
         return files.has(name) || pending.has(name);
