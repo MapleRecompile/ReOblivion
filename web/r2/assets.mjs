@@ -225,9 +225,24 @@ export async function openAssets({
     return alternateSound(page);
   }
   function alternateSound(page,skip) {
+    if (!pageCache?.soundLength) return;
+    // Only Rice can borrow a different predictor. Two encodings can have
+    // the same length, so exclude a failed candidate by codec and size.
+    if (page.codec===4) {
+      if (!decodeZstd) return;
+      const {hash,raw}=page;
+      let best;
+      for (const codec of [3,2]) {
+        const failed=skip?.codec===codec ? skip.stored : undefined;
+        const stored=pageCache.soundLength({hash,raw,codec},failed);
+        if (Number.isInteger(stored) && stored>0 && stored<raw && stored!==failed &&
+            (!best || stored<best.stored)) best={...page,codec,stored};
+      }
+      return best;
+    }
     if (page.codec!==2 && page.codec!==3) return;
-    const stored=pageCache?.soundLength?.(page,skip);
-    if (Number.isInteger(stored) && stored>0 && stored<page.raw && stored!==page.stored && stored!==skip)
+    const stored=pageCache.soundLength(page,skip?.stored);
+    if (Number.isInteger(stored) && stored>0 && stored<page.raw && stored!==page.stored && stored!==skip?.stored)
       return {...page,stored};
   }
   async function restore(page,local,options) {
@@ -241,7 +256,7 @@ export async function openAssets({
         try { return await accept(local,bytes,true); }
         catch { /* Reject a bad digest or decoder failure. */ }
       }
-      if (!attempt) local=alternateSound(page,local.stored);
+      if (!attempt) local=alternateSound(page,local);
     }
     const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total,options);
     return accept(page,data);

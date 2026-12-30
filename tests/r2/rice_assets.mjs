@@ -96,3 +96,65 @@ test('Rice output must match the decoded digest before caching',async()=>{
   assert.equal(requests.length,2);
   await mount.flush();
 });
+
+test('a Rice upgrade restores verified delta1 or delta2, even after a corrupt exact hit',async()=>{
+  for (const codec of [2,3]) {
+    const {storage,files}=storageFixture('reoblivion-pages-v1');
+    const wire=zstdCompressSync(raw);
+    const prior=await fixture({schema:2,codec,wire,storage,decodeZstd:zstdDecompressSync});
+    assert.deepEqual(await prior.read(),raw);
+    await prior.mount.flush();
+    if (codec===3) files.set(hash(raw)+'.65.6.4',new Uint8Array(6));
+
+    const upgraded=await fixture({storage,decodeZstd:zstdDecompressSync});
+    const [a,b]=await Promise.all([upgraded.read(),upgraded.read()]);
+    assert.deepEqual(a,raw);
+    assert.deepEqual(b,raw);
+    assert.deepEqual(upgraded.requests,[]);
+    const disk=upgraded.mount.stats().disk;
+    assert.equal(disk.restoredBytes,wire.length);
+    assert.equal(disk.restoredPages,1);
+    await upgraded.mount.flush();
+  }
+});
+
+test('equal-length delta candidates use distinct predictors and count toward the two-read limit',async()=>{
+  const good=zstdCompressSync(raw),bad=zstdCompressSync(Uint8Array.of(43,...raw.subarray(1)));
+  assert.equal(good.length,bad.length);
+  const prefix=hash(raw)+'.65.'+good.length+'.';
+  for (const exact of [false,true]) {
+    const {storage,files}=storageFixture('reoblivion-pages-v1');
+    files.set(prefix+'3',bad);
+    files.set(prefix+'2',good);
+    if (exact) files.set(hash(raw)+'.65.6.4',new Uint8Array(6));
+    let attempts=0;
+    const {mount,read,requests}=await fixture({storage,decodeZstd(data,opts) {
+      attempts++;
+      return zstdDecompressSync(data,opts);
+    }});
+    assert.deepEqual(await read(),raw);
+    assert.equal(attempts,exact?1:2);
+    assert.deepEqual(requests,exact?[[0,6,6]]:[]);
+    assert.equal(mount.stats().disk.restoredPages,exact?0:1);
+    await mount.flush();
+    if (exact) assert.deepEqual(files.get(hash(raw)+'.65.6.4'),rice);
+  }
+});
+
+test('legacy predictors stay separate and a valid exact Rice hit wins',async()=>{
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const wire=zstdCompressSync(raw);
+  files.set(hash(raw)+'.65.'+wire.length+'.3',wire);
+  files.set(hash(raw)+'.65.6.4',rice.slice());
+  const prior=await fixture({schema:2,codec:2,wire,storage,decodeZstd:zstdDecompressSync});
+  assert.deepEqual(await prior.read(),raw);
+  assert.deepEqual(prior.requests,[[0,wire.length,wire.length]]);
+  await prior.mount.flush();
+  let attempts=0;
+  const current=await fixture({storage,decodeZstd(){attempts++;}});
+  assert.deepEqual(await current.read(),raw);
+  assert.equal(attempts,0);
+  assert.equal(current.mount.stats().disk.restoredBytes,rice.length);
+  assert.deepEqual(current.requests,[]);
+  await current.mount.flush();
+});
