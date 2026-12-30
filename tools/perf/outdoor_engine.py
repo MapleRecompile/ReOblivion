@@ -43,8 +43,15 @@ def verify(data, engine):
         timing = stability.analyze(data)
     accept_exterior.check_audio(game, restart=True)
     accept_exterior.check_batches(samples)
-    require(path_resume.summarize(samples) == data['musicResume'] and
-            data['musicResume']['boosts'] > 0, 'missing music resume')
+    require(path_resume.summarize(samples) == data['musicResume'], 'missing music resume')
+    if game.get('musicMailbox') is not None:
+        # The shared path may complete every buffered read before a normal
+        # priority promotion. Require proof of the alternate delivery path.
+        from tools.perf import music_shared
+        activity = music_shared.summarize(game)
+        require(activity['early'] > 0 and activity['shared']['turns'] > 0, 'missing shared delivery')
+    else:
+        require(data['musicResume']['boosts'] > 0, 'missing music resume')
     return dict(timing=timing, budget=frame_budget.budget(samples),
                 excess=frame_budget.receipt_excess(samples))
 
