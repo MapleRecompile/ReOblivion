@@ -22,7 +22,7 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,use
     throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
   if (modManager) postMessage({modManager:true});
   const source=ioWorker?
-    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine,usePacks?packed:undefined):
+    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine,usePacks?packed:undefined,config.sharedMusic===true):
     engine?
     (await import('./play-engine.mjs')).engineAssets(files,assetVersion,pace):
     pace?
@@ -100,11 +100,14 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
-  let resume;
+  let resume,musicTurns;
   if (musicResume===true && rt.serviceMusic && globalThis.scheduler?.postTask && globalThis.TaskController) {
     const helper=await import('./host/music_resume.mjs');
     resume=helper.musicResume(globalThis.scheduler);
-    rt.serviceMusic.onRead=resume.ready;
+    if (source.pollMusicPage && globalThis.scheduler.yield) {
+      musicTurns=helper.musicFrameTurns();
+      rt.serviceMusic.onRead=()=>{musicTurns.reset();resume.ready();};
+    } else rt.serviceMusic.onRead=resume.ready;
   }
   if (batchPoll===true && rt.continuousBatch && rt.constantBatch) {
     // This display reads its device-loss flag without touching guest state.
@@ -145,10 +148,13 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
         swapped=false;
         const reading=rt.serviceMusic?.();
         const begin=performance.now();
-        // A chain of boosted yield continuations can outrun fetch callbacks.
-        // Give pending soundtrack reads a normal task boundary.
-        if (reading && resume)
-          await resume.park(musicTimer===true && rt.serviceMusic.buffered()?globalThis:undefined);
+        // A buffered shared read may finish before its message is scheduled.
+        // Always yield once, and keep normal tasks for slow or low-lead reads.
+        if (reading && resume) {
+          const buffered=musicTimer===true && rt.serviceMusic.buffered();
+          if (musicTurns?.take(source,buffered,begin)) await yieldTask();
+          else await resume.park(buffered?globalThis:undefined);
+        }
         else if (reading && globalThis.scheduler?.postTask) await scheduler.postTask(()=>{},{priority:'background'});
         else await yieldTask();
         lastYield=performance.now();

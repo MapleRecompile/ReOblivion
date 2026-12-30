@@ -34,3 +34,18 @@ export function musicResume(scheduler,Controller=globalThis.TaskController) {
   }
   return {park,ready};
 }
+
+// Only a buffered, verified music request can borrow ordinary frame turns.
+// Stop after six turns or 120 ms without a completed read. A normal task
+// must still be able to deliver an error, a late reply or a slow page.
+export function musicFrameTurns() {
+  let count=0,deadline=0;
+  function take(source,buffered,now) {
+    if (!buffered || !source.pollMusicPage || count>=6 || (count && now>=deadline)) return false;
+    if (!source.pollMusicPage()) return false;
+    if (!count) deadline=now+120;
+    count++;
+    return true;
+  }
+  return {take,reset(){count=0;}};
+}

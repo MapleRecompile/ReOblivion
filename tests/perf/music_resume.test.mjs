@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {musicResume} from '../../web/host/music_resume.mjs';
+import {musicResume,musicFrameTurns} from '../../web/host/music_resume.mjs';
 
 function fixture() {
   const requests=[],updates=[];
@@ -105,4 +105,64 @@ test('timeout callbacks cannot revive an old music yield after rejection or comp
   await b;
   assert.deepEqual(updates,[requests[1].signal]);
   assert.deepEqual(cleared,[1,2]);
+});
+
+test('shared reads get at most six normal frame turns before a real task',()=>{
+  const turns=musicFrameTurns();
+  let polls=0,active=false;
+  const source={pollMusicPage(){polls++;return active;}};
+  assert.equal(turns.take({},true,0),false);
+  assert.equal(turns.take(source,false,0),false);
+  assert.equal(polls,0);
+  for(let i=0;i<10;i++) assert.equal(turns.take(source,true,i),false);
+  active=true;
+  for(let i=0;i<6;i++) assert.equal(turns.take(source,true,10+i),true);
+  assert.equal(turns.take(source,true,16),false);
+  assert.equal(turns.take(source,true,1000),false);
+  assert.equal(polls,16);
+  turns.reset();
+  assert.equal(turns.take(source,true,1000),true);
+  assert.equal(turns.take(source,true,1119.9),true);
+  assert.equal(turns.take(source,true,1120),false);
+  assert.equal(polls,18);
+});
+
+test('play Worker yields every frame, falls back on slow pages and resets after read progress',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {runInNewContext}=await import('node:vm');
+  const code=await readFile(new URL('../../web/play-worker.mjs',import.meta.url),'utf8');
+  const entry=code.slice(code.indexOf('async function loop('),code.indexOf('self.onmessage='))
+    .replace("await import('./host/music_resume.mjs')",'helpers');
+  const turns=[],observed=[],polls=[];
+  const target={present:()=>0};
+  let frame=0;
+  function serviceMusic(){return frame!==11;}
+  serviceMusic.buffered=()=>frame!==9;
+  const rt={serviceMusic,attachDisplay(){},poll(){
+    if (++frame===12) throw Error('test end');
+    if (frame===8) serviceMusic.onRead();
+    target.present();
+    return {reason:'budget'};
+  }};
+  const source={receivedBytes:()=>0,pollMusicPage:()=>{
+    polls.push(frame);
+    return frame!==10;
+  }};
+  class Controller {
+    constructor(options){this.signal=options;}
+    setPriority(priority){this.signal.priority=priority;}
+  }
+  const loop=runInNewContext('let runtime;\n'+entry+'\nloop',{
+    display:()=>target,shaderCompiler(){},createRuntime:()=>rt,unavailableBink:()=>({}),status(){},
+    helpers:{musicFrameTurns,musicResume:s=>musicResume(s,Controller)},
+    TaskController:Controller,scheduler:{yield(){},postTask(fn){turns.push('task');fn();}},
+    performance:{now:()=>frame*16},setTimeout:()=>1,clearTimeout(){},
+    yieldTask:async()=>turns.push('frame')
+  });
+  const metrics={sample(){},present(){},yield(){observed.push(frame);}};
+  await assert.rejects(loop({}, {}, {}, {}, {}, {}, {}, {}, source,metrics,'',
+    {musicResume:true,musicTimer:true}),/test end/);
+  assert.deepEqual(polls,[1,2,3,4,5,6,8,10]);
+  assert.deepEqual(turns,[...Array(6).fill('frame'),'task','frame','task','task','frame']);
+  assert.deepEqual(observed,Array.from({length:11},(_,i)=>i+1));
 });
