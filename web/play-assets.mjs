@@ -102,7 +102,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     for (let i=first,done=0;i<=last;i++) {
       const key=id+'/'+i,data=cache.get(key),start=(offset+done)%65536;
       const n=Math.min(size-done,data.length-start);
-      out.set(data.subarray(start,start+n),done);
+      out.set(start===0 && n===data.length?data:data.subarray(start,start+n),done);
       done+=n;
       cache.delete(key);
       cache.set(key,data);
@@ -173,7 +173,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
         if (!overlap && !(data instanceof Uint8Array)) data=await data;
         const start=(offset+done)%65536,n=Math.min(size-done,data.length-start);
         if (n<=0) throw Error('invalid asset range');
-        out.set(data.subarray(start,start+n),done);
+        out.set(start===0 && n===data.length?data:data.subarray(start,start+n),done);
         done+=n;
       }
     }

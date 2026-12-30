@@ -297,3 +297,28 @@ test('the default LRU can evict a finished BSA page while a sibling waits across
   assert.deepEqual([...await src.readAt(archive.path,2*page,1)],[9]);
   assert.deepEqual(archiveReads,[0,1,2,2]);
 });
+
+test('whole interior and EOF pages copy directly without retaining a cache view',async()=>{
+  let slices=0;
+  const src=assets(files,null,3,undefined,{windowPages:3,stats:()=>({}),
+    async readPage(url,n) {
+      const bytes=new Uint8Array(n+8).subarray(4,4+n);
+      bytes.fill(1+Number(url.split('/').at(-1)));
+      bytes.subarray=function(...args) {
+        slices++;
+        return Uint8Array.prototype.subarray.apply(this,args);
+      };
+      return bytes;
+    }
+  });
+  const all=await src.readAt(path,0,files[0].bytes);
+  assert.deepEqual([all[0],all[65536],all.at(-1)],[1,2,3]);
+  assert.equal(slices,0);
+  structuredClone(all,{transfer:[all.buffer]});
+  const tail=src.readCachedAt(path,65535,65540);
+  assert.deepEqual([tail[0],tail[1],tail.at(-1)],[1,2,3]);
+  assert.equal(slices,1);
+  tail.fill(0);
+  assert.equal((await src.readAt(path,65536,65536))[0],2);
+  assert.equal(slices,1);
+});
