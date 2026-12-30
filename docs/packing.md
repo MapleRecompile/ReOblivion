@@ -194,3 +194,33 @@ node tools/pack/browser_assets.mjs --sound-compact
 [OPFS 缓存](../web/r2/page_cache.mjs)在启动扫描时记录差分页已有的压缩长度。新旧版本长度不同的情况下，仍须同时匹配原始页摘要、原始长度和差分步长。先取完全匹配的条目，找不到才尝试已有的另一种长度。只有目录中仍存在的候选才参与查找，缓存读取量按磁盘上实际长度统计。分组、路径和网络修复区间始终取自当前版本的索引。非差分页沿用严格匹配。
 
 [跨版本测试](../tests/r2/sound_delta.mjs)生成相同内容的普通和双块差分包。首次挂载填充旧包缓存，再用新包重读，三页都不需要网络载荷，目录和索引仍按新摘要加载。替换其中一页为可解压但还原摘要不符的内容后，读取器只从新包请求这一个区间。下次重启全部命中。测试使用模拟 OPFS，未测真实磁盘延迟。
+
+## 可选的逐页 Rice 编码
+
+使用 `--sound-rice` 生成版本 3 目录。保留原有 64 KiB 页、82 B 索引项、按内容去重和原文 SHA-256 校验。只有 sounds 组的 Sounds.bsa 页参加编码选择。先选[双块差分](#音效差分的两个压缩块)等已有编码的最短结果，再尝试独立的 Rice 编码。只有更小时才使用编号 4，不再套 Zstd。其他组仍只允许 0 和 1。版本 1 和 2 的输出与读取规则不变。
+
+[Python 编码器](../tools/pack/sound_rice.py)先原样保存第一个字节。原长度为偶数时，紧接着原样保存最后一个字节。中间的完整小端 16 位字每 256 个分一块。每块首字节的最高位为步长减一，中间三位为差分阶数 0 至 4，最低四位为 Rice 余数位数 k。每次差分取相距一个步长的前值并按 65536 取模。历史只依赖同一页内的原始字，页外为零，块间可更换参数。对有符号残差按 0、−1、1、−2、2 的顺序映射到自然数。先写商个零和一个 1，再写 k 位余数，高位在前，每块末尾补零到整字节。页头、填充和跨文件边界的字节均能精确恢复。
+
+[浏览器解码器](../web/r2/sound_rice.mjs)只在需要编号 4 时导入。遇到非法阶数、商溢出、截断、非零补位或尾随字节均拒绝。OPFS 优先读取精确编码。支持 Zstd 时，可从旧版缓存按相同原文摘要和页长查找差分页。整个过程最多尝试两个本地候选，解码后逐一校验原文，均失败时只修复当前版本所需的区间。
+
+[本机整包](../reports/tes4-1.0.228-cb6aa2fb/packs-sound-rice.json)对照输入锁和原始镜像逐文件验证。65 个文件，71,091 个逻辑页，70,966 个去重页。4,832 页选用 Rice。资源对象总计 4,368,818,440 B，比双块差分包少 21,295,748 B，目录和索引大小不变。全量对象总量不等于进场下载量。合成数据的 Chrome 159 跨页试验包含一页 Rice 和一页 Zstd，首次读取目录、索引、载荷共 30,024 B，第二次没有新增资源请求。解码模块单独加载，未计入此数字。
+
+```sh
+.venv/bin/python -B -m tools.pack.assets --image ../retro-gaming-site/game/oblivion.img --sound-rice --sound-jobs 6 --output build/turn-sound-rice
+.venv/bin/python -B -m unittest tests.test_sound_rice tests.test_pack_rice
+PATH="$PWD/.venv/bin:$PATH" REOBLIVION_RICE_PACKS=build/turn-sound-rice node --test tests/r2/{rice_assets,rice_decoder,sound_delta}.mjs tests/host/play_packs.test.mjs
+PATH="$PWD/.venv/bin:$PATH" node tools/pack/browser_assets.mjs --sound-rice
+```
+
+`--sound-jobs` 在 1 至 16 之间选择离线编码进程数，默认为 1。主进程顺序读取和验证输入，限制待处理页数量，按原顺序写入对象。用 `REOBLIVION_PACKS=build/turn-sound-rice` 即可将[本地试玩器](object-list.md)指向已核对的版本 3 目录。
+
+### 固定音效需求的对照
+
+针对[前一次 120 秒冷读](sound-stages.md)，[重放工具](../tools/perf/rice_replay.py)从新版包解码每一页并核对原始页摘要，以相同 Zstd 版本重建旧版字节长度，逐项匹配上轮请求。36 帧的 181 页里有 176 页变小。载荷从 6,452,764 B 降为 5,602,048 B，减少 850,716 B（13.18%）。按 4 KiB 向上计费共从 6,823,936 B 降为 5,959,680 B。
+
+第 75 帧从 265,914 B 降到 184,934 B，计费 200,704 B 后能放进一个 256 KiB 窗口。另 8 帧仍超限，按整页计算至少要在窗口外解决 533,890 B。推算未计其他流量、解码和调度，不能直接换算成 FPS。
+
+```sh
+.venv/bin/python -B -m tools.perf.rice_replay reports/tes4-1.0.228-cb6aa2fb/outdoor-object-list-compact-clock-io3-120s-1920x1080-f7d07887f563-local.json --packs build/turn-sound-rice
+REOBLIVION_RICE_PACKS=build/turn-sound-rice .venv/bin/python -B -m unittest tests.test_rice_replay
+```

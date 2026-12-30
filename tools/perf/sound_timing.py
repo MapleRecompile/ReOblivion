@@ -132,12 +132,18 @@ def pressure_hooks(replace):
         ('soundTiming:soundTiming.splice(0),','soundTiming:soundTiming.splice(0),soundBlocks:soundBlocks.splice(0),')])
 
 
-def run(image, chrome, key, build, packs, engine, pressure=False):
+def run(image, chrome, key, build, packs, engine, pressure=False, shared=False):
     freeze = outdoor_engine.freeze
 
     def capture(routes,pinned=None):
         instrument(routes,pressure=pressure)
         return freeze(routes,pinned)
+
+    if shared:
+        from tools.perf import music_shared
+        # music_shared owns isolation, music wake hooks and the read probe.
+        with patch.object(outdoor_engine,'freeze',capture):
+            return music_shared.run(image,chrome,key,build,packs,engine,True)
 
     timer = music_wake.instrument if pressure else outdoor_io.instrument_timer
     with patch.object(outdoor_engine,'freeze',capture), patch.object(outdoor_io,'instrument_timer',timer):
@@ -169,11 +175,12 @@ if __name__ == '__main__':
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
     cli.add_argument('--pressure',action='store_true',help='include blocked poll snapshots and music wakes')
+    cli.add_argument('--shared-music',action='store_true',help='enable isolated shared music page delivery')
     cli.add_argument('--engine', choices=outdoor_engine.ENGINES, default='object-list')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
     data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm,
-               args.build, args.packs, args.engine, args.pressure)
+               args.build, args.packs, args.engine, args.pressure, args.shared_music)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
     print(sound_reads.summarize(data))
