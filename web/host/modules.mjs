@@ -47,6 +47,8 @@ export function boundModules(imports, layout, guest) {
       call(name,[p]) {
         if (name==='LoadLibraryA') {
           const h=resolve(p);
+          // TES4 probes the optional NVIDIA control panel for multi-GPU settings.
+          if (!h && ansi(p).toLowerCase()==='nvcpl.dll') return {eax:0,error:126};
           if (!h) return {pending:'unmounted library'};
           refs.set(h,(refs.get(h)??0)+1);
           return {eax:h};

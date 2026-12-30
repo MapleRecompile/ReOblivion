@@ -8,29 +8,33 @@
 
 亮度通过 Direct3D 9 的三通道 Gamma 表作用于最终画面。新配置默认使用 1024×768，已有配置保留上次保存的分辨率。Video 中切换 640×480、800×600 或 1024×768 会立即更新画面和鼠标位置，点 Return 保存。部分其他画质设置仍需按游戏提示重启。
 
+**Options → Video** 默认启用 **Shadows on Grass** 和 **HDR Lighting**，**Shadow Filtering** 默认为 **High**。原版 HDR 与 Bloom、MSAA 互斥，因此默认关闭后两项。旧版试玩器保存的配置若同时缺少 `bShadowsOnGrass` 和 `iShadowFilter`，载入时也会应用这些默认值，保留原来的分辨率和其他个人设置。下次保存设置时一并写入。之后可自由切换三项，点 **Return** 保存，并按游戏提示重新载入页面。
+
 在 **Options → Video** 底部的 **Anti-aliasing** 选择 **4x** 或 **Off**。点 **Return** 保存后，重新载入同一地址。下一次创建设备时，游戏会读取 `Display` 下的 `iMultiSample`。原版菜单将 HDR 与 MSAA 视为互斥，选择 4× 时可能提示关闭 HDR。试玩器不会自动修改已有配置来开启 MSAA。
 
 试玩器按个人配置读取视距、高草、远景建筑和树木、水面反射、树冠阴影、高光与水深。旧命令中的 `--short-distance`、`--reduced-graphics` 和 `--reduced-lighting` 不再覆盖这些设置。原版菜单中其他灰色选项仍受设备能力限制。
 
 ## 构建与性能版兼容
 
-新生成的 post-window 构建包含 Video 点击分支、HDR 冲突提示和重置键位回调。若仍需保留 418733 个基本块的旧版 `generated/post` 和锁定该版本的性能构建，可在独立目录生成新版本，并用 Emscripten 7.0.5 编译补充模块。
+试玩器通过 D3D9 的扩展 Shader Model 2 能力选择原版第 5 档着色器，使用 WebGPU 的 `rgba16float` 纹理支持 HDR 渲染、混合与过滤。诊断程序仍可使用原来的设备配置。
+
+新生成的 post-window 构建包含着色器档位分支、Video 点击分支、HDR 冲突提示和重置键位回调。保留 418733 个基本块的旧版 `generated/post` 或锁定该版本的性能构建时，需要用前两条命令生成新版补充模块。使用 Emscripten 7.0.5。
 
 ```sh
-.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/menu
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/video
 .venv/bin/python -m tools.export.menu_blocks
-JOBS=6 .venv/bin/python tools/build_client.py --source generated/menu --output build/menu --cache build/obj-cache
+JOBS=6 .venv/bin/python tools/build_client.py --source generated/video --output build/video --cache build/obj-cache
 ```
 
-第二条命令核对两份源码映射和编译结果，生成仅供本机使用的 `web/host/menu_blocks_local.mjs`。其中的 330 个基本块来自同一份静态翻译。旧版首次遇到相应未映射入口时加载并校验模块，其余未知入口仍会中断。新版无需该文件。最后一条命令生成独立的完整构建，不会替换性能版。
+第二条命令核对两份源码映射和编译结果，生成仅供本机使用的 `web/host/menu_blocks_local.mjs`。其中的 332 个基本块来自同一份静态翻译。旧版首次遇到相应未映射入口时加载并校验模块，其余未知入口仍会中断。新版无需该文件。最后一条命令生成独立的完整构建，不会替换性能版。
 
 ## 本机验收
 
-使用临时 Chrome 配置操作四个子菜单，检查 43 个 INI 键、游戏内存、Gamma 表和重启后的 WebGPU 缓冲区尺寸及采样数。测试还会处理键位重置确认和画质提示。以下命令针对独立构建，移除 `--build build/menu` 则测试默认的 `build/post`。
+使用临时 Chrome 配置操作四个子菜单，检查 46 个 INI 键、游戏内存里的实际阴影过滤档位与 HDR 状态、Gamma 表和重启后的 WebGPU 缓冲区尺寸及采样数。测试还会处理键位重置确认和画质提示。以下命令针对独立构建，移除 `--build build/video` 则测试默认的 `build/post`。
 
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_settings \
-  --options --batch --build build/menu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  --options --batch --build build/video --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
 
 只测试普通字幕的双向切换可执行以下命令。

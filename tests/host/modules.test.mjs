@@ -52,6 +52,10 @@ test('late-only modules require an explicit load and release balanced references
   const p=65536;
   guest.set(Buffer.from('D3D9.DLL\0Direct3DCreate9\0../d3d9.dll\0'),p);
   assert.ok(api.provider.call('LoadLibraryA',[p+25]).pending);
+  guest.set(Buffer.from('NVCPL.dll\0other.dll\0'),p+64);
+  assert.deepEqual(api.provider.call('LoadLibraryA',[p+64]),{eax:0,error:126});
+  assert.equal(api.provider.call('LoadLibraryA',[p+74]).pending,'unmounted library');
+  assert.deepEqual(api.references(),{});
   assert.equal(api.handle(p),undefined);
   const h=api.provider.call('LoadLibraryA',[p]).eax;
   assert.equal(api.provider.call('LoadLibraryA',[p]).eax,h);

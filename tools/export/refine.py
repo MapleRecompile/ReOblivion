@@ -2226,6 +2226,15 @@ def extend(image,mapping,seeds):
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     if menus and 'slotsSha256' in menu_row:
+        # TES4 selects the active texture stage count from the shader tier.
+        # The bound lives in ECX, so the immediate-CMP switch scan misses it.
+        require([ins(pc) for pc in (0x44ce86,0x44ce8b,0x44ce8d,0x44ce8f)]==[
+            ('mov','ecx, 6'),('cmp','eax, ecx'),('ja','0x84cea8'),
+            ('jmp','dword ptr [eax*4 + 0x84ceb4]')],'bad shader tier dispatch')
+        stages=[word(image.data,0x44ceb4+4*i)-BASE for i in range(7)]
+        require(stages==[0x44cea8]*2+[0x44ce96]*2+[0x44ce9d]*3,'bad shader tier table')
+        for target in sorted(set(stages)):
+            g.add(target,'shader-tier',0x44ce8f)
         for target,source in menu_slots(image,menu_row,methods,ins).items():
             g.add(target,'menu-slot',source)
         g.walk()

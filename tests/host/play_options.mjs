@@ -14,8 +14,8 @@ const clicks=[
   [320,240],[380,192],
   [490,224],[490,258],[490,291],[490,325],[530,149,22,530,194],
   [490,156],[383,258],[383,292],[270,190],[490,325],
-  [530,338],{wheel:-720},[490,124],[383,157],[383,225],[490,292],
-  {wheel:-720},{wheel:-720},...[125,158,191,225,258,291].map(y=>[380,y,15]),
+  [530,338],{wheel:-720},[490,124],[383,157],[383,191],[383,225],[383,258],[490,292],[383,325],
+  {wheel:-720},{wheel:-720},...[158,191,225,258,291].map(y=>[380,y,15]),
   [490,325],[480,369,65],[320,176,80]
 ];
 
@@ -32,7 +32,8 @@ function verify(rt,target,restored,gamma) {
     fGrassEndDistance:3076,fGrassStartFadeDistance:2076,bDisplayLODBuildings:0,bDisplayLODTrees:0,
     bDisplayLODLand:0,fNoLODFarDistancePct:.99,iActorShadowCountInt:5,iActorShadowCountExt:3,
     bActorSelfShadowing:1,bDoCanopyShadowPass:0,fSpecularLOD1:510,fSpecularLOD2:810,
-    bUseBlurShader:0,bUseWaterHiRes:1,bUseWaterReflections:0,bUseWaterDisplacements:0,
+    bShadowsOnGrass:0,iShadowFilter:0,bDoHighDynamicRange:0,bUseBlurShader:0,
+    bUseWaterHiRes:1,bUseWaterReflections:0,bUseWaterDisplacements:0,
     bDynamicWindowReflections:0,fDecalLifetime:0,bDecalsOnSkinnedGeometry:0
   };
   for (const [key,value] of Object.entries(expected)) {
@@ -53,7 +54,7 @@ function verify(rt,target,restored,gamma) {
 
 export function settingsTrial(w,layout,settings,target) {
   const restored=!!settings.existingIni,actions=restored?[]:clicks.slice();
-  const confirmVideo=[320,260,95];
+  const confirmVideo=[320,260,95],confirmReset=[320,272,140];
   let x=320,y=240,frames=0,start=6,done=false,gamma,dialogs=0;
   const draw=target.drawIndexed,set=target.setGammaRamp,resize=target.resize;
   let samples;
@@ -79,6 +80,12 @@ export function settingsTrial(w,layout,settings,target) {
       if (!t) {
         const ids=activeMenuSnapshot(rt).map(row=>row.menuId);
         if (frames===6 && !restored && target.colorTexture().width!==1024) throw Error('wrong first-run mode');
+        if (frames===6) {
+          const enabled=restored?0:1;
+          if (rt.view.getUint32(0xb4f240,true)<5 || rt.guest[0xad92b8]!==enabled ||
+              rt.view.getUint32(0xb4f3a0,true)!==enabled*2 || rt.guest[0xb4f365]!==enabled ||
+              rt.guest[0xb4f368]!==0) throw Error('unexpected active shadow or lighting settings');
+        }
         if (actions[0]?.width || actions[0]?.returned) {
           const {width,returned}=actions.shift(),texture=target.colorTexture();
           if (ids.includes(1001) || (width && (texture.width!==width || texture.height!==width*3/4)) ||
@@ -87,8 +94,12 @@ export function settingsTrial(w,layout,settings,target) {
         }
         if (actions[0]?.reset) {
           if (!ids.includes(1001)) throw Error('missing key reset dialog');
-          actions[0]=[320,272,140];
-        } else if (ids.includes(1001) && actions[0]!==confirmVideo) {
+          // The reset dialog is registered before its buttons accept clicks.
+          // It uses a different confirmation position from the Video dialogs.
+          actions[0]=confirmReset;
+          start=frames+60;
+          return result;
+        } else if (ids.includes(1001) && actions[0]!==confirmVideo && actions[0]!==confirmReset) {
           // Enabling MSAA can show both an HDR warning and a restart
           // notice. Wait for the dialog fade before clicking OK.
           if (++dialogs>16) throw Error('stuck in Video dialog '+[frames,x,y,actions[0]]);

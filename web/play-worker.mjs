@@ -123,7 +123,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
   let saveOptions,menuBlock;
   profile.bindMenuSettings=save=>{saveOptions=save;};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
-    graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
+    graphicsProfile:{...graphics,cube:true,enhancedShaders:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   let resume,musicTurns;
   if (musicResume===true && rt.serviceMusic && globalThis.scheduler?.postTask && globalThis.TaskController) {
     const helper=await import('./host/music_resume.mjs');
@@ -157,10 +157,10 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       await stop.ready;
       metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
-      // Pinned performance trials predate the Options callbacks.
+      // Pinned performance trials predate the shader tier switch and Options callbacks.
       // Only these old engines need the locally compiled additional blocks.
       if (stop.reason==='unmapped' && !menuBlock &&
-          (stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
+          (stop.pc===0x84ce9d || stop.pc===0x84ce96 || stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
         menuBlock=await legacyMenu(w);
       }
       if (stop.reason==='unmapped' && menuBlock && w.pc()===stop.pc && menuBlock(w.regs(),w.guest())) continue;

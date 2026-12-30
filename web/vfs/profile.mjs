@@ -44,6 +44,32 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
   let user=existingIni?.slice(),ready,data;
   if (user!==undefined && (!(user instanceof Uint8Array) || user.length>1048576))
     throw Error('invalid existing INI');
+  // The original template and legacy player profiles lack both shadow
+  // controls. Once added, even an explicit Off survives subsequent launches.
+  function displayDefaults(bytes,fresh) {
+    if (bytes.some(c=>!c || c>127)) throw Error('unsupported personal INI encoding');
+    const contents=new TextDecoder().decode(bytes);
+    if (!fresh) {
+      const settings=parse(contents);
+      if (settings.has('display\0bshadowsongrass') || settings.has('display\0ishadowfilter')) return bytes;
+    }
+    const lines=contents.split(/(?<=\n)/);
+    if (fresh) {
+      edit(lines,'Display','iSize W','1024');
+      edit(lines,'Display','iSize H','768');
+    }
+    edit(lines,'Display','bDrawShadows','1');
+    edit(lines,'Display','bShadowsOnGrass','1');
+    edit(lines,'Display','iShadowFilter','2');
+    // TES4's HDR path excludes both Bloom and multisampling.
+    edit(lines,'BlurShaderHDR','bDoHighDynamicRange','1');
+    edit(lines,'BlurShader','bUseBlurShader','0');
+    edit(lines,'Display','iMultiSample','0');
+    const result=new TextEncoder().encode(lines.join(''));
+    if (result.length>1048576) throw Error('profile too large');
+    return result;
+  }
+  if (defaultDisplay && user) user=displayDefaults(user,false);
   async function load() {
     const h=mount.open(template);
     try {
@@ -51,13 +77,7 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       if (!n || n>1048576) throw RangeError('invalid template length');
       const bytes=await mount.readAt(h,0,n);
       if (bytes.length!==n) throw Error('incomplete INI');
-      data=Uint8Array.from(bytes);
-      if (defaultDisplay) {
-        const lines=new TextDecoder().decode(data).split(/(?<=\n)/);
-        edit(lines,'Display','iSize W','1024');
-        edit(lines,'Display','iSize H','768');
-        data=new TextEncoder().encode(lines.join(''));
-      }
+      data=defaultDisplay?displayDefaults(bytes,true):Uint8Array.from(bytes);
     } finally {
       mount.close(h);
     }

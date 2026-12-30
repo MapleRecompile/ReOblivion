@@ -5,7 +5,7 @@ import {trackDisplayMemory,textureBytes} from './scene_memory.mjs';
 test('D3D GPU estimates use post-conversion storage and full blocks on small mips',()=>{
   const levels=[{w:4,h:4},{w:2,h:2},{w:1,h:1}];
   for (const [gpuFormat,bytes] of [['bc1-rgba-unorm',24],['bc3-rgba-unorm',48],['rgba32float',336],
-    ['r8unorm',21],['bgra8unorm',84]]) {
+    ['rgba16float',168],['r8unorm',21],['bgra8unorm',84]]) {
     assert.equal(textureBytes({gpuFormat,levels,cube:true}),bytes*6);
   }
 });

@@ -129,7 +129,7 @@ export async function legacyMenu(w) {
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==
-      '0c666d350adbdb652b54f0c110af216f777bdbd5046c8e15816b9964262b0812')
+      '48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac')
     throw Error('unverified menu blocks');
   const {instance}=await WebAssembly.instantiate(bytes,{env:{memory:w.memory}});
   return instance.exports.menu;

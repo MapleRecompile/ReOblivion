@@ -58,7 +58,7 @@
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine
 ```
 
-试玩器保留个人视距和光照设置，忽略旧命令中的简化画质参数。要启用 **4× MSAA**，在 Options → Video 底部的 Anti-aliasing 选择 4x，点 Return 保存并重新载入页面。原版菜单会提示 HDR 与抗锯齿的冲突。详见[个人设置](docs/play-settings.md)。
+试玩器默认开启草地阴影和 HDR，阴影过滤设为 High。使用旧版引擎时，先[更新本地补充模块](docs/play-settings.md#构建与性能版兼容)。试玩器保留个人视距和光照设置，忽略旧命令中的简化画质参数。要启用 **4× MSAA**，在 Options → Video 底部的 Anti-aliasing 选择 4x，点 Return 保存并重新载入页面。原版菜单会提示 HDR 与抗锯齿的冲突。详见[个人设置](docs/play-settings.md)。
 
 可加 [`--background-pathing`](docs/path-burst.md#本机试玩) 让游戏在后台处理寻路。短视距对照中，原本集中在一帧的搜索分散到 79 帧，最慢帧从 250.4 降至 130.5 ms。此实验选项可能改变 NPC 的响应时机，只在本次试玩生效。
 

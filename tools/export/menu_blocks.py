@@ -1,4 +1,4 @@
-"""Build the additional Options menu blocks for existing 418733-block player trials."""
+"""Build the additional shader tier and Options menu blocks for existing 418733-block player trials."""
 import base64
 import json
 from pathlib import Path
@@ -9,8 +9,8 @@ from tools.analyze.pe import ROOT, require
 from tools.build_client import sha, snapshot
 
 OLD='9b46b6fee61617ea4f83c03427c53787bd51b89b5b4cbe714f3192e372092778'
-NEW='6066c6236e6786a19f969a8db1b1af4af7f0a0be7ace1175c0a1ebfefd3f8b53'
-MODULE='0c666d350adbdb652b54f0c110af216f777bdbd5046c8e15816b9964262b0812'
+NEW='4a3c125a8cff120b966810efb588174b9d87cf511db2a9fe0da2da49e87662a4'
+MODULE='48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac'
 
 
 def entries(source,digest):
@@ -25,7 +25,7 @@ def compile_menu(old,new,work):
     original=entries(old,OLD).keys()
     rows=entries(new,NEW)
     extra=sorted(rows.keys()-original)
-    require(len(extra)==330 and original<=rows.keys(),'unexpected menu coverage')
+    require(len(extra)==332 and original<=rows.keys(),'unexpected menu coverage')
     units={}
     functions=[]
     for addr in extra:
@@ -62,7 +62,7 @@ def compile_menu(old,new,work):
 
 if __name__=='__main__':
     with TemporaryDirectory(dir=ROOT/'build') as folder:
-        raw=compile_menu(ROOT/'generated/post',ROOT/'generated/menu',Path(folder))
+        raw=compile_menu(ROOT/'generated/post',ROOT/'generated/video',Path(folder))
         dest=ROOT/'web/host/menu_blocks_local.mjs'
         module=Path(folder)/dest.name
         module.write_text("export default '"+base64.b64encode(raw).decode()+"';\n")

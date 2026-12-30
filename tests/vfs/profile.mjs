@@ -262,6 +262,24 @@ function graphics(text=videoIni,options={}) {
   return {...ctx,int,read,write,existingIni};
 }
 
+test('player upgrades legacy video defaults once and preserves subsequent menu choices',async()=>{
+  const raw='[Display]\r\niSize W=800\r\niMultiSample=4\r\nbDrawShadows=0\r\n'+
+    '[BlurShaderHDR]\r\nbDoHighDynamicRange=0\r\n[BlurShader]\r\nbUseBlurShader=1\r\n[Audio]\r\nfVolume=0.5\r\n';
+  const options={defaultDisplay:true,reducedGraphics:false};
+  const {int,snapshot,saveOptions}=graphics(raw,options);
+  const grass=['Display','bShadowsOnGrass'],filter=['Display','iShadowFilter'];
+  const hdr=['BlurShaderHDR','bDoHighDynamicRange'],msaa=['Display','iMultiSample'];
+  assert.deepEqual([grass,filter,hdr,msaa,['Display','bDrawShadows'],['BlurShader','bUseBlurShader'],
+    ['Display','iSize W']].map(k=>int(k).eax),[1,2,1,0,1,0,800]);
+  await saveOptions([[...grass,'0'],[...filter,'1'],[...hdr,'0'],[...msaa,'4']]);
+  const saved=new TextDecoder().decode(snapshot());
+  assert.ok(saved.endsWith('[Audio]\r\nfVolume=0.5\r\n'));
+  const next=graphics(saved,options);
+  assert.deepEqual(next.snapshot(),snapshot());
+  assert.deepEqual([grass,filter,hdr,msaa].map(k=>next.int(k).eax),[0,1,0,4]);
+  assert.deepEqual(graphics(raw).snapshot(),new TextEncoder().encode(raw));
+});
+
 test('reduced graphics only caps existing personal keys without raising lower object distances',()=>{
   for (const reducedGraphics of [undefined,false,1,'true']) {
     const {int,read}=graphics(videoIni,{reducedGraphics});

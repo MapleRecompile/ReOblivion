@@ -48,6 +48,22 @@ test('D3D9 adapter enumeration bounds, mode layout, failure and final release',(
   assert.equal(api.stats().length,0);
 });
 
+test('player exposes the extended shader profile and filterable FP16 render textures',()=>{
+  const {guest,api,invoke}=setup({enhancedShaders:true});
+  const ptr=0x12000;
+  assert.equal(invoke(5,0,0,ptr),0);
+  assert.equal(new TextDecoder().decode(guest.slice(ptr,ptr+2)),'nv');
+  assert.equal(invoke(14,0,1,ptr),0);
+  assert.equal(api.get(ptr+272),32);
+  assert.equal(api.get(ptr+280),512);
+  for (const usage of [0,1,0x20000,0x80000,0xa0001])
+    assert.equal(invoke(10,0,1,22,usage,3,113),0);
+  assert.equal(invoke(12,0,1,22,113,75),0);
+  for (const [usage,type] of [[2,3],[1,1],[1,5],[0x200000,3]])
+    assert.equal(invoke(10,0,1,22,usage,type,113),0x8876086a);
+  assert.equal(setup().invoke(10,0,1,22,0x80000,3,113),0x8876086a);
+});
+
 test('adapter flags follow the tested format subset and failed checks preserve outputs',()=>{
   const {guest,api,invoke}=setup({bc:true,limits:{maxTextureDimension2D:2048,maxVertexBuffers:4}});
   const p=0x12000;
@@ -278,9 +294,9 @@ test('frequent device updates preserve lost-device precedence and state validati
   }
 });
 
-test('water map locks retain D3D byte pitches while float targets stay GPU-only',()=>{
+test('HDR and water map locks retain D3D byte pitches while float targets stay GPU-only',()=>{
   const {texture,dev,call,guest,get,uploads,target}=textureFixture();
-  for (const [format,height,pitch] of [[81,1,256],[116,16,2048],[114,16,512]]) {
+  for (const [format,height,pitch] of [[81,1,256],[113,16,1024],[116,16,2048],[114,16,512]]) {
     assert.equal(texture(128,height,1,format),0);
     const tex=get(out+4);
     assert.equal(call(tex,19,[0,p,0,0]),0);
@@ -292,7 +308,7 @@ test('water map locks retain D3D byte pitches while float targets stay GPU-only'
     assert.equal(call(tex,2,[]).eax,0);
   }
   target.createRenderTexture=layout=>({texture:layout,destroy(){}});
-  for (const format of [114,116]) {
+  for (const format of [113,114,116]) {
     assert.equal(dev(23,128,128,1,1,format,0,out+4,0),0);
     const tex=get(out+4);
     assert.equal(call(tex,19,[0,p,0,0]),invalid);

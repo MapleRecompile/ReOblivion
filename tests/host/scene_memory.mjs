@@ -4,7 +4,7 @@ export function textureBytes(layout) {
   const {gpuFormat,levels,cube}=layout;
   const block=gpuFormat.startsWith('bc')?4:1;
   const unit=block===4?(gpuFormat.startsWith('bc1-')?8:16):
-    gpuFormat==='r8unorm'?1:gpuFormat==='rgba32float'?16:4;
+    gpuFormat==='r8unorm'?1:gpuFormat==='rgba32float'?16:gpuFormat==='rgba16float'?8:4;
   return levels.reduce((sum,{w,h})=>sum+Math.ceil(w/block)*Math.ceil(h/block)*unit,0)*(cube?6:1);
 }
 

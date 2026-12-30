@@ -5,7 +5,8 @@ const formats=new Map([
   [32,['rgba8unorm',4,1,false]], [33,['rgba8unorm',4,1,true]],
   // Luminance expands to RGB on upload only. Keep D3D lock pitches in bytes.
   [50,['rgba8unorm',1,1,false]],
-  [81,['rgba32float',2,1,false]], [114,['r32float',4,1,false]], [116,['rgba32float',16,1,false]],
+  [81,['rgba32float',2,1,false]], [113,['rgba16float',8,1,false]],
+  [114,['r32float',4,1,false]], [116,['rgba32float',16,1,false]],
   [28,['r8unorm',1,1,false]], [0x31545844,['bc1-rgba-unorm',8,4,false]],
   [0x33545844,['bc2-rgba-unorm',16,4,false]], [0x35545844,['bc3-rgba-unorm',16,4,false]]
 ]);

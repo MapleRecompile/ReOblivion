@@ -22,7 +22,7 @@ const pair=(fmt,back)=>fmt===22 && (back===22 || back===21);
 
 // A constrained discovery profile, not a claim that every D3D state already
 // renders. WebGPU supports 4x MSAA with one quality level on the display formats.
-function caps(com,p,frame,limits,cube) {
+function caps(com,p,frame,limits,cube,enhancedShaders) {
   if (!com.span(p,304,frame)) return invalid;
   const bytes=new Uint8Array(304), view=new DataView(bytes.buffer);
   const words=(offset,...values)=>values.forEach((n,i)=>view.setUint32(offset+4*i,n,true));
@@ -39,14 +39,15 @@ function caps(com,p,frame,limits,cube) {
   words(180,0xfffff,0xffffff,streams,2048,0xfffe0200,256,0xffff0200);
   view.setFloat32(208,8,true);
   words(232,1,0,1,0);
-  words(248,0,1,12,1,0,0,12,0,96);
+  // TES4 tier 5 needs 32 PS 2.x temporaries and more than 96 instruction slots.
+  words(248,0,1,12,1,0,0,enhancedShaders?32:12,0,enhancedShaders?512:96);
   com.guest.set(bytes,p);
   return 0;
 }
 
-export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(),reserve) {
+export function direct3D(com,{bc=false,cube=false,enhancedShaders=false,limits={}}={},windows=new Map(),reserve) {
   com.define(name,'cacbbd81d4646d42ae8dad0147f4275c',abi);
-  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits,cube),reserve,{bc,limits});
+  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits,cube,enhancedShaders),reserve,{bc,limits});
   const {guest,span,put}=com;
   function display(p,index,frame) {
     if (!modes[index] || !span(p,16,frame)) return invalid;
@@ -62,7 +63,9 @@ export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(
         if ((b&~2) || !span(c,1100,frame)) return invalid;
         const data=new Uint8Array(1100);
         const text=(p,s)=>data.set(new TextEncoder().encode(s),p);
-        text(0,'webgpu');
+        // TES4 selects its extended SM2 shader package by driver prefix.
+        // Keep the virtual adapter description independent of the host GPU.
+        text(0,enhancedShaders?'nv-webgpu':'webgpu');
         text(512,'ReOblivion WebGPU');
         text(1024,'\\\\.\\DISPLAY1');
         guest.set(data,c);
@@ -76,10 +79,12 @@ export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(
     }
     if (b!==1) return unavailable;
     switch (method) {
-      case 'GetDeviceCaps': return caps(com,c,frame,limits,cube);
+      case 'GetDeviceCaps': return caps(com,c,frame,limits,cube,enhancedShaders);
       case 'CheckDeviceType': return pair(c,d) || (e && c===22 && d===0)?0:unavailable;
       case 'CheckDeviceFormat': {
         if (e===5) return cube && adapterFormat(c) && !(d&~0x280001) && color.has(f)?0:unavailable;
+        // A16B16G16R16F supports render targets, filtering and post-pixel blending.
+        if (e===3 && f===113 && enhancedShaders) return adapterFormat(c) && !(d&~0xa0001)?0:unavailable;
         if (!adapterFormat(c) || ![1,3].includes(e) || (d&~0x280003)) return unavailable;
         if (d&2) return !(d&1) && e===1 && depth.has(f)?0:unavailable;
         if (e===3 && f===50) return d&1?unavailable:0;
@@ -94,7 +99,7 @@ export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(
         if (f) put(f,1);
         return 0;
       case 'CheckDepthStencilMatch':
-        return adapterFormat(c) && color.has(d) && depth.has(e)?0:unavailable;
+        return adapterFormat(c) && (color.has(d) || (enhancedShaders && d===113)) && depth.has(e)?0:unavailable;
       case 'CheckDeviceFormatConversion':
         return pair(c,d) || (color.has(c) && c===d)?0:unavailable;
     }
