@@ -189,5 +189,41 @@ export function prisonQueries({mem,get,valid}) {
       }
     }
   }
-  return {light,support,cull,material};
+  // 0x65e310 scans the low-process actor list. For actors whose last
+  // update is less than an hour old, the common branch only reads the
+  // clock and two virtual properties. Stop before any actor that might
+  // need an update, a callback, or a list change. Leave the last matching
+  // iteration to the guest to reproduce its stack stores and FP flags.
+  let skipped=0;
+  function actors(cpu,marker) {
+    const sp=cpu[4],clock=get(0xad5070);
+    if (!valid(sp,40) || get(sp)!==0x65e3b3 || cpu[1]!==cpu[6] || get(cpu[6])!==cpu[0] ||
+        get(0xa2e994)!==0x632e30 || get(0xa2e9b4)!==0x61bb10 ||
+        get(sp+20)>>>24 || get(sp+36) || !valid(clock,40) || f[0x9f0cd8/4]!==-1 ||
+        f[0x9eb4e0/4]!==1 || f[0xa60f94/4]!==0) return;
+    const now=f[clock/4+9];
+    if (!(now>=0 && now<24)) return;
+    let obj=cpu[6],link=cpu[7];
+    for (let i=0;i<128;i++) {
+      const table=get(obj);
+      if (!valid(obj,92) || (table!==0xa2c51c && table!==0xa2d9ac) || (get(obj+8)&0x200820) ||
+          get(table+0x1f0)!==marker || get(table+0x170)!==0x7ff0e0 || get(table+0x190)!==0x775f20) break;
+      const base=get(obj+28),process=get(obj+88);
+      if (!valid(base,44) || (get(base+40)&512) || !valid(process,24) ||
+          get(process)!==0xa2e98c) break;
+      const then=f[process/4+5];
+      if (!(then>=0 && then<=now && now-then<1)) break;
+      if (i) {
+        cpu[0]=table;
+        cpu[1]=cpu[6]=obj;
+        cpu[2]=get(obj+8)>>>11;
+        cpu[7]=link;
+        skipped++;
+      }
+      if (!valid(link,8)) break;
+      obj=get(link);
+      link=get(link+4);
+    }
+  }
+  return {light,support,cull,material,actors,skipped:()=>skipped};
 }

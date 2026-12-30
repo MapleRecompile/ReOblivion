@@ -30,7 +30,7 @@ function fixture(retainVertices) {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,260:16,263:16,374:112,375:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,260:16,263:16,374:112,375:112})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -57,6 +57,22 @@ test('the prison hook requires live gameplay in the opening cell and restores bo
     assert.equal(get(slot),method);assert.equal(get(slot-4),method);
     write(p,old);
   }
+});
+
+test('actor hooks keep unknown methods and restore the original slots on leaving the cell',()=>{
+  const {scene,write,get,cpu}=fixture();
+  const first=0xa2c51c+0x1f0,other=0xa2d9ac+0x1f0;
+  write(first,0x5d6850);write(other,0x5d6840);
+  scene.present();
+  assert.equal(get(other),0x5d6840);
+  const pc=get(first);
+  assert.equal(pc,0x4001a4);
+  cpu[4]=sp;cpu[8]=pc;
+  assert.ok(scene.resume({reason:'unmapped',pc}));
+  assert.equal(cpu[8],0x5d6850);
+  write(cell+12,1);scene.present();
+  assert.equal(get(first),0x5d6850);
+  assert.equal(get(other),0x5d6840);
 });
 
 test('additional lighting follows this frame’s light identity, eye, position and flicker',()=>{
@@ -368,6 +384,60 @@ test('streamed face passes follow the current vertex range and reject changed da
   }
 });
 
+test('a rebuilt face and its later pass share the current retained vertices only for one frame',()=>{
+  const copies=[];
+  const {scene,write,get,draw,packet,packets,target,rt}=fixture(bytes=>{
+    const range={offset:288*copies.length,buffer:{},bytes:bytes.slice()};
+    copies.push(range);
+    return range;
+  });
+  const data=0x25000,pos=0x26000,extra=0x27000,manager=0x28000,scratch=0x29000;
+  const words=new Uint32Array(rt.guest.buffer);
+  write(renderer+0x8b0,manager);write(manager,0xa3824c);
+  write(manager+64,scratch);write(manager+68,4096);
+  write(a+0x208,data);write(data,0xa3e8d8);write(data+8,4);
+  words.set([pos,pos+64,0,pos+128,0x80000001,0,extra],data/4+7);
+  words.set([2,1,0,pos+192],data/4+16);
+  words.set([0xa01d6c,1,0,4,2,extra+64,0,0,extra+128,0x20002],extra/4);
+  for (let i=0;i<2;i++) {
+    const block=extra+256+64*i;
+    words.set([2,3,12,48,12,i,0],extra/4+16+7*i);
+    write(extra+128+4*i,block);
+    words.set([0xa3f898,48,block+12],block/4);
+  }
+  const {vs,vertices,indices}=packet;
+  Object.assign(packet,{stride:72,offset:0,start:0,base:0,indexSize:2,primitives:2,strip:true,
+    elements:[[0,0,2,0,0,0],[0,12,2,0,3,0],[0,24,3,0,10,0],
+      [0,40,1,0,5,0],[0,48,2,0,6,0],[0,60,2,0,7,0]]});
+  vs.result.reflection.inputs=[{usage:0,usageIndex:0}];
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    vs.result.reflection.floatRegionBytes=304;
+    assert.equal(draw(b,96,[1,2,3]),false);
+    write(pos,i);
+    if (i<=3) {
+      const vb=new Uint8Array(288);
+      vb[0]=i;
+      target.beforeMutation(vertices.buffer,true,0,vb);
+      target.beforeMutation(indices.buffer,true,0,new Uint8Array(8));
+    } else write(data+44,0x80010001);
+    assert.equal(draw(a,96,[1,2,3]),i>3);
+    vs.result.reflection.floatRegionBytes=64;
+    assert.equal(draw(a,260),i>3);
+    if (i>3) {
+      assert.equal(get(data+44),0x80000001);
+      assert.equal(get(scratch),i);
+      assert.equal(copies.at(-1).bytes[0],i);
+      for (const p of packets.slice(-2)) {
+        assert.equal(p.vertices,copies.at(-1));
+        assert.equal(p.offset,288*(i-4));
+      }
+    }
+  }
+  assert.equal(copies.length,2);
+  assert.equal(scene.stats().faceLights,2);
+});
+
 function shaderFixture() {
   const {scene,cpu,write,get,rt}=fixture();
   const shader=0x20000,pass=0x21000,slots=0x22000,states=0x23000,node=0x24000;
@@ -583,20 +653,20 @@ test('interleaved NPC shadows reuse only this frame’s projection for the match
   assert.equal(draw(b,374,[light+4]),false);
 });
 
-test('rigid shadow receivers recompute a validated projection for a moving light',()=>{
+for (const scale of [1,0.5]) test(`rigid shadow receivers follow a moving light at scale ${scale}`,()=>{
   const {scene,draw,packet,packets,write,rt}=fixture();
   const put=(p,data)=>new Float32Array(rt.guest.buffer,p,data.length).set(data);
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],lamp=0x1a000;
   put(renderer+0x980,[...identity,2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0]);
-  put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,1]);
+  put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,scale]);
   put(light+16,identity);
   write(light+0x100,lamp);put(lamp+0x170,[15,26,37]);
   packet.vs.result.reflection.floatRegionBytes=384;
   packet.clipPlanes=new Float32Array(24);
   packet.images=[{image:{texture:{}}}];
   const v=new Float32Array(packet.constants.vs.F.buffer);
-  v.set([2,0,0,20,0,3,0,60,0,0,4,115,0,0,1,30]);
-  v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],32);
+  v.set([2*scale,0,0,20,0,3*scale,0,60,0,0,4*scale,115,0,0,scale,30]);
+  v.set([scale,0,0,10,0,scale,0,20,0,0,scale,30,0,0,0,1],32);
   v.set([5,6,7,100],64);
   for (let i=0;i<3;i++) {
     scene.present();draw(a,374,[light]);
@@ -607,8 +677,12 @@ test('rigid shadow receivers recompute a validated projection for a moving light
   scene.present();draw(a,374,[light]);
   assert.equal(draw(b,374,[light]),true);
   const values=new Float32Array(packets.at(-1).constants.vs.F.buffer);
-  assert.deepEqual([...values.slice(32,48)],[1,0,0,12,0,1,0,23,0,0,1,34,0,0,0,1]);
+  assert.deepEqual([...values.slice(32,48)],[scale,0,0,12,0,scale,0,23,0,0,scale,34,0,0,0,1]);
   assert.deepEqual([...values.slice(64,68)],[1,2,3,101]);
+  put(b+0x17c,[scale*0.5]);
+  scene.present();draw(a,374,[light]);
+  assert.equal(draw(b,374,[light]),false);
+  put(b+0x17c,[scale]);
   rt.guest[light+0xf5]=1;
   scene.present();draw(a,374,[light]);
   assert.equal(draw(b,374,[light]),false);
@@ -883,6 +957,35 @@ test('masked receivers preserve their diffuse image and use the live shadow text
       assert.equal(q.images[0],diffuse);
       assert.equal(q.images[1],map);
       assert.equal(q.clipPlanes[0],i);
+    }
+  }
+});
+
+for (const pass of [232,234]) test(`pass ${pass} transforms a live empty second slot only after validating its color`,()=>{
+  for (const black of [true,false]) {
+    const {scene,draw,packet,packets,write,rt}=fixture();
+    const put=(p,data)=>new Float32Array(rt.guest.buffer,p,data.length).set(data);
+    const lamp=0x1a000;
+    put(renderer+0x980,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0]);
+    put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,1]);
+    write(light+0x100,lamp);put(lamp+0x170,[15,26,37]);
+    put(0xb52330,[11,22,33]);
+    const v=new Float32Array(packet.constants.vs.F.buffer);
+    v.set([2,0,0,20,0,3,0,60,0,0,4,115,0,0,1,30]);
+    v.set([-10,-20,-30],100);
+    v.set([5,6,7,200,1,2,3,0.001],64);
+    new Float32Array(packet.constants.ps.F.buffer).set([black?0:1,0,0,1],12);
+    for (let i=0;i<4;i++) {
+      scene.present();
+      packet.vs.result.reflection.floatRegionBytes=416;
+      draw(a,291,[light]);
+      packet.vs.result.reflection.floatRegionBytes=pass===232?288:416;
+      if (i===3) put(0xb52330,[19,28,37]);
+      assert.equal(draw(b,pass,[light,0]),black && i===3);
+    }
+    if (black) {
+      const actual=new Float32Array(packets.at(-1).constants.vs.F.buffer);
+      assert.deepEqual([...actual.slice(68,72)],[9,8,7,Math.fround(0.001)]);
     }
   }
 });

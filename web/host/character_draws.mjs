@@ -17,7 +17,10 @@ const supportMarker=0x400180,lightMarker=0x400184;
 const cullMarker=0x400188,stateMarker=0x40018c;
 const sortMarker=0x400190,materialMarker=0x400198;
 const textureMarker=0x40019c,constantMarker=0x4001a0;
+const actorMarker=0x4001a4;
 const prisonSlots=[
+  [0xa2c51c+0x1f0,0x5d6850,actorMarker],
+  [0xa2d9ac+0x1f0,0x5d6850,actorMarker],
   [0xa386c0,0x6dfae0,textureMarker],
   [0xa5d740,0x933a00,constantMarker],
   [0xa5d810,0x933a00,constantMarker],
@@ -109,8 +112,8 @@ export function characterDraws(w,rt,target) {
     if (p.streams) for (const s of p.streams) use(s.vertices.buffer);
     for (const {image} of p.images) if (image) use(image.texture);
   }
-  // Streamed buffers still need the guest upload. Run the first draw
-  // of each affected mesh normally and only reuse its later passes.
+  // Streamed buffers need a fresh upload or a validated rebuild from
+  // current guest data before later passes can reuse their vertices.
   // Texture writes and resource destruction discard the binding itself.
   function beforeMutation(resource,upload,offset,bytes) {
     if (owner===prison) {
@@ -284,6 +287,9 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===materialMarker) {
         cpu[8]=0x870df0;
         queries.material(cpu);
+      } else if (stop.pc===actorMarker) {
+        cpu[8]=0x5d6850;
+        queries.actors(cpu,actorMarker);
       } else if (stop.pc===supportMarker) {
         if (!queries.support(cpu)) cpu[8]=0x808880;
       } else if (stop.pc===lightMarker) {
@@ -362,5 +368,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits()})};
+  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits(),actorScans:queries.skipped()})};
 }

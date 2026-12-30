@@ -166,3 +166,37 @@ test('material lookup needs both base classes and a live property before skippin
   assert.deepEqual([cpu[4],cpu[8],cpu[3],cpu[6],cpu[7]],[sp+16,0x86a92d,0x12345678,obj,property]);
   assert.deepEqual([get(sp+32),get(sp+68),get(property+4)],[property,property,3]);
 });
+
+test('actor scans stop before callbacks, overdue updates, invalid links and list mutation',()=>{
+  const {actors,skipped,mem,cpu,put,get,f}=fixture();
+  const first=0x20000,second=0x21000,third=0x22000,clock=0x23000;
+  const a=0xa2c51c,b=0xa2d9ac,marker=0x4001a4;
+  for (const table of [a,b]) {
+    put(table+0x170,0x7ff0e0);put(table+0x190,0x775f20);put(table+0x1f0,marker);
+  }
+  put(sp,0x65e3b3);put(0xad5070,clock);
+  f[clock/4+9]=3;f[0x9f0cd8/4]=-1;f[0x9eb4e0/4]=1;
+  put(0xa2e994,0x632e30);put(0xa2e9b4,0x61bb10);
+  for (const p of [first,second,third]) {
+    put(p,p===second?b:a);put(p+8,0x1409);put(p+28,p+128);put(p+88,p+256);
+    put(p+256,0xa2e98c);f[(p+276)/4]=2.5;
+  }
+  mem.set([second,list+8,third,0],list/4);
+  const start=[a,first,2,3,sp,5,first,list,0x5d6850];
+  for (const [at,bad] of [[sp,0x65e655],[sp+20,0x1000000],[sp+36,1],[list+4,0],[list,1],
+      [second+8,32],[second+8,2048],[second+8,0x200000],[second+168,512],[second+256,0],
+      [second+276,0x40000000],[second+276,0x40800000],[second+276,0x7fc00000],
+      [b+0x170,0],[b+0x190,0],[b+0x1f0,0],[0xa2e994,0],[0xa2e9b4,0]]) {
+    const old=get(at);
+    put(at,bad);cpu.set(start);actors(cpu,marker);put(at,old);
+    assert.deepEqual([...cpu],at===list+4?[b,second,2,3,sp,5,second,0,0x5d6850]:start);
+  }
+  assert.equal(skipped(),1);
+  put(third+8,32);
+  cpu.set(start);actors(cpu,marker);
+  assert.deepEqual([...cpu],[b,second,2,3,sp,5,second,list+8,0x5d6850]);
+  put(third+8,0x4000);
+  cpu.set(start);actors(cpu,marker);
+  assert.deepEqual([...cpu],[a,third,8,3,sp,5,third,0,0x5d6850]);
+  assert.equal(skipped(),4);
+});

@@ -11,7 +11,7 @@ export function prisonSkin({get,valid,mem}) {
   function fill(row,verify,second=false) {
     const skin=row.skin,flags=get(row.data+44);
     if (!valid(skin,44) || get(skin)!==0xa2499c || get(skin+36)!==3 ||
-        !valid(row.data,48) || get(row.data)!==0xa3f038 || (row.pass===8 && row.dynamic ?
+        !valid(row.data,48) || get(row.data)!==0xa3f038 || (row.dynamic && (row.pass===8 || row.faceReady) ?
           flags!==0x80000001 && flags!==0x80010001 : flags!==0x40000001)) return false;
     const data=get(skin+8),parts=get(skin+12),bones=get(skin+20),count=get(skin+28);
     if (!valid(data,72) || !valid(parts,16) || get(parts)!==0xa417e8 || get(parts+8)!==(count>18?2:1) ||
