@@ -9,6 +9,7 @@ assert.equal(args.length,2,'expected baseline and counts directories');
 const {hash:baseline,w:base}=await load(args[0]);
 assert.equal(baseline,combinedTransformEngine);
 const {hash:candidate,w:trial}=await load(args[1]);
+assert.equal(candidate,'bb40c83f8016c2cd47c82a21d400d2ed42a1eb3275ca0a4a164797eeb2f1a819');
 assert.deepEqual(Object.keys(trial).sort(),[...Object.keys(base),'unit_counts'].sort());
 for(const key of ['guest','capacity','regs','cpu_bytes','last_address','stop_address','module_table','dynamic_base'])
   assert.equal(trial[key](),base[key](),key);
