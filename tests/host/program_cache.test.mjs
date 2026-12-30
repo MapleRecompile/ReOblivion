@@ -454,6 +454,28 @@ test('revisiting a material binds the original ordered views with fresh dynamic 
   renderer.close();
 });
 
+test('each sampler of a shared view keeps its own later material choices',async t=>{
+  const {draw,renderer,packet,bound}=setup(t,{batch:true});
+  const [first]=packet.images;
+  first.s.type='2d';
+  const second={...first,s:{type:'2d',textureBinding:4,samplerBinding:5}};
+  packet.ps.result.reflection.samplers.push(second.s);
+  packet.images.push(second);
+  // Both slots use the same fallback view. Revisit every combination in
+  // a different order, including multiple alternate samplers at slot zero.
+  for (const order of [[0,1,2,3,4,5],[3,0,5,4,1,2]]) {
+    for (const id of order) {
+      first.u=['repeat','mirror-repeat','clamp-to-edge'][id>>1];
+      second.mag=1+(id&1);
+      await draw();
+      assert.equal(bound.at(-1),id+1);
+    }
+    renderer.flush();
+  }
+  assert.equal(renderer.stats().groups,6);
+  renderer.close();
+});
+
 test('the material cache rotates after 1024 distinct groups without dropping draws',async t=>{
   const {draw,renderer,packet,bound}=setup(t,{batch:true});
   const item=packet.images[0];

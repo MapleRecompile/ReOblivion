@@ -532,15 +532,26 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   // pinning old textures when a material disappears. Cap live permutations
   // across all pipelines, even if the guest keeps every texture resident.
   let groups=new WeakMap(),cached=0;
+  // Samplers already live for the renderer's lifetime. Keep the first one
+  // directly on its view branch and allocate a second lookup only if that
+  // view is sampled another way. Texture views always remain weak keys.
+  function materialNode(sampler) {
+    return {sampler,alternates:null,views:null,group:null};
+  }
   function bindGroup(row) {
     let node=groups.get(row);
-    if (!node) groups.set(row,node=new WeakMap());
+    if (!node) groups.set(row,node=materialNode(null));
     const entries=row.entries;
-    for (let i=2;i<entries.length;i++) {
-      const key=entries[i].resource;
-      let next=node.get(key);
-      if (!next) node.set(key,next=new WeakMap());
-      node=next;
+    for (let i=2;i<entries.length;i+=2) {
+      const texture=entries[i].resource,sampler=entries[i+1].resource;
+      const views=node.views??=new WeakMap();
+      node=views.get(texture);
+      if (!node) views.set(texture,node=materialNode(sampler));
+      else if (node.sampler!==sampler) {
+        const alternates=node.alternates??=new WeakMap();
+        node=alternates.get(sampler);
+        if (!node) alternates.set(sampler,node=materialNode(sampler));
+      }
     }
     if (node.group) return node.group;
     node.group=device.createBindGroup({layout:row.layout,entries});
