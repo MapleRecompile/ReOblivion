@@ -6,14 +6,15 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {execFileSync} from 'node:child_process';
-import {combinedTransformEngine as baseline} from './reference_build.mjs';
+import {combinedTransformEngine as baseline, storePairLeanEngine} from './reference_build.mjs';
 import {plan,compare,guestDiff,routeChecks} from './driver_entries.mjs';
 import {guarded} from './arena_entries.mjs';
 import {probe} from './spike_entries.mjs';
 
-const [baseDir,trialDir]=process.argv.slice(2);
-const candidate='2d187f4bd9eb5bad11a406789da0f8bab6dd672c587bf515f47cc4279b9c5198';
-assert.equal(process.argv.length,4,'expected baseline_dir candidate_dir');
+const [baseDir,trialDir,option]=process.argv.slice(2);
+const fixed=option==='--release';
+assert.equal(process.argv.length,fixed?5:4,'expected baseline trial [--release]');
+const candidate=fixed?storePairLeanEngine:'2d187f4bd9eb5bad11a406789da0f8bab6dd672c587bf515f47cc4279b9c5198';
 async function compile(dir,hash) {
   assert.equal(JSON.parse(readFileSync(join(dir,'objects.json'))).wasm.sha256,hash);
   const bytes=readFileSync(join(dir,'oblivion.wasm'));
@@ -139,13 +140,13 @@ function general() {
   const a=new WebAssembly.Instance(original).exports,b=new WebAssembly.Instance(trial).exports;
   assert.deepEqual(layout(a),layout(b));
   const ref=instance(a),test=instance(b);
-  summary.routes=routeChecks(b,ref,test);
+  summary.routes=routeChecks(b,ref,test,fixed);
   assert.equal(summary.routes,88);
   summary.results=Object.entries(paths).map(([n,pcs])=>compare(pcs,+n,ref,test));
   for (const result of summary.results) assert.deepEqual(result.mismatches,[]);
   const total=summary.results.reduce((sum,x)=>sum+x.checks,0);
   assert.equal(total,100360);
-  assert.equal(b.route_count(),total+summary.routes);
+  if(!fixed) assert.equal(b.route_count(),total+summary.routes);
   const guest=w=>Buffer.from(w.memory.buffer,w.guest(),w.capacity());
   assert.deepEqual(guestDiff(guest(a),guest(b)),[]);
   summary.guestBytes=a.capacity();
@@ -158,8 +159,8 @@ for(const offset of [0,1,2,3]) {
   assert.notEqual(a.memory.buffer,b.memory.buffer);
   assert.deepEqual(layout(a),layout(b));
   const ref=fixture(a),test=fixture(b);
-  let enabled=false,count=0;
-  assert.equal(b.route_count(),0);
+  let enabled=fixed,count=0;
+  if(!fixed) assert.equal(b.route_count(),0);
   function check(entry,watch=0,dirty=0,frame=0,length=+!!watch) {
     const {sp,pc,constant,ret}=entry;
     const args={...entry,watch,length,dirty,frame};
@@ -176,7 +177,7 @@ for(const offset of [0,1,2,3]) {
       if(watch || dirty || frame) summary.observed++;
       else summary.directRuns++;
     }
-    assert.equal(b.route_count(),count,key);
+    if(!fixed) assert.equal(b.route_count(),count,key);
     const {reason,ctrl}=expected;
     if(watch && watch!==miss) {
       assert.equal(reason,'trap',key);
@@ -206,7 +207,7 @@ for(const offset of [0,1,2,3]) {
   const normal={pc:zone,sp:stack+offset};
   check(normal);
   enabled=true;
-  b.route_select(1);
+  if(!fixed) b.route_select(1);
   // Check nonzero watch lengths whose least significant bytes are clear.
   for(const length of [0x100,0x10000,0x1000000,0x80000000])
     check(normal,first,0,0,length);
@@ -236,11 +237,11 @@ for(const offset of [0,1,2,3]) {
     for(const addr of new Set(writes)) for(const dirty of [0,4]) check(entry,addr+offset,dirty);
     check(entry);
   }
-  enabled=false;
-  b.route_select(0);
+  enabled=fixed;
+  if(!fixed) b.route_select(0);
   check(normal);
   check(normal,0,4);
   check(normal,first+offset);
-  assert.equal(b.route_count(),count);
+  if(!fixed) assert.equal(b.route_count(),count);
 }
 console.log(JSON.stringify(summary));

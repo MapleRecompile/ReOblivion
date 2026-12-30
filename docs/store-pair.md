@@ -20,3 +20,33 @@
 node tools/perf/store_pair_check.mjs build/store-probe/seven-full build/store-probe/trial
 .venv/bin/python -B -m unittest tests.test_store_pair tests.test_locked_pair tests.test_paired_clock
 ```
+
+## 同实例与精简构建
+
+较早的[全模块试验](watch-pair.md)在冷入口版上另行修改过热区和冷区。这里仅修改七项引擎中从 run 直接或间接调用的指定热区和助手。未将旧版的冷函数改写叠加进来。
+
+[Chrome 1080p 交替开关](../reports/tes4-1.0.228-cb6aa2fb/store-pair-1920x1080-2d187f4bd9eb-local.json)使用短视距，每段 30 秒，略去开头 32 帧及末尾不完整的八帧组。每组 A、B 各四帧先取均值，再统计 A 减 B 的组间中位数，正数表示节省时间。
+
+| 顺序 | 组数 | B 的 CPU 更快组数 | CPU 组差 ms | 帧耗组差 ms | 扣除暂停的组差 ms | 平均帧耗 A → B ms | P99 A → B ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 157 | 104 | 0.290 | 0.375 | 0.350 | 23.375 → 22.800 | 42.6 → 40.5 |
+| BAABABBA | 156 | 102 | 0.384 | 0.425 | 0.438 | 23.299 → 23.343 | 41.5 → 50.0 |
+
+音乐最低缓冲 2,700 ms，调度欠载为零。虽然两段组差都有改善，第二段平均值和 P99 上升，保留可选开关。这个测试中两组每一帧的线程 CPU 时间均超过 60 Hz 的帧预算。
+
+[精简生成器](../tools/perf/store_release.py)从同一七项完整构建直接改写这 12,185 个位置，不再复制函数、增加探针或改变调用目标。保留全部原导出和函数编号，移除名称和调试节。精简版由 119,402,751 B 减至 119,280,895 B，减少 121,856 B，含函数体长度编码变化。[独立对照](../reports/tes4-1.0.228-cb6aa2fb/store-lean-entries-ae8bf5ca791f-local.json)对精简成品重测全部 100,360 组通用、88 组路由及 2,968 组写入样例。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.paired_clock --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --mode store-pair --build build/store-probe/trial --output build/store-pair.json
+.venv/bin/python -B -m tools.perf.store_release --build build/store-probe/seven-full --output build/store-probe/release
+node tools/perf/store_pair_check.mjs build/store-probe/seven-full build/store-probe/release --release
+```
+
+### 本地试玩
+
+使用如下组合。去掉 `--store-pair` 恢复原七项精简版。传给 `--build` 的路径须指向七项完整引擎，省略该参数可让启动器自行生成。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.play_compact --build build/store-probe/seven-full --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --budget balanced-audio
+```

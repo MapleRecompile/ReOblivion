@@ -51,3 +51,16 @@ class StorePair(unittest.TestCase):
         self.assertEqual((d['checks'],d['traps'],d['stores']), (2968,2636,72))
         self.assertEqual(d['directRuns']+d['observed']+d['disabled'], d['checks'])
         self.assertEqual((d['watchOnly'],d['dirtyOnly'],d['both']), (1380,112,1316))
+
+    def test_fixed_release_uses_original_routes_and_all_checks(self):
+        from tools.perf import store_release, outdoor_engine
+        release = json.loads((REPORT/'store-lean-entries-ae8bf5ca791f-local.json').read_bytes())
+        paired = json.loads((REPORT/'store-pair-entries-2d187f4bd9eb-local.json').read_bytes())
+        self.assertEqual(release['candidate'], store_release.LEAN)
+        self.assertEqual(outdoor_engine.ENGINES['store-pair'], store_release.LEAN)
+        for key in ('baseline','entries','checks','stores','routes','traps','results','guestBytes'):
+            self.assertEqual(release[key], paired[key])
+        self.assertEqual(release['disabled'], 0)
+        self.assertEqual(release['directRuns']+release['observed'], 2968)
+        self.assertGreater(release['dirtyOnly'], 0)
+        self.assertGreater(release['watchOnly'], 0)

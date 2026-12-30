@@ -85,6 +85,17 @@ class PairClock(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'changed paired report'):
             clock.evidence(data)
 
+    def test_store_pair_with_identical_run_wrappers(self):
+        from tools.analyze.pe import REPORT
+        import json
+        data = json.loads((REPORT/'store-pair-1920x1080-2d187f4bd9eb-local.json').read_bytes())
+        result = clock.evidence(data)
+        for order, groups, runs in (('ABBABAAB',157,16553779), ('BAABABBA',156,16467675)):
+            self.assertEqual(result['cpu'][order]['groups'], groups)
+            self.assertEqual(result['probeCoverage'][order], dict(frames=groups*4,hits=runs,misses=0))
+        with self.assertRaisesRegex(ValueError, 'unexpected paired run'):
+            clock.evidence(dict(data, probe='direct-region'))
+
     def test_recorded_direct_region_pair(self):
         from tools.analyze.pe import REPORT
         import json
