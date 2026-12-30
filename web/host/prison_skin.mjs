@@ -9,9 +9,10 @@ export function prisonSkin({get,valid,mem}) {
   const words=new Uint16Array(mem.buffer,mem.byteOffset,mem.length*2);
   const matrix=new Float32Array(13),palette=new Float32Array(18*12);
   function fill(row,verify,second=false) {
-    const skin=row.skin;
+    const skin=row.skin,flags=get(row.data+44);
     if (!valid(skin,44) || get(skin)!==0xa2499c || get(skin+36)!==3 ||
-        !valid(row.data,48) || get(row.data)!==0xa3f038 || get(row.data+44)!==0x40000001) return false;
+        !valid(row.data,48) || get(row.data)!==0xa3f038 || (row.pass===8 && row.dynamic ?
+          flags!==0x80000001 && flags!==0x80010001 : flags!==0x40000001)) return false;
     const data=get(skin+8),parts=get(skin+12),bones=get(skin+20),count=get(skin+28);
     if (!valid(data,72) || !valid(parts,16) || get(parts)!==0xa417e8 || get(parts+8)!==(count>18?2:1) ||
         !count || (count>18 && count!==36) || (second && count<=18) || get(data+64)!==count || !valid(bones,count*4)) return false;

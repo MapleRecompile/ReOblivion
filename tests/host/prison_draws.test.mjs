@@ -646,7 +646,7 @@ test('unequal skin partitions keep their draw counts and current shadow bindings
   }
 });
 
-test('skinned shadow receivers use their own transform and the current wrapped face upload',()=>{
+for (const source of [374,375]) test(`skinned receivers keep the current wrapped face and pose with shadow source ${source}`,()=>{
   const retained={buffer:{},offset:352},copies=[];
   const {scene,write,draw,packet,packets,target,rt}=fixture(bytes=>{
     copies.push(bytes.slice());
@@ -656,7 +656,8 @@ test('skinned shadow receivers use their own transform and the current wrapped f
   const f=new Float32Array(rt.guest.buffer);
   const identity=[1,0,0,0,1,0,0,0,1,0,0,0,1];
   const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
-  write(a+0x20c,0x30000);write(b+0x20c,instance);write(b+0x208,data);
+  if (source===375) write(a+0x20c,0x30000);
+  write(b+0x20c,instance);write(b+0x208,data);
   write(data,0xa3f038);write(data+8,4);write(data+44,0x80000001);
   write(instance,0xa2499c);write(instance+8,info);write(instance+16,root);
   write(instance+36,3);write(instance+40,0x35000);
@@ -680,10 +681,12 @@ test('skinned shadow receivers use their own transform and the current wrapped f
     values[168]=100+i;
     assert.equal(draw(b,105,[1,light,2]),false);
     target.beforeMutation(vertices.buffer,true,0,new Uint8Array(4));
-    packet.images=[{image:{texture:{}}}];
+    packet.images=[{s:{index:6},image:{texture:{},layout:{format:114}}}];
     packet.clipPlanes=new Float32Array(24).fill(i);
     values.fill(0);
-    assert.equal(draw(a,375,[light]),false);
+    vs.result.reflection.floatRegionBytes=source===374?384:4096;
+    assert.equal(draw(a,source,[light]),false);
+    vs.result.reflection.floatRegionBytes=4096;
     if (i<=3) {
       vb[40]=99;
       target.beforeMutation(vertices.buffer,true,0,vb);
@@ -694,6 +697,7 @@ test('skinned shadow receivers use their own transform and the current wrapped f
     if (i===4) {
       const q=packets.at(-1),v=new Float32Array(q.constants.vs.F.buffer);
       assert.equal(q.vertices,retained);
+      assert.equal(q.images[0].image,packet.images[0].image);
       assert.deepEqual([q.offset,v[35],v[64],v[168],q.clipPlanes[0]],[352,4,16,104,4]);
     }
   }
@@ -806,6 +810,79 @@ test('independent skin roots recompute local camera, point lights and bones on t
     if (i===4) {
       const {vs,ps}=packets.at(-1).constants,v=new Float32Array(vs.F.buffer);
       assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,26,14,-4,4,24]);
+    }
+  }
+});
+
+test('scaled equipment uses the current inverse scale for lights and eye and rejects a scale change',()=>{
+  const {scene,draw,packet,packets,write,rt}=fixture();
+  const put=(p,data)=>new Float32Array(rt.guest.buffer,p,data.length).set(data);
+  const lamp=0x1a000;
+  put(renderer+0x980,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0]);
+  put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,0.5]);
+  write(light+0x100,lamp);put(lamp+0x170,[15,26,37]);
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([1,0,0,20,0,1.5,0,60,0,0,2,115,0,0,0.5,30]);
+  v.set([-20,-40,-60],100);
+  v.set([10,12,14,200],64);
+  for (let i=0;i<3;i++) {
+    scene.present();draw(a,291,[light]);
+    assert.equal(draw(b,291,[light]),false);
+  }
+  put(0xb52450,[4,5,6]);put(lamp+0x170,[11,22,33]);
+  scene.present();draw(a,291,[light]);
+  assert.equal(draw(b,291,[light]),true);
+  const values=new Float32Array(packets.at(-1).constants.vs.F.buffer);
+  assert.deepEqual([...values.slice(100,103)],[-12,-30,-48]);
+  assert.deepEqual([...values.slice(64,68)],[2,4,6,200]);
+  put(b+0x17c,[0.75]);
+  scene.present();draw(a,291,[light]);
+  assert.equal(draw(b,291,[light]),false);
+});
+
+test('masked receivers preserve their diffuse image and use the live shadow texture and clip planes',()=>{
+  const {scene,draw,packet,packets,write,rt,target}=fixture();
+  const data=0x25000,lamp=0x1a000;
+  const put=(p,data)=>new Float32Array(rt.guest.buffer,p,data.length).set(data);
+  const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  put(renderer+0x980,[...identity,2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0]);
+  put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,1]);
+  put(light+16,identity);
+  write(light+0x100,lamp);put(lamp+0x170,[15,26,37]);
+  write(b+0x208,data);write(data,0xa3e8d8);write(data+8,4);write(data+44,0x80000001);
+  const {vertices,indices,vs,ps}=packet;
+  const diffuse={image:{texture:{}},s:{index:0}},masked={result:{reflection:{}}};
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,20,0,3,0,60,0,0,4,115,0,0,1,30]);
+  v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],32);
+  v.set([5,6,7,100],64);
+  Object.assign(packet,{stride:72,offset:0,start:0,indexSize:2,primitives:2,strip:true,
+    elements:[[0,0,2,0,0,0],[0,40,1,0,5,0]]});
+  vs.result.reflection.inputs=[{usage:0,usageIndex:0},{usage:5,usageIndex:0}];
+  const upload=(base=0)=>{
+    packet.base=base;
+    target.beforeMutation(vertices.buffer,true,base*72,new Uint8Array(4*72));
+    target.beforeMutation(indices.buffer,true,0,new Uint8Array(8));
+  };
+  for (let i=0;i<5;i++) {
+    scene.present();
+    packet.base=0;packet.clipPlanes=undefined;packet.ps=ps;packet.images=[];
+    vs.result.reflection.floatRegionBytes=304;
+    upload();draw(b,96,[1,2,3]);
+    const map={s:{index:6},image:{texture:{},layout:{format:i===4?113:114}}};
+    packet.clipPlanes=new Float32Array(24).fill(i);
+    packet.images=[map];
+    vs.result.reflection.floatRegionBytes=384;
+    packet.vertices={buffer:{}};packet.indices={buffer:{}};
+    assert.equal(draw(a,374,[light]),false);
+    Object.assign(packet,{vertices,indices,ps:masked,images:[diffuse,map]});
+    if (i<3) upload(4);
+    assert.equal(draw(b,374,[light]),i===3);
+    if (i===3) {
+      const q=packets.at(-1);
+      assert.equal(q.images[0],diffuse);
+      assert.equal(q.images[1],map);
+      assert.equal(q.clipPlanes[0],i);
     }
   }
 });

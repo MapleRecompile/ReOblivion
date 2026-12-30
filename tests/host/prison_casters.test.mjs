@@ -57,7 +57,7 @@ test('shadow strips read live positions, UVs, camera, target and fade, and rejec
   assert.equal(casters.replay(face),true);
   const q=packets[0],v=new Float32Array(q.vertices.buffer.buffer);
   assert.equal(q.color,source.packet.color);
-  assert.deepEqual([q.offset,q.base,v[0],v[29],face.values[3],face.values[19],q.constants.ps.F[8]],
+  assert.deepEqual([q.offset,q.base,v[0],v[9],face.values[3],face.values[19],q.constants.ps.F[8]],
     [144,0,8,0.5,-3,-3,17]);
   assert.equal(mem[data/4+11],0x80000001);
   put(data+44,0x80010001);
@@ -145,4 +145,50 @@ test('padded and split palettes follow the live remap and reject topology change
   assert.deepEqual([mesh.values[171],mesh.secondValues[171]],[-5,30]);
   map[18]=36;
   assert.equal(skin.fill(mesh,false,true),false);
+});
+
+test('skinned depth uploads remap live positions but keep partition weights and bone bytes in order',()=>{
+  const {mem,f,put,casters,packets,row}=fixture();
+  const instance=0x20000,info=0x21000,parts=0x22000,root=0x23000,bones=0x24000;
+  const part=0x25000,order=0x26000,records=0x27000,bone=0x28000;
+  const weights=0x29000,map=0x2a000,packed=0x2b000;
+  mem.set([0xa2499c,1,info,parts,root,bones,0,1,0,3,0x30000],instance/4);
+  put(data,0xa3f038);put(data+8,4);put(data+28,pos);put(data+44,0x80010001);
+  put(info+64,1);put(info+68,records);
+  mem.set([0xa417e8,0,1,part],parts/4);
+  mem.set([0xa417e4,order,weights,map,packed,index,0,2<<16|4,1<<16|1,4],part/4);
+  put(bones,bone);
+  for (const at of [info+12,records,root+332,bone+332]) f.set(identity,at/4);
+  const mesh=row(8),source=row(6),p=mesh.packet;
+  mesh.skin=instance;mesh.dynamic=true;
+  mesh.values.set(matrix.slice(0,12),168);
+  p.stride=88;
+  p.elements=[[0,0,2,0,0,0],[0,12,2,0,1,0],[0,24,4,0,2,0]];
+  p.vs.result.reflection.inputs=[0,1,2].map(usage=>({usage,usageIndex:0}));
+  const indices=new Uint16Array(mem.buffer,index,4);
+  indices.set([0,1,2,3]);
+  new Uint16Array(mem.buffer,map,4).set([3,1,0,2]);
+  const vb=new Uint32Array(4*22);
+  vb[0]=mem[pos/4+9]=42;
+  vb[3]=mem[weights/4]=12;
+  vb[6]=mem[packed/4]=0x03020100;
+  const uploads=new Map([[p.vertices.buffer,{offset:0,bytes:new Uint8Array(vb.buffer)}],
+    [p.indices.buffer,{offset:0,bytes:new Uint8Array(mem.buffer,index,8).slice()}]]);
+  casters.record(mesh,p,uploads);
+  casters.record(source,source.packet);
+  put(pos+36,55);put(weights+16,17);put(packed+4,0x02010003);
+  put(map,4);
+  assert.equal(casters.replay(mesh),false);
+  assert.equal(mem[data/4+11],0x80010001);
+  put(map,1<<16|3);
+  assert.equal(casters.replay(mesh),true);
+  const q=packets[0],v=new Uint32Array(q.vertices.buffer.buffer);
+  assert.deepEqual([q.stride,v.length,v[0],v[10],v[13]],[28,28,55,17,0x02010003]);
+  assert.equal(mem[data/4+11],0x80000001);
+  indices[0]=1;
+  assert.equal(casters.replay(mesh),false);
+  indices[0]=0;
+  p.vs.result.reflection.inputs.push({usage:10,usageIndex:0});
+  casters.record(mesh,p,uploads);
+  assert.equal(mesh.ready,false);
 });

@@ -110,3 +110,61 @@ test('shader map guards finish before any assignment, even on a bad final entry'
     put(p,saved);
   }
 });
+
+function rendererFixture() {
+  const mem=new Uint32Array(0xc00000/4),bytes=new Uint8Array(mem.buffer);
+  const cpu=new Uint32Array(9);
+  const put=(p,v)=>mem[p/4]=v,get=p=>mem[p/4];
+  const valid=(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength;
+  put(0x9eb06c,0xc00160);put(0x9eb074,0xc00180);put(0x9eb0d0,0xc002f0);
+  cpu[4]=sp;
+  return {cpu,mem,bytes,put,get,...prisonStates({get,mem,valid})};
+}
+
+test('texture lookup preserves mip flags and declines incomplete uploads and busy renderers',()=>{
+  const {cpu,mem,bytes,put,texture}=rendererFixture();
+  const renderer=0x20000,source=0x22000,data=0x23000;
+  put(0xae8000,renderer);put(renderer+0x184,0xffffffff);
+  put(renderer+0x8b8,manager);put(manager,0xa386b8);
+  put(source+0x10c,data);put(data,0xa36160);
+  mem.set([0x30000,256,128,4],data/4+20);
+  mem.set([0x6d7082,source,sp+30,sp+31,sp+36],sp/4);
+  cpu[1]=manager;
+  bytes.fill(0xff,sp+20,sp+40);
+  assert.equal(texture(cpu),false);
+  bytes[source+0x190]=1;
+  put(renderer+0x188,1);
+  assert.equal(texture(cpu),false);
+  put(renderer+0x188,0);put(data+84,250);
+  assert.equal(texture(cpu),false);
+  assert.equal(bytes[sp+31],255);
+  put(data+84,256);
+  assert.ok(texture(cpu));
+  assert.deepEqual([cpu[0],cpu[4],cpu[8]],[0x30000,sp+20,0x6d7082]);
+  assert.deepEqual([bytes[sp+29],bytes[sp+30],bytes[sp+31],bytes[sp+36]],[255,0,1,0]);
+  cpu[4]=sp;put(data,0xa36210);
+  assert.ok(texture(cpu));
+  assert.equal(bytes[sp+31],0);
+});
+
+test('shader extra data lookup checks the live sorted list and recreates the guest stack',()=>{
+  const obj=0x20000,name=0x21000,entries=0x22000;
+  for (const [key,want] of [[1,entries],[128,entries+16],[254,entries+32],[255,0]]) {
+    const {cpu,mem,bytes,put,get,constants}=rendererFixture();
+    put(manager,0xa5d700);put(obj,0xa3e100);put(obj+16,list);put(obj+20,3);
+    put(obj+0x84,0xffffffff);put(0xacee70,name);bytes[name]=key;
+    for (const [i,code] of [1,128,254].entries()) {
+      const entry=entries+i*16;
+      put(list+i*4,entry);put(entry+8,entry+64);bytes[entry+64]=code;
+    }
+    mem.set([0x6df0fc,0x23456,obj],sp/4);
+    cpu.set([0,manager,0,1,sp,5,6,obj]);
+    put(obj+0xfc,1);
+    assert.equal(constants(cpu),false);
+    assert.equal(get(manager+32),0);
+    put(obj+0xfc,0);
+    assert.ok(constants(cpu));
+    assert.deepEqual([cpu[0],cpu[4],cpu[5],cpu[6],cpu[8]],[want,sp-16,0x23456,manager,0x933a22]);
+    assert.deepEqual([get(sp-16),get(sp-12),get(sp+4),get(manager+32)],[6,5,0x23401,0x23456]);
+  }
+});

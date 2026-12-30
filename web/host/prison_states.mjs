@@ -153,5 +153,72 @@ export function prisonStates({get,valid,mem}) {
     cpu[4]=sp+4;
     return true;
   }
-  return {stageState,sortConstants};
+  // The renderer shares a cooperative critical section. Only take the
+  // read-only branch while both the Win32 and NiCriticalSection records
+  // are idle. No callbacks or other guest threads can run in this lookup.
+  function idle(lock) {
+    return get(lock+4)===0xffffffff && !get(lock+8) && !get(lock+12) &&
+      !get(lock+120) && !get(lock+124) && get(0x9eb06c)===0xc00160 &&
+      get(0x9eb074)===0xc00180 && get(0x9eb0d0)===0xc002f0;
+  }
+  let textures=0,lookups=0;
+  // 0x6dfae0 from the texture-stage loop. The two ordinary texture
+  // classes return their existing D3D handle, provided the source has
+  // already uploaded its mip chain. Never bypass creation or Update.
+  function texture(cpu) {
+    const sp=cpu[4],renderer=get(0xae8000);
+    if (!valid(sp,40) || get(sp)!==0x6d7082 || get(sp+8)!==sp+30 ||
+        get(sp+12)!==sp+31 || get(sp+16)!==sp+36 || !valid(renderer,0x8bc) ||
+        get(renderer+0x8b8)!==cpu[1] || get(cpu[1])!==0xa386b8 || !idle(renderer+0x180)) return false;
+    const source=get(sp+4),data=get(source+0x10c);
+    if (!valid(source,0x194) || !valid(data,96)) return false;
+    const table=get(data),handle=get(data+80),width=get(data+84),height=get(data+88);
+    const ordinary=table===0xa36160 || table===0xa37c70;
+    if (!handle || !width || !height || (width&(width-1)) || (height&(height-1)) ||
+        (ordinary?!bytes[source+0x190]:table!==0xa36210 && table!==0xa384f0)) return false;
+    bytes[sp+30]=bytes[sp+36]=0;
+    bytes[sp+31]=ordinary && get(data+92)>1?1:0;
+    cpu[0]=handle;
+    cpu[4]=sp+20;
+    cpu[8]=0x6d7082;
+    textures++;
+    return true;
+  }
+  // Both shader constant maps query the same named extra data on
+  // the geometry. 0x6f1a10 uses an unsigned byte strcmp, advancing
+  // the lower bound when the requested name sorts after the midpoint.
+  function constants(cpu) {
+    const sp=cpu[4],map=cpu[1];
+    if (!valid(sp-16,64) || (get(sp)!==0x6df0fc && get(sp)!==0x6df13d) ||
+        !valid(map,44) || (get(map)!==0xa5d700 && get(map)!==0xa5d7d0 && get(map)!==0xa5e160)) return false;
+    const obj=get(sp+8),name=get(0xacee70);
+    if (obj!==cpu[7] || !valid(obj,0x100) || (get(obj)!==0xa3e100 && get(obj)!==0xa3e830) ||
+        !valid(name,64) || !idle(obj+0x80)) return false;
+    const list=get(obj+16),n=words[obj/2+10];
+    if (n>32 || (n && !valid(list,n*4))) return false;
+    let lo=0,hi=n-1,found=0;
+    while (lo<=hi) {
+      const mid=(lo+hi)>>>1,entry=get(list+4*mid),key=get(entry+8);
+      if (!valid(entry,12) || !valid(key,64)) return false;
+      let i=0;
+      while (i<64 && bytes[name+i] && bytes[name+i]===bytes[key+i]) i++;
+      if (i===64) return false;
+      if (bytes[name+i]<bytes[key+i]) hi=mid-1;
+      else if (bytes[name+i]>bytes[key+i]) lo=mid+1;
+      else {found=entry;break;}
+    }
+    // Recreate only the prologue. The original loop still evaluates
+    // each shader callback and uploads its live constants.
+    mem[sp/4-4]=cpu[6];
+    mem[sp/4-3]=cpu[5];
+    cpu[5]=mem[map/4+8]=get(sp+4);
+    bytes[sp+4]=1;
+    cpu[0]=found;
+    cpu[6]=map;
+    cpu[4]=sp-16;
+    cpu[8]=0x933a22;
+    lookups++;
+    return true;
+  }
+  return {stageState,sortConstants,texture,constants,stats:()=>({textures,lookups})};
 }

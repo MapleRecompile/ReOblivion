@@ -16,7 +16,12 @@ const recycleMarker=0x400174;
 const supportMarker=0x400180,lightMarker=0x400184;
 const cullMarker=0x400188,stateMarker=0x40018c;
 const sortMarker=0x400190,materialMarker=0x400198;
+const textureMarker=0x40019c,constantMarker=0x4001a0;
 const prisonSlots=[
+  [0xa386c0,0x6dfae0,textureMarker],
+  [0xa5d740,0x933a00,constantMarker],
+  [0xa5d810,0x933a00,constantMarker],
+  [0xa5e1a0,0x933a00,constantMarker],
   [0xa5d748,0x9343f0,sortMarker],
   [0xa5d818,0x9343f0,sortMarker],
   [0xa5e1a8,0x9343f0,sortMarker],
@@ -287,6 +292,10 @@ export function characterDraws(w,rt,target) {
         if (!queries.cull(cpu)) cpu[8]=0x7088c0;
       } else if (stop.pc===stateMarker) {
         if (!states.stageState(cpu)) cpu[8]=0x6dff70;
+      } else if (stop.pc===textureMarker) {
+        if (!states.texture(cpu)) cpu[8]=0x6dfae0;
+      } else if (stop.pc===constantMarker) {
+        if (!states.constants(cpu)) cpu[8]=0x933a00;
       } else if (stop.pc===sortMarker) {
         if (!states.sortConstants(cpu)) cpu[8]=0x9343f0;
       } else return vertices.resume(cpu);
@@ -353,5 +362,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),hud:hud.hits()})};
+  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits()})};
 }
