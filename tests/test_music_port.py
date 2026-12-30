@@ -102,3 +102,25 @@ await assert.rejects(musicPortTurn(Failed,()=>assert.fail()),/message failed/);
 assert.equal(closed,2);
 """
         subprocess.run(['node', '--input-type=module'], input=code.encode(), check=True, timeout=8)
+
+    def test_packed_turn(self):
+        from tools.analyze.pe import REPORT
+        from tools.perf import camera_match, outdoor_io, path_resume, path_trial, sound_reads
+        a, b = (json.loads((REPORT/name).read_bytes()) for name in (
+            'outdoor-list-miss-compact-sound-io3-120s-1920x1080-7059923b76d0-local.json',
+            'outdoor-list-miss-compact-port-io3-120s-1920x1080-7059923b76d0-local.json'))
+        checks = [outdoor_io.evidence(d, 'list-miss') for d in (a, b)]
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            camera = camera_match.compare(a, b)
+        self.assertTrue(camera['comparable'])
+        self.assertEqual(a['reload']['assets']['release'], b['reload']['assets']['release'])
+        self.assertEqual(sound_reads.summarize(b)['reads'], 92)
+        self.assertEqual(b['reload']['music']['underruns'], 0)
+        self.assertEqual(b['musicResume']['totalUs'], 609900)
+        self.assertEqual(a['musicResume']['totalUs'] - b['musicResume']['totalUs'], 5200)
+        result = trial.summarize(b['reload']['soak'])
+        self.assertEqual(result['port'], dict(count=79, totalUs=594200, over20ms=3, longestUs=165600))
+        self.assertEqual(result['background']['count'], 2)
+        self.assertEqual(result['wakes']['longest']['frame'], 5845)
+        self.assertEqual(checks[1]['budget']['intervals'], 7076)
+        self.assertEqual(set(checks[1]['timing']['status'].values()), {'fail'})
