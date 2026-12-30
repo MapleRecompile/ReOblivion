@@ -24,6 +24,19 @@ function attributeLayout(elements,streams,inputs,packed) {
   return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
 }
 
+// Compare four raw words per iteration. OR the differences so equal bit
+// flips cannot cancel. The scalar tail preserves the exact first mismatch.
+function compareWords(last,start,values,i) {
+  const end=values.length-3;
+  for (;i<end;i+=4) {
+    const j=start+i;
+    if ((last[j]^values[i]) | (last[j+1]^values[i+1]) |
+        (last[j+2]^values[i+2]) | (last[j+3]^values[i+3])) break;
+  }
+  while (i<values.length && last[start+i]===values[i]) i++;
+  return i;
+}
+
 function packingViews(target) {
   const {buffer,byteOffset,byteLength}=target;
   return {target,source:null,prefix:null,
@@ -419,10 +432,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
         while (i<4 && last[start+i]===values[i]) i++;
         if (i===4 && last[start+80]===values[80] && last[start+81]===values[81] &&
             last[start+82]===values[82] && last[start+83]===values[83]) {
-          while (i<values.length && last[start+i]===values[i]) i++;
+          i=compareWords(last,start,values,i);
         }
       } else {
-        while (i<values.length && last[start+i]===values[i]) i++;
+        i=compareWords(last,start,values,i);
       }
       if (i===values.length) {
         stats.avoidedBytes+=data.length;

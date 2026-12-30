@@ -208,6 +208,27 @@ test('dynamic uniforms snapshot live constants, reuse equal values and reset the
   renderer.close();
 });
 
+test('pixel uniform comparisons catch every lane, matching bit flips and trailing words',async t=>{
+  for (const batch of [false,true]) {
+    const {draw,renderer,packet,writes}=setup(t,{batch});
+    const bank=new Uint32Array(11);
+    packet.constants.ps.F=new Uint8Array(bank.buffer);
+    Object.assign(packet.ps.result.reflection,{floatRegionBytes:bank.byteLength,uniformBytes:bank.byteLength});
+    await draw();
+    renderer.flush();
+    for (const indices of [[0],[1],[2],[3],[4,5],[4,5,6,7],[8],[9],[10]]) {
+      const before=writes.length;
+      for (const i of indices) bank[i]^=0x80000000;
+      await draw();
+      await draw();
+      renderer.flush();
+      assert.equal(writes.length,before+1);
+      assert.deepEqual(writes.at(-1).bytes,packet.constants.ps.F);
+    }
+    renderer.close();
+  }
+});
+
 test('previous uniforms survive flush, preserve NaN bits and reset both banks on wrap',async t=>{
   const {draw,renderer,packet,writes,dynamic}=setup(t,{batch:true,capacity:1553});
   const vs=new Uint32Array(packet.constants.vs.F.buffer);
