@@ -203,7 +203,7 @@ def check_scripts(get,host,bundle,lock_cache):
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
           music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
-          store_pair=False,reduced_graphics=False,short_distance=False,
+          store_pair=False,list_miss=False,reduced_graphics=False,short_distance=False,
           background_pathing=False,reduced_lighting=False,check_stream=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
     require(not (lock_cache and planes),'select a single player variant')
@@ -213,7 +213,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine,
                          cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier,watch_pair=watch_pair,
                          bitmap_wrappers=bitmap_wrappers,combined=combined,combined_transform=combined_transform,
-                         store_pair=store_pair)
+                         store_pair=store_pair,list_miss=list_miss)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -228,6 +228,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--lean-engine')
     if store_pair:
         cmd.append('--store-pair')
+    if list_miss:
+        cmd.append('--list-miss')
     if cold_spike:
         cmd.append('--cold-spike')
     if zero_stos:
@@ -368,6 +370,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['leanEngine']=True
     if store_pair:
         result['storePair']=True
+    if list_miss:
+        result['listMiss']=True
     if watch_pair:
         result['watchPair']=True
     if bitmap_wrappers:
@@ -416,7 +420,7 @@ def main():
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
                            music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
-                           bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,
+                           bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,
                            reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                            background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting,
                            check_stream=args.check_stream)))

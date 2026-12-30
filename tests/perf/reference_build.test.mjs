@@ -121,10 +121,10 @@ test('store-pair lean requires its exact edit count and the original transform o
 });
 
 test('list miss pins its late object and rejects mixed store pair metadata',()=>{
-  assert.equal(listMissEngine,'2a8a20edef60a3c2f830a57a77d54fd03180dd79299842b58a69bfadc250c758');
-  assert.equal(listMissLeanEngine,'f358545cc792c36dc2a55832ac33b334ec9b4c3200d05fc65bb671fcc8cfaf35');
+  assert.equal(listMissEngine,'de112dd2c70560930a4a346a7aeec2e42dbb77e219b0a0ace27436eec7a7ecb2');
+  assert.equal(listMissLeanEngine,'7059923b76d058f8fa73e5332d563f3b846a0f933e3f58558b85e2a1900cd7b0');
   const driver={source:'driver.cpp',sha256:'0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40'};
-  const prefix={source:'prefix.cpp',sha256:'fbb70b456bcbd62cdd0cdad2db264ae5dc5895d61cb2e3b5bc095d5e2bcb506f'};
+  const prefix={source:'prefix.cpp',sha256:'1809b1681c920fcf16aa8ce87ac24235c80540c0d58dcfb16fc8572ac279852e'};
   const other={...prefix,sha256:'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
   const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:listMissEngine}};
   const postLink={mode:'list-miss-lean',base:listMissEngine,sites:12185};

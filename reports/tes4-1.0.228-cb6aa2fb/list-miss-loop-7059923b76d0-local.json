@@ -1,0 +1,1 @@
+{"baseline":"ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec","candidate":"7059923b76d058f8fa73e5332d563f3b846a0f933e3f58558b85e2a1900cd7b0","checks":28701,"traps":204,"resumes":13821,"bench":{"misses":71666,"rounds":20,"baselineMs":1.5142294999999422,"candidateMs":0.14491700000002083,"savedMs":1.367416999999989,"faster":20},"guestBytes":1073741824}

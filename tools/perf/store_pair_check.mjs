@@ -6,15 +6,15 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {execFileSync} from 'node:child_process';
-import {combinedTransformEngine as baseline, storePairLeanEngine} from './reference_build.mjs';
+import {combinedTransformEngine as baseline, storePairLeanEngine, listMissLeanEngine} from './reference_build.mjs';
 import {plan,compare,guestDiff,routeChecks} from './driver_entries.mjs';
 import {guarded} from './arena_entries.mjs';
 import {probe} from './spike_entries.mjs';
 
 const [baseDir,trialDir,option]=process.argv.slice(2);
-const fixed=option==='--release';
-assert.equal(process.argv.length,fixed?5:4,'expected baseline trial [--release]');
-const candidate=fixed?storePairLeanEngine:'2d187f4bd9eb5bad11a406789da0f8bab6dd672c587bf515f47cc4279b9c5198';
+const fixed=option==='--release' || option==='--list-miss';
+assert.equal(process.argv.length,fixed?5:4,'expected baseline trial [--release|--list-miss]');
+const candidate=option==='--list-miss'?listMissLeanEngine:fixed?storePairLeanEngine:'2d187f4bd9eb5bad11a406789da0f8bab6dd672c587bf515f47cc4279b9c5198';
 async function compile(dir,hash) {
   assert.equal(JSON.parse(readFileSync(join(dir,'objects.json'))).wasm.sha256,hash);
   const bytes=readFileSync(join(dir,'oblivion.wasm'));

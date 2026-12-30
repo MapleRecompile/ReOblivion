@@ -12,8 +12,8 @@ from tools.perf.driver_sizes import sections
 LEAN = 'ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec'
 
 
-def lower(data):
-    payloads, labels, bodies = pair.layout(data)
+def lower(data, *, list_miss=False):
+    payloads, labels, bodies = pair.layout(data, list_miss=list_miss)
     chosen = pair.discover(labels, bodies)
     code = payloads[10]
     dest = bytearray()
@@ -38,16 +38,20 @@ def lower(data):
     return result
 
 
-def release(build, output):
+def release(build, output, *, list_miss=False):
     from tools.perf.lean_engine import copy_release
     from tools.perf.play_compact import scan_objects
     require(not output.exists() and not output.is_symlink(), 'fresh lean output required')
+    base, expected, mode = pair.BASE, LEAN, 'store-pair-lean'
+    if list_miss:
+        from tools.perf.list_miss import FULL, LEAN as LIST_LEAN
+        base, expected, mode = FULL, LIST_LEAN, 'list-miss-lean'
     record = json.loads((build/'objects.json').read_bytes())
-    require(record.get('wasm') == dict(path='oblivion.wasm', sha256=pair.BASE)
+    require(record.get('wasm') == dict(path='oblivion.wasm', sha256=base)
             and 'postLink' not in record and record.get('latePrefix') is True,
             'expected full seven-path build')
-    scan_objects(record, combined_transform=True)
-    data = lower((build/'oblivion.wasm').read_bytes())
+    scan_objects(record, combined_transform=True, list_miss=list_miss)
+    data = lower((build/'oblivion.wasm').read_bytes(), list_miss=list_miss)
     output.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp)/'candidate'
@@ -56,8 +60,8 @@ def release(build, output):
         with wasm.open('xb') as out:
             copy_release(data, out)
         digest = sha256(wasm.read_bytes()).hexdigest()
-        require(digest == LEAN, 'unexpected lean store digest')
-        record.update(postLink=dict(mode='store-pair-lean',base=pair.BASE,sites=12185))
+        require(digest == expected, 'unexpected lean store digest')
+        record.update(postLink=dict(mode=mode,base=base,sites=12185))
         record['wasm']['sha256'] = digest
         (stage/'objects.json').write_text(json.dumps(record,sort_keys=True,indent=2)+'\n')
         stage.rename(output)
@@ -68,5 +72,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--list-miss', action='store_true')
     args = cli.parse_args()
-    print(json.dumps(release(args.build,args.output)))
+    print(json.dumps(release(args.build,args.output,list_miss=args.list_miss)))

@@ -100,8 +100,12 @@ def splice(body, sites, calls, copies):
     return bytes(out)
 
 
-def layout(data):
-    require(sha256(data).hexdigest() == BASE, 'expected full seven-path engine')
+def layout(data, *, list_miss=False):
+    expected = BASE
+    if list_miss:
+        from tools.perf.list_miss import FULL
+        expected = FULL
+    require(sha256(data).hexdigest() == expected, 'expected full seven-path engine')
     payloads = {}
     labels = {}
     for k,a,b in sections(data,8,len(data)):

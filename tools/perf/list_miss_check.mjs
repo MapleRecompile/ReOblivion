@@ -1,14 +1,16 @@
-// node tools/perf/list_miss_check.mjs baseline_dir list_dir [--bench]
+// node tools/perf/list_miss_check.mjs baseline_dir list_dir [--lean] [--bench]
 import assert from 'node:assert/strict';
-import {combinedTransformEngine} from './reference_build.mjs';
+import {combinedTransformEngine, listMissEngine, storePairLeanEngine, listMissLeanEngine} from './reference_build.mjs';
 import {load} from './trial_wasm.mjs';
 
 const args=process.argv.slice(2),bench=args.at(-1)==='--bench';
 if(bench) args.pop();
+const lean=args.at(-1)==='--lean';
+if(lean) args.pop();
 assert.equal(args.length,2,'expected baseline and list directories');
 const base=await load(args[0]),trial=await load(args[1]);
-assert.equal(base.hash,combinedTransformEngine);
-assert.equal(trial.hash,'2a8a20edef60a3c2f830a57a77d54fd03180dd79299842b58a69bfadc250c758');
+assert.equal(base.hash,lean?storePairLeanEngine:combinedTransformEngine);
+assert.equal(trial.hash,lean?listMissLeanEngine:listMissEngine);
 assert.deepEqual(Object.keys(trial.w).sort(),Object.keys(base.w).sort());
 assert.notEqual(base.w.memory.buffer,trial.w.memory.buffer);
 const scan=0x467c50,next=0x467c54,hit=0x467c62,miss=0x467c5d,prior=0x467c42;
