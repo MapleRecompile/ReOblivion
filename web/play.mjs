@@ -132,9 +132,11 @@ function launch(mods) {
   resumeAudio();
   const offscreen=canvas.transferControlToOffscreen();
   worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine,usePacks:!!engine?.[3]},[offscreen]);
+  document.title='ReOblivion';
   showManager(false);
 }
 if (location.search==='?mods=1') {
+  document.title='Mod Manager · ReOblivion';
   showManager(true);
   $('#manage').hidden=false;
   $('#manage').textContent='Back to Game';

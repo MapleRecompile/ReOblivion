@@ -54,21 +54,21 @@ async function checkSaveOrder() {
   const view=()=>$('#mod-save-report').textContent,apply=()=>$('#mod-save-apply');
   const before=$('#mod-result').dataset.fingerprint;
   select($('#mod-save-file'),save(['Oblivion.esm','Absent.esp']));
-  await until(()=>view().includes('Absent.esp · 请添加') && !apply(),'missing dependency');
+  await until(()=>view().includes('Absent.esp · Add a folder') && !apply(),'missing dependency');
   const wanted=['Oblivion.esm','Second.esp','Sample.esp'];
   select($('#mod-save-file'),save(wanted));
-  await until(()=>view().includes('相对顺序不同') && view().includes('额外启用 · Spare.esp') && apply(),'order mismatch');
+  await until(()=>view().includes('Shared plugins are in a different order') && view().includes('Extra plugins · Spare.esp') && apply(),'order mismatch');
   if ($('#mod-launch').disabled || $('#mod-result').dataset.fingerprint!==before) throw Error('read changed preview');
   const plugin=name=>$('#mod-plugins [data-plugin="'+name+'"] input');
   plugin('second.esp').click();
   $('#mod-preview').click();
-  await until(()=>!$('#mod-launch').disabled && view().includes('Second.esp · 插件已停用'),'disabled dependency');
+  await until(()=>!$('#mod-launch').disabled && view().includes('Second.esp · Plugin disabled'),'disabled dependency');
   apply().click();
   if (!$('#mod-launch').disabled || !$('#mod-export').disabled || $('#mod-result').dataset.fingerprint ||
       !plugin('second.esp').checked || plugin('spare.esp').checked || apply())
     throw Error('stale configuration after order change');
   $('#mod-preview').click();
-  await until(()=>!$('#mod-launch').disabled && view().includes('预检生效顺序与存档同名同序'),'save recheck');
+  await until(()=>!$('#mod-launch').disabled && view().includes('The verified load order matches the plugin names and order in the save'),'save recheck');
   if ($('#mod-result').dataset.fingerprint===before || !$('#mod-result').textContent.includes(wanted.join(' → ')))
     throw Error('unexpected resolved order');
   return {missing:true,reordered:true,extra:true,disabled:true,rechecked:true,matched:true};
@@ -78,13 +78,13 @@ async function checkPluginList(initial) {
   const view=()=>$('#mod-list-report').textContent;
   const load=text=>select($('#mod-list-file'),new File([text],'Plugins.txt',{type:'text/plain'}));
   load('Sample.esp\r\nsample.esp\r\nAbsent.esp\r\n');
-  await until(()=>view().includes('清单重名') && view().includes('缺少插件'),'duplicate plugin lines');
+  await until(()=>view().includes('Duplicate entries') && view().includes('Missing plugins'),'duplicate plugin lines');
   if ($('#mod-list-apply') || !$('#mod-launch').disabled || !$('#mod-list-export').disabled ||
       $('#mod-result').dataset.fingerprint!==initial) throw Error('applied incomplete plugin list');
   $('#mod-list-dismiss').click();
   if ($('#mod-launch').disabled) throw Error('cancelled plugin list lost original preview');
   load('Oblivion.esm\nSample.esp\n');
-  await until(()=>view().includes('将停用 · Second.esp') && $('#mod-list-apply'),'plugin removal');
+  await until(()=>view().includes('Will disable · Second.esp') && $('#mod-list-apply'),'plugin removal');
   $('#mod-list-apply').click();
   if (!$('#mod-launch').disabled || !$('#mod-list-export').disabled) throw Error('stale list preview');
   $('#mod-preview').click();
@@ -92,12 +92,12 @@ async function checkPluginList(initial) {
   if (!$('#mod-launch').disabled || $('#mod-result').dataset.fingerprint===initial)
     throw Error('different plugin list entered original save namespace');
   load('\ufeff# Classic list\r\nSECOND.ESP\r\nsample.esp\r\n');
-  await until(()=>view().includes('将启用 · Second.esp') && view().includes('补入') && $('#mod-list-apply'),'plugin restoration');
+  await until(()=>view().includes('Will enable · Second.esp') && view().includes('Added Oblivion.esm') && $('#mod-list-apply'),'plugin restoration');
   $('#mod-list-apply').click();
   $('#mod-preview').click();
   await until(()=>!$('#mod-launch').disabled && !$('#mod-list-export').disabled,'verified plugin text');
   if ($('#mod-result').dataset.fingerprint!==initial || $('#mod-confirm-change') ||
-      !$('#mod-save-report').textContent.includes('预检生效顺序与存档同名同序'))
+      !$('#mod-save-report').textContent.includes('The verified load order matches the plugin names and order in the save'))
     throw Error('plugin list did not restore the original order');
   let blob;
   const click=HTMLAnchorElement.prototype.click;
@@ -127,7 +127,7 @@ async function checkBackups(id,initial) {
     $('#mod-preview').click();
     await until(()=>$('#mod-backups'),'backup controls');
     $('#mod-backups').click();
-    await until(()=>$('.mod-backups').textContent.includes('没有可用存档'),'empty backup view');
+    await until(()=>$('.mod-backups').textContent.includes('No saves for this profile'),'empty backup view');
     return $('#mod-result').dataset.fingerprint;
   }
   const fingerprint=await inspect(id);
@@ -182,6 +182,7 @@ async function checkBackups(id,initial) {
     slot.value=alias;
     slot.dispatchEvent(new Event('input',{bubbles:true}));
     select($('#mod-backup-files'),new File([ess.data],ess.filename),new File([json.data],json.filename));
+    if ($('#mod-backup-names').textContent!==ess.filename+', '+json.filename) throw Error('wrong backup filenames');
     if ($('#mod-backup-confirm')) throw Error('stale confirmation');
     $('#mod-backup-check').click();
     await until(()=>$('#mod-backup-confirm') || $('.mod-backups .mod-warning'),'inspect backup');
@@ -195,10 +196,11 @@ async function checkBackups(id,initial) {
     $('#mod-backup-restore').click();
     await until(()=>!$('#mod-backups').matches(':disabled') && !$('#mod-backup-confirm'),'insert backup');
     const status=$('.mod-backups [role="status"]');
-    if (leaf?status.dataset.restored!==leaf:!status.textContent.includes('已变化'))
+    if (leaf && $('#mod-backup-names').textContent!=='No files selected') throw Error('stale backup filenames');
+    if (leaf?status.dataset.restored!==leaf:!status.textContent.includes('has changed'))
       throw Error('unexpected insert result '+status.textContent);
   }
-  await prepare(latest,meta,'','已存在');
+  await prepare(latest,meta,'','already exists');
   const check=await openSaveStore(key,context);
   try {
     if (check.revisions().join()!=='2' || !same(check.saves.read(path),second) || !same(check.saves.read(backup),first))
@@ -240,6 +242,9 @@ try {
   history.replaceState(null,'','/?mods=1'+(mode?'#'+mode:''));
   await import('/web/play.mjs');
   await until(()=>$('#mod-directory'),'picker');
+  if ($('#mods').closest('[lang]').lang!=='en' || document.title!=='Mod Manager · ReOblivion' ||
+      $('#mod-preview').textContent!=='Verify Profile' || $('#mod-launch').textContent!=='Launch Game')
+    throw Error('expected English Mod Manager');
   const files=directory(1600000000000);
   select($('#mod-directory'),...files);
   const enabled=()=>$('#mod-packages [data-package] input[type=checkbox]');

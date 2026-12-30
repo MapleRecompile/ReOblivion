@@ -10,15 +10,15 @@ export function saveDatabaseName({saveKey,saveContext,lock}) {
       gameProfile!=='tes4-1.0.228-cb6aa2fb' || !/^[a-f0-9]{64}$/.test(fingerprint) ||
       saveKey!=='m0:'+saveNamespace+':'+fingerprint ||
       saveContext!==JSON.stringify([gameProfile,id,saveNamespace,fingerprint]))
-    throw Error('存档空间与预检配置不符');
+    throw Error('Save storage does not match the verified profile.');
   return 'ReOblivion-saves-'+saveKey;
 }
 
 async function existing(storage,name,read) {
-  if (!storage?.databases) throw Error('浏览器不支持只读检查现有存档库');
+  if (!storage?.databases) throw Error('This browser cannot inspect existing saves in read-only mode.');
   const info=(await storage.databases()).find(db=>db.name===name);
   if (!info) return;
-  if (info.version!==1) throw Error('存档库版本不受支持');
+  if (info.version!==1) throw Error('Unsupported save database version.');
   const db=await new Promise((resolve,reject)=>{
     const request=storage.open(name);
     // A concurrent deletion between databases() and open() would create an
@@ -29,14 +29,14 @@ async function existing(storage,name,read) {
   });
   db.onversionchange=()=>db.close();
   try {
-    if (db.version!==1) throw Error('存档库版本已变化');
+    if (db.version!==1) throw Error('The save database version has changed.');
     return await read(key=>new Promise((resolve,reject)=>{
       const tx=db.transaction('slots','readonly');
       const slots=tx.objectStore('slots');
-      if (slots.keyPath!=='key') throw Error('存档表结构无效');
+      if (slots.keyPath!=='key') throw Error('Invalid save database structure.');
       const request=key===undefined?slots.getAllKeys():slots.get(key);
       tx.oncomplete=()=>resolve(request.result);
-      tx.onabort=()=>reject(tx.error??Error('存档读取中断'));
+      tx.onabort=()=>reject(tx.error??Error('Reading the save was interrupted.'));
     }));
   } finally {db.close();}
 }
@@ -70,7 +70,7 @@ export async function listSaveExports(preview,storage=globalThis.indexedDB) {
       for (const part of ['latest','previous']) {
         if (part==='previous' && !row?.previous && !(row?.revision>1)) continue;
         const metadata=await verify(row,key,preview.saveContext,part);
-        entries.push(metadata??{key:validKey(key)?key:'未知存档',part,invalid:true});
+        entries.push(metadata??{key:validKey(key)?key:'Unknown save',part,invalid:true});
       }
     }
     return entries;
@@ -82,10 +82,10 @@ export async function listSaveExports(preview,storage=globalThis.indexedDB) {
 export async function readSaveExport(preview,entry,storage=globalThis.indexedDB) {
   const name=saveDatabaseName(preview);
   const {key,part}=entry;
-  if (!validKey(key) || entry.invalid) throw Error('无效的存档选择');
+  if (!validKey(key) || entry.invalid) throw Error('Invalid save selection.');
   const row=await existing(storage,name,get=>get(key));
   const metadata=await verify(row,key,preview.saveContext,part);
   if (!metadata || metadata.checksum!==entry.checksum)
-    throw Error('存档已变化或校验失败，请刷新存档列表');
+    throw Error('The save has changed or failed verification. Refresh the save list.');
   return {metadata,bytes:row[part].bytes};
 }

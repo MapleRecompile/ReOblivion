@@ -38,15 +38,15 @@ function move(list,key,offset) {
 // cannot contain '>', so the final component identifies the missing master.
 export function explainModError(error,packages) {
   const message=error.message??String(error);
-  if (message.startsWith('dependency cycle ')) return '插件依赖成环 · '+message.slice('dependency cycle '.length);
+  if (message.startsWith('dependency cycle ')) return 'Circular plugin dependency · '+message.slice('dependency cycle '.length);
   if (!message.startsWith('missing or disabled ')) return message;
   const chain=message.slice('missing or disabled '.length).split(' -> ');
   const key=chain.at(-1).toLowerCase();
   const candidates=packages.filter(p=>p.report.ready && p.report.plugins.some(name=>name.toLowerCase()===key));
-  const prefix='缺少已启用的依赖 · '+chain.join(' → ')+'。';
-  if (candidates.some(p=>p.enabled)) return prefix+'请在插件栏勾选 '+key+'。';
-  if (!candidates.length) return prefix+'请添加包含 '+key+' 的目录。';
-  return prefix+'可启用的资源包 · '+candidates.map(p=>p.title).join('、')+'。';
+  const prefix='Missing or disabled dependency · '+chain.join(' → ')+'. ';
+  if (candidates.some(p=>p.enabled)) return prefix+'Enable '+key+' in the Plugins list.';
+  if (!candidates.length) return prefix+'Add a folder containing '+key+'.';
+  return prefix+'Available packages · '+candidates.map(p=>p.title).join(', ')+'.';
 }
 
 // Only snapshots whose preview succeeded may leave the configuration screen.
@@ -61,7 +61,7 @@ export function modSession({base,createHash}) {
   });
   const pending=()=>restoring && saved.packages.some(p=>!packages.get(p.id)?.report.ready);
   function requireComplete() {
-    if (pending()) throw Error('请先重新选择配置中的全部目录');
+    if (pending()) throw Error('Select all folders in the profile again.');
   }
   function change(restore=false) {
     restoring=restore;
@@ -110,7 +110,7 @@ export function modSession({base,createHash}) {
   function selectPlugins(names) {
     requireComplete();
     const requested=saveKeys(names).slice(1);
-    if (requested.some(key=>!plugins.has(key))) throw Error('请先启用包含所需插件的资源包');
+    if (requested.some(key=>!plugins.has(key))) throw Error('Enable the packages containing the required plugins first.');
     // Never enable a package, reorder resources or choose a different save
     // namespace here. All changes must pass the ordinary preview again.
     const selected=new Set(requested),others=order.filter(key=>!selected.has(key));
@@ -195,9 +195,9 @@ export function modSession({base,createHash}) {
       const plan=inspectPluginList(text,installedPackages(),visiblePlugins());
       const {names,blocked}=plan,duplicateProviders=plan.overrides.length>0;
       return {...plan,apply({acceptOverrides=false}={}) {
-        if (revision!==generation) throw Error('配置已变化，请重新核对清单');
-        if (blocked) throw Error('请先解决重名、缺失或未启用的资源包');
-        if (duplicateProviders && acceptOverrides!==true) throw Error('请先核对同名插件的生效版本');
+        if (revision!==generation) throw Error('The profile has changed. Review the plugin list again.');
+        if (blocked) throw Error('Resolve duplicate entries, missing plugins and disabled packages first.');
+        if (duplicateProviders && acceptOverrides!==true) throw Error('Check which version of each duplicate plugin will load.');
         selectPlugins(names);
         textOrder=names.map(name=>name.toLowerCase());
       }};
@@ -225,8 +225,8 @@ export function modSession({base,createHash}) {
     },
     launch({acceptChanged=false,acceptOrder=false}={}) {
       if (!ready) throw Error('preview the current selection first');
-      if (ready.changed && acceptChanged!==true) throw Error('配置指纹变化，请确认使用独立存档');
-      if (ready.orderAdjusted && acceptOrder!==true) throw Error('请确认依赖调整后的实际顺序');
+      if (ready.changed && acceptChanged!==true) throw Error('The profile fingerprint has changed. Confirm that you want to use a separate set of saves.');
+      if (ready.orderAdjusted && acceptOrder!==true) throw Error('Confirm the final load order after dependency checks.');
       return ready.packet;
     }
   };

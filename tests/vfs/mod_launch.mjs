@@ -92,14 +92,14 @@ test('missing master hints distinguish absent, blocked, disabled package and dis
     });
     assert.throws(()=>ui.launch(),/preview/);
   }
-  await expectHint(/请添加/);
+  await expectHint(/Add a folder/);
   ui.add([entry('Unsafe','Required.esp'),entry('Unsafe','Install.exe')]);
-  await expectHint(/请添加/);
+  await expectHint(/Add a folder/);
   const pack=ui.add([entry('Library','REQUIRED.esp')]);
-  await expectHint(/可启用的资源包 · Library。$/);
+  await expectHint(/Available packages · Library\.$/);
   ui.setPackage(pack.id,true);
   ui.setPlugin('required.esp',false);
-  await expectHint(/请在插件栏勾选/);
+  await expectHint(/Enable required\.esp in the Plugins list/);
   ui.setPlugin('required.esp',true);
   const result=await ui.preview();
   assert.deepEqual(result.lock.ordered.map(p=>p.name),['Oblivion.esm','REQUIRED.esp','Addon.esp']);
@@ -127,8 +127,8 @@ test('local recipe restores duplicate folder names, priority and plugin choices 
   next.restorePackage(a.id,red.slice().reverse());
   next.restorePackage(b.id,[entry('Sign','Install.exe')]);
   assert.ok(next.pending);
-  await assert.rejects(next.preview(),/全部目录/);
-  assert.throws(()=>next.setPackage(a.id,false),/全部目录/);
+  await assert.rejects(next.preview(),/all folders/);
+  assert.throws(()=>next.setPackage(a.id,false),/all folders/);
   assert.throws(()=>next.launch(),/preview/);
   next.restorePackage(b.id,blue.slice().reverse());
   assert.equal(next.pending,false);
@@ -143,7 +143,7 @@ test('local recipe restores duplicate folder names, priority and plugin choices 
   assert.throws(()=>next.exportConfig(),/preview/);
   assert.throws(()=>next.restorePackage(b.id,blue),/slot/);
   assert.equal((await next.preview()).comparison.matches,false);
-  assert.throws(()=>next.launch(),/独立存档/);
+  assert.throws(()=>next.launch(),/separate set of saves/);
 });
 
 test('file changes invalidate the old lock even with equal length and time and require confirmation',async()=>{
@@ -156,7 +156,7 @@ test('file changes invalidate the old lock even with equal length and time and r
   const current=await ui.preview();
   assert.deepEqual(current.comparison.changed.map(p=>p.id),[p.id]);
   assert.notEqual(current.saveKey,original.saveKey);
-  assert.throws(()=>ui.launch(),/独立存档/);
+  assert.throws(()=>ui.launch(),/separate set of saves/);
   const worker=await resolveModLaunch(base,transfer(ui.launch({acceptChanged:true})),options);
   assert.equal(worker.saveKey,current.saveKey);
   assert.equal(JSON.parse(ui.exportConfig()).fingerprint,current.lock.fingerprint);
@@ -165,7 +165,7 @@ test('file changes invalidate the old lock even with equal length and time and r
   assert.equal(ui.plugins[0].enabled,false);
   const renamed=await ui.preview();
   assert.deepEqual(renamed.comparison.inactive,['A.esp']);
-  assert.throws(()=>ui.launch(),/独立存档/);
+  assert.throws(()=>ui.launch(),/separate set of saves/);
   ui.restorePackage(p.id,pack('Sign','A.esp'));
   assert.equal((await ui.preview()).saveKey,original.saveKey);
   assert.equal(ui.launch().fingerprint,original.lock.fingerprint);
@@ -208,7 +208,7 @@ test('vanilla round trip requires no directory and ignores imported fingerprint 
   const next=await ui.preview();
   assert.equal(next.comparison.matches,false);
   assert.equal(next.saveKey,first.saveKey);
-  assert.throws(()=>ui.launch(),/独立存档/);
+  assert.throws(()=>ui.launch(),/separate set of saves/);
   assert.equal(ui.launch({acceptChanged:true}).fingerprint,first.lock.fingerprint);
 });
 
@@ -219,8 +219,8 @@ test('a save can request only visible plugins and requires a fresh preview befor
   ui.setPackage(a.id,true);
   const initial=await ui.preview();
   const before=ui.launch();
-  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','Other.esp']),/资源包/);
-  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','One.esp','ONE.ESP']),/重复/);
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','Other.esp']),/packages/);
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','One.esp','ONE.ESP']),/duplicate/);
   assert.equal(ui.launch(),before);
   ui.setPackage(b.id,true);
   ui.setPlugin('one.esp',false);
@@ -235,12 +235,12 @@ test('a save can request only visible plugins and requires a fresh preview befor
   assert.equal(reopened.saveKey,next.saveKey);
   const saved=ui.exportConfig();
   ui.importConfig(saved);
-  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm']),/目录/);
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm']),/folders/);
   ui.restorePackage(a.id,[entry('A','One.esp'),entry('A','Two.esp')]);
   ui.restorePackage(b.id,pack('B','Other.esp'));
   ui.selectSavePlugins(['Oblivion.esm']);
   await ui.preview();
-  assert.throws(()=>ui.launch(),/指纹/);
+  assert.throws(()=>ui.launch(),/fingerprint/);
 });
 
 test('classic activation text is a bounded, explicit preview, not a path list or modern starred format',async()=>{
@@ -261,7 +261,7 @@ test('classic activation text is a bounded, explicit preview, not a path list or
   assert.deepEqual(plan.enable,['Bright Sky.esp']);
   assert.equal(ui.launch(),before);
   plan.apply();
-  assert.throws(()=>plan.apply(),/变化/);
+  assert.throws(()=>plan.apply(),/changed/);
   assert.throws(()=>ui.launch(),/preview/);
   assert.throws(()=>ui.exportPluginList(),/preview/);
   const next=await ui.preview();
@@ -284,17 +284,17 @@ test('missing, duplicate and disabled-package entries never partially apply, ove
   const original=ui.launch();
   const blocked=ui.inspectPluginList('Absent.esp\nDemo.esp\noff.esp\ndEmo.ESP');
   assert.deepEqual(blocked.missing,['Absent.esp']);
-  assert.match(blocked.duplicates[0],/2、4/);
+  assert.match(blocked.duplicates[0],/lines 2 and 4/);
   assert.match(blocked.inactive[0],/Waiting/);
   assert.match(blocked.overrides[0],/Low.*High.*mod-high/);
-  assert.throws(()=>blocked.apply({acceptOverrides:true}),/缺失/);
+  assert.throws(()=>blocked.apply({acceptOverrides:true}),/missing/);
   assert.equal(ui.launch(),original);
   const plan=ui.inspectPluginList('Demo.esp');
-  assert.throws(()=>plan.apply(),/同名/);
+  assert.throws(()=>plan.apply(),/duplicate/);
   ui.movePackage(low.id,1);
-  assert.throws(()=>plan.apply({acceptOverrides:true}),/变化/);
+  assert.throws(()=>plan.apply({acceptOverrides:true}),/changed/);
   const correct=ui.inspectPluginList('DEMO.esp');
-  assert.match(correct.overrides[0],/生效 mod-low/);
+  assert.match(correct.overrides[0],/Loaded from mod-low/);
   correct.apply({acceptOverrides:true});
   assert.equal((await ui.preview()).lock.ordered.at(-1).provider,low.id);
 });
@@ -310,14 +310,14 @@ test('export actual master-first order and require both change confirmations bef
   await ui.preview();
   const recipe=ui.exportConfig();
   ui.importConfig(recipe);
-  assert.throws(()=>ui.inspectPluginList('Early.esp'),/目录/);
+  assert.throws(()=>ui.inspectPluginList('Early.esp'),/folders/);
   ui.restorePackage(pkg.id,files());
   ui.inspectPluginList('Oblivion.esm\nEarly.esp\nFirst.esm').apply();
   const {comparison,orderAdjusted}=await ui.preview();
   assert.equal(comparison.matches,false);
   assert.equal(orderAdjusted,true);
   assert.equal(ui.exportPluginList(),'Oblivion.esm\r\nFirst.esm\r\nEarly.esp\r\n');
-  assert.throws(()=>ui.launch({acceptOrder:true}),/指纹/);
-  assert.throws(()=>ui.launch({acceptChanged:true}),/顺序/);
+  assert.throws(()=>ui.launch({acceptOrder:true}),/fingerprint/);
+  assert.throws(()=>ui.launch({acceptChanged:true}),/load order/);
   assert.equal(ui.launch({acceptChanged:true,acceptOrder:true}).profile.id,'lab');
 });

@@ -7,9 +7,9 @@ const base='oblivion.esm';
 // Preserve spaces inside names. Never turn an unsafe path into a basename.
 function parse(text) {
   if (typeof text!=='string' || text.length>listLimit || new TextEncoder().encode(text).length>listLimit)
-    throw Error('插件清单超过 128 KiB');
+    throw Error('Plugins.txt exceeds 128 KiB.');
   if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)/.test(text))
-    throw Error('插件清单只支持普通文本及 CRLF 或 LF 换行');
+    throw Error('Use plain text with CRLF or LF line endings for Plugins.txt.');
   const lines=text.replace(/^\ufeff/,'').split(/\r?\n/);
   const seen=new Map(),names=[],duplicates=[];
   for (const [i,line] of lines.entries()) {
@@ -18,21 +18,21 @@ function parse(text) {
       if (!/^[ -~]+\.es[mp]$/i.test(line) || /^[ *]/.test(line) || relative(line).includes('/'))
         throw Error();
     } catch {
-      throw Error('第 '+(i+1)+' 行不是有效的 ASCII 插件名。请勿使用路径、星号或首尾空格。');
+      throw Error('Line '+(i+1)+' must contain an ASCII plugin filename without paths, asterisks or leading or trailing spaces.');
     }
     const key=line.toLowerCase();
-    if (seen.has(key)) duplicates.push(line+'（第 '+seen.get(key)+'、'+(i+1)+' 行）');
+    if (seen.has(key)) duplicates.push(line+' (lines '+seen.get(key)+' and '+(i+1)+')');
     else {
       seen.set(key,i+1);
       names.push(line);
     }
-    if (names.length+duplicates.length>255) throw Error('插件清单超过 255 项');
+    if (names.length+duplicates.length>255) throw Error('Plugins.txt exceeds 255 entries.');
   }
-  if (!names.length) throw Error('插件清单为空');
+  if (!names.length) throw Error('The plugin list is empty.');
   const addedBase=!seen.has(base);
   if (addedBase) names.unshift('Oblivion.esm');
-  if (names.length>255) throw Error('含 Oblivion.esm 在内最多启用 255 个插件');
-  if (names[0].toLowerCase()!==base) throw Error('Oblivion.esm 必须位于清单首位');
+  if (names.length>255) throw Error('Enable up to 255 plugins, including Oblivion.esm.');
+  if (names[0].toLowerCase()!==base) throw Error('Oblivion.esm must be first in the list.');
   return {names:Object.freeze(names),duplicates,addedBase};
 }
 
@@ -51,18 +51,18 @@ export function inspectPluginList(text,packages,plugins) {
   }
   const missing=[],inactive=[],enable=[],overrides=[];
   const disable=plugins.filter(p=>p.enabled && !wanted.has(p.key)).map(p=>p.name);
-  const label=p=>p.title+'（'+p.id+'）';
+  const label=p=>p.title+' ('+p.id+')';
   for (const name of names.slice(1)) {
     const key=name.toLowerCase(),plugin=visible.get(key),all=sources.get(key)??[];
     if (!plugin) {
       if (!all.length) missing.push(name);
-      else inactive.push(name+' · '+all.map(label).join('、'));
+      else inactive.push(name+' · '+all.map(label).join(', '));
       continue;
     }
     if (!plugin.enabled) enable.push(plugin.name);
     const providers=all.filter(p=>p.enabled);
     if (providers.length>1)
-      overrides.push(name+' · '+providers.map(label).join(' → ')+' · 生效 '+plugin.provider);
+      overrides.push(name+' · '+providers.map(label).join(' → ')+' · Loaded from '+plugin.provider);
   }
   const blocked=!!(missing.length || inactive.length || duplicates.length);
   return {names,addedBase,duplicates,missing,inactive,enable,disable,overrides,blocked};

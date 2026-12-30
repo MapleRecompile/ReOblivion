@@ -2,7 +2,7 @@ import {saveDir,saveLeaf} from './profile.mjs';
 import {listSaveExports,saveDatabaseName} from './save_export.mjs';
 import {saveChecksum,verifySaveRecord} from './save_store.mjs';
 
-const stale=()=>Error('存档空间已变化，请重新检查备份');
+const stale=()=>Error('The save list has changed. Verify the backup again.');
 export const saveCapacity=64*1024*1024;
 
 // No writes in preflight. Keep only hashes of the generations checked for
@@ -12,11 +12,11 @@ export async function planInsert(preview,record,storage=globalThis.indexedDB) {
   const {leaf,modifiedMs,size,sha256}=record;
   if (typeof leaf!=='string' || !/\.ess$/i.test(leaf) || saveLeaf(saveDir+'\\'+leaf)!==leaf ||
       !Number.isSafeInteger(modifiedMs) || !Number.isSafeInteger(size) || size<1 || size>saveCapacity ||
-      typeof sha256!=='string' || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('目标存档名称或大小无效');
+      typeof sha256!=='string' || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid destination save name or size.');
   const key=leaf.toLowerCase();
   const entries=await listSaveExports(preview,storage);
-  if (entries.some(e=>e.invalid)) throw Error('此配置有损坏的记录，请使用新配置');
-  if (entries.some(e=>e.key===key)) throw Error('目标存档已存在，请选择空槽或新配置');
+  if (entries.some(e=>e.invalid)) throw Error('This profile contains damaged records. Use a new profile.');
+  if (entries.some(e=>e.key===key)) throw Error('This save already exists. Choose an empty slot or a new profile.');
   const expected=new Map();
   for (const e of entries) {
     if (!expected.has(e.key)) expected.set(e.key,{});
@@ -24,15 +24,15 @@ export async function planInsert(preview,record,storage=globalThis.indexedDB) {
   }
   let used=size;
   for (const {latest,previous} of expected.values()) {
-    if (latest.backupLeaf && !previous) throw Error('已有存档备份不完整');
+    if (latest.backupLeaf && !previous) throw Error('An existing save backup is incomplete.');
     used+=latest.size+(latest.backupLeaf?previous.size:0);
   }
-  if (used>saveCapacity) throw Error('当前配置的存档总量将超过 64 MiB');
+  if (used>saveCapacity) throw Error('This restore would exceed the 64 MiB save limit for this profile.');
   const context=preview.saveContext;
   return async bytes=>{
     const latest={leaf,modifiedMs,size,sha256,bytes,revision:1,context};
     latest.checksum=await saveChecksum(latest);
-    if (!await verifySaveRecord(latest,key,context,1)) throw Error('存档已变化，请重新选择文件');
+    if (!await verifySaveRecord(latest,key,context,1)) throw Error('The save has changed. Select the file again.');
     await insert(storage,name,{key,latest,revision:1},expected);
   };
 }

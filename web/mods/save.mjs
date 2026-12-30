@@ -4,23 +4,23 @@ const signature=new TextEncoder().encode('TES4SAVEGAME');
 const lower=name=>name.toLowerCase();
 
 export function saveKeys(names) {
-  if (!Array.isArray(names) || !names.length || names.length>255) throw Error('存档插件数无效');
+  if (!Array.isArray(names) || !names.length || names.length>255) throw Error('Invalid plugin count in the save.');
   const keys=names.map(name=>{
     if (typeof name!=='string' || !/^[ -~]+\.es[mp]$/i.test(name) ||
-        /^[#; ]/.test(name) || /[\\/]/.test(name)) throw Error('存档插件名不受支持');
+        /^[#; ]/.test(name) || /[\\/]/.test(name)) throw Error('Unsupported plugin name in the save.');
     relative(name);
     return lower(name);
   });
   if (keys[0]!=='oblivion.esm' || new Set(keys).size!==keys.length)
-    throw Error('存档缺少原版主文件或含重复插件');
+    throw Error('The save is missing Oblivion.esm or contains duplicate plugins.');
   return keys;
 }
 
 // Only inspect the TES4 0.125 header and length-prefixed names. Skip the bulk of
 // the screenshot and cap reads independently of save size and untrusted length fields.
 export async function readSavePlugins(file) {
-  const invalid=()=>{throw Error('存档头或插件表损坏');};
-  if (!/\.(ess|bak)$/i.test(file.name)) throw Error('请选择 .ess 或 .bak 存档');
+  const invalid=()=>{throw Error('The save header or plugin list is damaged.');};
+  if (!/\.(ess|bak)$/i.test(file.name)) throw Error('Choose an .ess or .bak save file.');
   async function bytes(start,count) {
     const end=Math.min(start+count,file.size);
     const data=new Uint8Array(await file.slice(start,end).arrayBuffer());
@@ -31,7 +31,7 @@ export async function readSavePlugins(file) {
   // by at most 255 bytes, a level word, then 36 bytes through image height.
   const head=await bytes(0,592);
   if (!signature.every((b,i)=>b===head[i]) || head[12]!==0 || head[13]!==125)
-    throw Error('仅支持 TES4SAVEGAME 0.125 版存档');
+    throw Error('Only TES4SAVEGAME version 0.125 is supported.');
   if (head.length<42) invalid();
   const v=new DataView(head.buffer),word=i=>v.getUint32(i,true);
   const end=38+word(34);
