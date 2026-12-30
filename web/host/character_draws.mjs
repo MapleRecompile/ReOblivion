@@ -1,3 +1,5 @@
+import {prisonDraws} from './prison_draws.mjs';
+
 // TES4 1.0.228 NiDX9Renderer::RenderTriShape / RenderTriStrips. Both
 // virtual slots enter the same void thiscall (ret 4). The header address
 // is outside translated code, so even older players stop there before
@@ -25,7 +27,9 @@ export function characterDraws(w,rt,target) {
   const original=target.drawProgrammable;
   const rows=[],groups=[],poses=new Map(),updated=new Set();
   let owner=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  const prison=prisonDraws({get,valid,mem,rt,snapshot,track,draw:p=>original.call(target,p)});
   function invalidate() {
+    prison.clear();
     rows.length=groups.length=index=created=0;
     updated.clear();
     poses.clear();
@@ -72,7 +76,7 @@ export function characterDraws(w,rt,target) {
       !rt.guest[0xae349c] && rt.guest[0xad94e4]===1 && get(get(0xae8000))===table ? m : 0;
   }
   function present() {
-    const next=menu();
+    const next=menu() || (prison.active(table)?prison:0);
     if (next!==owner) {
       if (owner) {
         for (const p of slots) if (get(p)===marker) mem[p/4]=method;
@@ -87,6 +91,7 @@ export function characterDraws(w,rt,target) {
       }
     }
     if (!owner) return;
+    if (owner===prison) prison.present();
     rows.length=Math.min(rows.length,index);
     current=activeColor=undefined;
     index=0;updated.clear();
@@ -134,7 +139,10 @@ export function characterDraws(w,rt,target) {
   }
   target.drawProgrammable=function(p) {
     const result=original.call(this,p);
-    if (!result && current && get(0xb4f1a8)===current.item) record(current,p);
+    if (!result && current && get(0xb4f1a8)===current.item) {
+      if (owner===prison) prison.record(current,p);
+      else record(current,p);
+    }
     return result;
   };
   function replay(row) {
@@ -176,6 +184,14 @@ export function characterDraws(w,rt,target) {
     if (renderer!==get(0xae8000) || !valid(sp,44) || get(sp+16)!==0x8581b8 ||
         (get(sp+40)!==0x85a016 && get(sp+40)!==0x85a21b) || rt.guest[renderer+0x6f0]) return true;
     const obj=get(sp+4),item=get(0xb4f1a8),pass=get(0xb4f174);
+    if (owner===prison) {
+      const row=prison.prepare(sp,obj,item,pass);
+      if (row===true) {
+        cpu[8]=get(sp);
+        cpu[4]=sp+8;
+      } else current=row;
+      return true;
+    }
     const skinned=skin.has(pass);
     if ((!skinned && !rigid.has(pass)) || !valid(item,16) || !valid(obj,0x214) ||
         get(obj)!==(skinned?0xa3e100:0xa3e830) || get(item)!==obj ||
@@ -212,5 +228,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume};
+  return {present,resume,stats:prison.stats};
 }
