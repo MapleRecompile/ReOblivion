@@ -44,3 +44,19 @@ Node 线程 CPU 短测选取八条固定输入路径，每次 2 到 5 块，每�
 ## 分块传输
 
 已保留[完整模块差分](../reports/tes4-1.0.228-cb6aa2fb/direct-region-full-2dcf10909a39-local.json)和[本地分块加载](../reports/tes4-1.0.228-cb6aa2fb/direct-region-stream-2dcf10909a39-local.json)。在同一七项完整引擎上调用 `node tools/perf/engine_reuse.mjs "$base" "$trial" --stream`。使用当前构建顺序，带探针的候选首次请求 17,886,277 B，比原来增加 247,842 B。与原版相比，125 个分块没有可以直接复用的块。升级到这份候选须重新请求整个引擎，之后完整复用只需 18,919 B 元数据。若进入试玩，需单独验证移除选择分支、避免改变原函数编号后的精简构建。
+
+## 真实游戏线程计时
+
+[Chrome 同次启动切换](../reports/tes4-1.0.228-cb6aa2fb/direct-region-pair-1920x1080-2dcf10909a39-local.json)使用 1080p 和短视距。两段各 30 秒，每段去掉前 32 帧与结尾不足 8 帧的部分。A 关闭，B 开启。每八帧分别计算各四帧的均值，下表的组差为 A 减 B 的中位数，负数表示开启后较慢。
+
+| 顺序 | 组数 | B 的 CPU 更快组数 | CPU 组差 ms | 帧耗组差 ms | 扣除暂停的组差 ms | 平均帧耗 A → B ms | P99 A → B ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 196 | 96 | −0.009 | 0.000 | −0.025 | 18.732 → 18.562 | 33.6 → 31.7 |
+| BAABABBA | 200 | 95 | −0.062 | −0.075 | −0.088 | 18.346 → 18.307 | 28.9 → 26.8 |
+
+开启时两段分别累计 20,531,188 和 21,003,783 次 run，未统计其中有多少次跨区直连。音乐最低缓冲 2,641 ms，调度欠载 0 次。两段平均帧耗和 P99 均下降，但常规帧没有稳定改善。结合升级流量代价，维持原试玩路径。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.paired_clock --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --mode direct-region --build "$trial" --output build/direct-region-pair.json
+.venv/bin/python -B -m unittest tests.test_paired_clock tests.test_direct_region
+```
