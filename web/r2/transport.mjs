@@ -80,10 +80,14 @@ export function createTransport({
     const timeout = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs);
     let data, error, received = 0;
     try {
-      notify('request', job.bytes, job.id, pacer.dispatch(job.id));
-      const response = await fetchImpl(job.url, {
-        headers: job.headers, signal: controller.signal, redirect: 'error', cache: 'no-store'
-      });
+      const init = { headers: job.headers, signal: controller.signal, redirect: 'error', cache: 'no-store' };
+      // Start the request before a synchronous observer can stall this
+      // Worker. Report the attempt even when the fetch adapter throws.
+      const at = pacer.dispatch(job.id);
+      let request;
+      try { request = fetchImpl(job.url, init); }
+      finally { notify('request', job.bytes, job.id, at); }
+      const response = await request;
       data = await receive(response, job, controller.signal, bytes => {
         received += bytes;
         notify('arrival', bytes, job.id);

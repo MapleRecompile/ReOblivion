@@ -118,13 +118,17 @@ test('a later credit expiry, a different file or deadline, and nonblocking traff
 test('a 429 for the smaller page retries behind the head and charges both attempts',async t=>{
   t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
   const starts=[],cancel=[];
+  let fetches=0;
   const {transport}=createSession({pacing:{profile,clock:Date.now},retries:1,
     onTransfer(kind,n) {
       if (kind==='request') starts.push([Date.now(),n]);
       if (kind==='cancel') cancel.push(n);
     },
     async fetchImpl(url,{headers}) {
-      if (starts.length===5) return new Response(null,{status:429});
+      if (++fetches===5) {
+        assert.equal(headers.Range,'bytes=131072-139263');
+        return new Response(null,{status:429});
+      }
       const span=headers.Range.slice(6);
       const [a,b]=span.split('-').map(Number);
       return new Response(new Uint8Array(b-a+1),{

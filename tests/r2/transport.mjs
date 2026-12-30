@@ -122,3 +122,33 @@ test('queued cancellation never launches a request or consumes tokens', async ()
   assert.equal(calls, 1);
   assert.equal(t.stats().flight, 0);
 });
+
+test('synchronous request observers cannot bunch five audio fetches into one short window',async()=>{
+  const size=65536,starts=[],permits=[];
+  let now=0;
+  const manifests=new Map(Array.from({length:5},(_,i)=>[String(i),size]));
+  const transport=createTransport({manifests,pacing:{clock:()=>now,profile:'balanced-audio'},
+    onTransfer(kind,bytes,id,at){
+      if (kind==='request') {
+        permits.push(at);
+        if (permits.length===1) now=200;
+      }
+    },
+    fetchImpl(){
+      starts.push(now);
+      return Promise.resolve(new Response(new Uint8Array(size)));
+    }});
+  for (const url of manifests.keys()) await transport.readManifest(url,{priority:'blocking'});
+  assert.deepEqual(permits,[0,200,200,200,200]);
+  assert.deepEqual(starts,permits);
+});
+
+test('synchronous fetch exceptions still charge one attempt and notify cancellation',async()=>{
+  const events=[];
+  const transport=createTransport({pacing:{profile:'balanced-audio'},retries:0,
+    fetchImpl(){throw Error('synchronous failure');},
+    onTransfer(kind,n){events.push([kind,n]);}});
+  await assert.rejects(transport.readRange('x',2,4,5),/synchronous failure/);
+  assert.deepEqual(events,[['request',2],['cancel',2]]);
+  assert.equal(transport.stats().flight,0);
+});
