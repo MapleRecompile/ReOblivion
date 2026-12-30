@@ -40,6 +40,23 @@ def capacity(sizes, quantum=SLOT):
                 earlyPages=len(sizes)-count)
 
 
+def compare_charges(frames):
+    """Replay per-frame sound costs, holding only the wire requests fixed."""
+    old = new = 0
+    fit = []
+    for frame,pages in frames.items():
+        lengths = [size for size,_ in pages.values()]
+        previous = sum((size+4095)//4096*4096 for size in lengths)
+        current = sum((size+1023)//1024*1024 for size in lengths)
+        old += previous
+        new += current
+        if current<=LIMIT*SLOT<previous:
+            starts = [start for _,start in pages.values()]
+            fit.append(dict(frame=frame,bytes=sum(lengths),old=previous,new=current,
+                            spanUs=max(starts)-min(starts)))
+    return dict(charge4096=old,charge1024=new,newlyFit=fit)
+
+
 def analyze(data, history=(), root=None):
     game = data['reload']
     checked = sound_stages.checked_sizes(game,root) if root else None
@@ -65,7 +82,7 @@ def analyze(data, history=(), root=None):
             span = max(starts)-min(starts)
             require(span>=100000, 'observed burst violated short window')
             bursts.append(dict(frame=frame,spanUs=span,**cost))
-    result = dict(bursts=bursts,overRaw=sum(b['bytes']>LIMIT*SLOT for b in bursts),
+    result = dict(charges=compare_charges(frames),bursts=bursts,overRaw=sum(b['bytes']>LIMIT*SLOT for b in bursts),
                   earlyBytes=sum(b['earlyBytes'] for b in bursts),
                   earlyPages=sum(b['earlyPages'] for b in bursts))
     if history:

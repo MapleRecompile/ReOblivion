@@ -53,6 +53,16 @@ class SoundStages(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sound_stages.pressure(samples)
 
+    def test_charges_hold_frame_demand_fixed(self):
+        from tools.perf.sound_capacity import compare_charges
+        sizes = [31259,46385,18809,39398,44226,31591,23712,18774]
+        # A fitting frame, a newly fitting frame, and one too big even before rounding.
+        frames = {1:{2:(65536,50)},2:{n:(s,1000-n) for n,s in enumerate(sizes)},
+                  3:{n:(65536,200000+n) for n in range(5)}}
+        self.assertEqual(compare_charges(frames),dict(
+            charge4096=6*65536+266240,charge1024=6*65536+259072,
+            newlyFit=[dict(frame=2,bytes=sum(sizes),old=266240,new=259072,spanUs=7)]))
+
     def test_whole_page_minimum(self):
         from tools.perf.sound_capacity import capacity
         from itertools import combinations
