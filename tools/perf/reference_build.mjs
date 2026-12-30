@@ -1,3 +1,5 @@
+import measured from './dispatch_builds.json' with {type:'json'};
+
 // This optional lookup build appends one object after libc. Keep the
 // original object-by-object dispatch validation for the rest of the module.
 export const scanEngine='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d';
@@ -11,6 +13,8 @@ export const frontierLeanEngine='9a1080ba89291029b44af786060bad7e34773cc67494521
 export const combinedTransformEngine='f4c42011dceca18860385acbdc348c39edd2aedcdde7cef06e68321c2259f314';
 export const combinedTransformLeanEngine='16ad377fe41f76c44b1c058460a4b9c825402f1058d1ee34e2b49c7a546baba3';
 export const storePairLeanEngine='ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec';
+export const listMissEngine='2a8a20edef60a3c2f830a57a77d54fd03180dd79299842b58a69bfadc250c758';
+export const listMissLeanEngine='f358545cc792c36dc2a55832ac33b334ec9b4c3200d05fc65bb671fcc8cfaf35';
 export const combinedEngine='e8b7a1af0eedbc8db0dab04f6e8f39ef5933a55793918648cc9a34be3274554c';
 export const combinedLeanEngine='7a071cbb656db39a6c135d8e68bd4eced77abda46513c26f823326f2bbfe839c';
 export const bitmapEngine='f8a55c0d7ca5062d56e0a34daee9243d751621da7f606607d0a0d72213c7a8ce';
@@ -22,14 +26,18 @@ const planePrefix='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a9
 const coldPrefix='a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96';
 const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine],[zeroLeanEngine,zeroEngine],[frontierLeanEngine,frontierEngine],[watchLeanEngine,watchEngine],
   [bitmapLeanEngine,bitmapEngine],[combinedLeanEngine,combinedEngine],
-  [combinedTransformLeanEngine,combinedTransformEngine],[storePairLeanEngine,combinedTransformEngine]]);
+  [combinedTransformLeanEngine,combinedTransformEngine],[storePairLeanEngine,combinedTransformEngine],
+  [listMissLeanEngine,listMissEngine]]);
+const pairedModes=new Map([[storePairLeanEngine,'store-pair-lean'],[listMissLeanEngine,'list-miss-lean']]);
 // The frontier variant changes the late object only. Zero STOS changes only the driver.
 const coldDriver='42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8';
+const transformDriver='0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40';
 const scans=new Map([
   [scanEngine,{prefix:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'}],
   [coldEngine,{prefix:coldPrefix,driver:coldDriver}],
   [watchEngine,{prefix:coldPrefix,driver:coldDriver}],
-  [combinedTransformEngine,{prefix:coldPrefix,driver:'0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40'}],
+  [combinedTransformEngine,{prefix:coldPrefix,driver:transformDriver}],
+  [listMissEngine,{prefix:'fbb70b456bcbd62cdd0cdad2db264ae5dc5895d61cb2e3b5bc095d5e2bcb506f',driver:transformDriver}],
   [combinedEngine,{prefix:coldPrefix,driver:'9472f99aa794a91483f3f2555ed6a368e005c685a13c1948cd256380a668ea97'}],
   [bitmapEngine,{prefix:coldPrefix,driver:'71ba1ded953fb31fb6b6ed1b0e3e48a8b9308069bbdcb10f526fd346fa2f1851'}],
   [frontierEngine,{prefix:'10fe775c7a92d4feda518e149ed401faca5ad621f04ee86bed3a8511b6019f5b',driver:coldDriver}],
@@ -40,14 +48,21 @@ export function isScanEngine(sha) {
   return scans.has(bases.get(sha)??sha);
 }
 
+// Only paired builds use two generations of local compression anchors.
+export function expectedEngineParent(sha,previous) {
+  if (!previous || !pairedModes.has(sha)) throw Error('unexpected engine parent');
+  if (sha===listMissLeanEngine && previous!==measured['stack-single'])
+    throw Error('wrong previous list engine');
+  return bases.get(sha);
+}
+
 export function dispatchObjects(trial) {
   const rows=trial.objects;
   const sha=trial.wasm?.sha256,base=bases.get(sha),full=base??sha;
   // A stripped build shares only its own full build's object pair.
-  // The two stripped transform builds share objects but not post-link edits.
-  const post=trial.postLink,paired=sha===storePairLeanEngine;
+  const post=trial.postLink,paired=pairedModes.get(sha);
   if ((base!==undefined)!==Object.hasOwn(trial,'postLink') || (base &&
-      (post?.mode!==(paired?'store-pair-lean':'lean') || post.base!==base ||
+      (post?.mode!==(paired??'lean') || post.base!==base ||
        (paired && post.sites!==12185) || Object.keys(post).length!==(paired?3:2))))
     throw Error('incompatible dispatch build postLink');
   const scan=scans.get(full);

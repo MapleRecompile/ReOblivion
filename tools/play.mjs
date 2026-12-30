@@ -33,10 +33,10 @@ const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
 const prior=previous===undefined?null:await playBuild(root,previous);
 let reference=prior?.acquire;
 if (process.env.REOBLIVION_ENGINE_PARENT) {
-  const {storePairLeanEngine,combinedTransformEngine}=await import('./perf/reference_build.mjs');
-  if (!prior || sha!==storePairLeanEngine) throw Error('unexpected engine parent');
+  const {expectedEngineParent}=await import('./perf/reference_build.mjs');
+  const expected=expectedEngineParent(sha,prior?.sha);
   const parent=await playBuild(root,process.env.REOBLIVION_ENGINE_PARENT);
-  if (parent.sha!==combinedTransformEngine) throw Error('wrong engine parent');
+  if (parent.sha!==expected) throw Error('wrong engine parent');
   const {anchoredSource}=await import('./engine_anchors.mjs');
   reference=anchoredSource(parent.acquire,prior.acquire);
 }

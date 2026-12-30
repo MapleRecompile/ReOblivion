@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine,storePairLeanEngine,isScanEngine}
+import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine,storePairLeanEngine,
+  listMissEngine,listMissLeanEngine,expectedEngineParent,isScanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -117,4 +118,46 @@ test('store-pair lean requires its exact edit count and the original transform o
     assert.throws(()=>dispatchObjects({...trial,objects}),/scan object/);
   assert.throws(()=>dispatchObjects({...trial,latePrefix:false}),/scan object/);
   assert.throws(()=>dispatchObjects({...trial,watchPair:{}}),/watchPair/);
+});
+
+test('list miss pins its late object and rejects mixed store pair metadata',()=>{
+  assert.equal(listMissEngine,'2a8a20edef60a3c2f830a57a77d54fd03180dd79299842b58a69bfadc250c758');
+  assert.equal(listMissLeanEngine,'f358545cc792c36dc2a55832ac33b334ec9b4c3200d05fc65bb671fcc8cfaf35');
+  const driver={source:'driver.cpp',sha256:'0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40'};
+  const prefix={source:'prefix.cpp',sha256:'fbb70b456bcbd62cdd0cdad2db264ae5dc5895d61cb2e3b5bc095d5e2bcb506f'};
+  const other={...prefix,sha256:'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
+  const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:listMissEngine}};
+  const postLink={mode:'list-miss-lean',base:listMissEngine,sites:12185};
+  const lean={...full,wasm:{sha256:listMissLeanEngine},postLink};
+  for (const trial of [full,lean]) {
+    assert.equal(isScanEngine(trial.wasm.sha256),true);
+    assert.deepEqual(dispatchObjects(trial),[driver]);
+    for (const objects of [[cold,prefix],[driver,driver,prefix],[prefix]])
+      assert.throws(()=>dispatchObjects({...trial,objects}),/scan driver/);
+    for (const objects of [[driver,other],[prefix,driver],[driver,prefix,prefix]])
+      assert.throws(()=>dispatchObjects({...trial,objects}),/scan object/);
+    assert.throws(()=>dispatchObjects({...trial,latePrefix:false}),/scan object/);
+    assert.throws(()=>dispatchObjects({...trial,watchPair:{}}),/watchPair/);
+  }
+  assert.throws(()=>dispatchObjects({...full,postLink}),/postLink/);
+  assert.throws(()=>dispatchObjects({...full,wasm:lean.wasm}),/postLink/);
+  assert.throws(()=>dispatchObjects({...full,wasm:{sha256:combinedTransformEngine}}),/scan object/);
+  for (const bad of [null,{...postLink,mode:'store-pair-lean'},{...postLink,mode:'lean'},
+      {...postLink,base:combinedTransformEngine},{...postLink,base:listMissLeanEngine},
+      {mode:postLink.mode,base:listMissEngine},{...postLink,sites:'12185'},
+      {...postLink,sites:12184},{...postLink,extra:true}])
+    assert.throws(()=>dispatchObjects({...lean,postLink:bad}),/postLink/);
+  assert.throws(()=>dispatchObjects({...lean,wasm:{sha256:storePairLeanEngine}}),/postLink/);
+});
+
+test('compression anchors select the full parent for the exact paired engine only',()=>{
+  const stack='d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e';
+  assert.equal(expectedEngineParent(listMissLeanEngine,stack),listMissEngine);
+  assert.equal(expectedEngineParent(storePairLeanEngine,stack),combinedTransformEngine);
+  for (const sha of [listMissEngine,combinedTransformEngine,combinedTransformLeanEngine,leanEngine,stack])
+    assert.throws(()=>expectedEngineParent(sha,stack),/unexpected engine parent/);
+  for (const sha of [listMissLeanEngine,storePairLeanEngine])
+    assert.throws(()=>expectedEngineParent(sha,undefined),/unexpected engine parent/);
+  for (const previous of [listMissEngine,storePairLeanEngine,combinedTransformEngine])
+    assert.throws(()=>expectedEngineParent(listMissLeanEngine,previous),/wrong previous/);
 });
