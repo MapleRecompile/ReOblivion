@@ -20,8 +20,8 @@ def instrument(routes):
 
     routes['/tools/perf/draw_states.mjs'] = ('text/javascript', Path(__file__).with_suffix('.mjs').read_bytes)
     edit('/web/gpu/programmable.mjs', [
-        ('const {pass}=open;', 'globalThis.gpuProbe.draw(open,row,offsets,packet); const {pass}=open;'),
-        ('row.ready=linkStrip(', 'globalThis.gpuProbe.counts.pipelines++; row.ready=linkStrip('),
+        ('const {pass}=open;', 'globalThis.gpuProbe.draw(open,row,offsets,packet,target); const {pass}=open;'),
+        ('finishLink(row,vs,linkStrip(', 'globalThis.gpuProbe.counts.pipelines++; finishLink(row,vs,linkStrip('),
         *[(f'pass.set{name}(', f'(globalThis.gpuProbe.counts.{key}Calls++,pass).set{name}(', sites)
           for name, key, sites in [('BindGroup', 'bind', 2), ('StencilReference', 'stencil', 1),
                                    ('ScissorRect', 'scissor', 2)]],

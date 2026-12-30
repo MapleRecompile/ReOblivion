@@ -537,7 +537,8 @@ test('programmable stencil references are dynamic but masks and operations selec
   delete packet.stencil;
   await draw();
   renderer.flush();
-  assert.deepEqual(references,[0,5,5]);
+  // The initial reference is zero. Changing the pipeline keeps the five.
+  assert.deepEqual(references,[5]);
   assert.equal(pipelines.length,3);
   assert.equal(pipelines[0].stencilFront,undefined);
   assert.equal(pipelines[1].stencilFront.compare,'equal');
@@ -1302,4 +1303,42 @@ test('the last sampled 2D view follows mutable LOD, mip range and texture across
     {id:'b',baseMipLevel:2,mipLevelCount:1}
   ]);
   renderer.close();
+});
+
+test('dynamic scissor and stencil follow the pass across pipelines, mutations and resets',async t=>{
+  const {packet,draw,renderer,references,scissors,bindings,passes}=setup(t,{batch:true,mergePasses:true});
+  const stencil=packet.stencil={compare:3,fail:1,pass:1,depthFail:1,readMask:255,writeMask:255,reference:0};
+  packet.scissor=[0,0,640,480];
+  await draw();
+  assert.deepEqual(scissors,[]);
+  const rect=packet.scissor=[2,3,50,60];
+  stencil.reference=17;
+  await draw();
+  stencil.pass=3;
+  await draw();
+  delete packet.stencil;
+  await draw();
+  packet.stencil=stencil;
+  await draw();
+  rect[2]=0;
+  await draw();
+  packet.scissor=[2,3,0,60];
+  await draw();
+  packet.scissor=null;
+  stencil.reference=0;
+  await draw();
+  packet.color={texture:{format:'bgra8unorm',createView:()=>({})},width:320,height:240,mip:1};
+  packet.viewport=[0,0,320,240,0,1];
+  stencil.reference=17;
+  packet.scissor=[2,3,0,60];
+  await draw();
+  packet.scissor=[0,0,320,240];
+  await draw();
+  renderer.flush();
+  await draw();
+  renderer.close();
+  assert.equal(bindings.draws,11);
+  assert.equal(passes.length,3);
+  assert.deepEqual(references,[17,0,17,17]);
+  assert.deepEqual(scissors,[[2,3,50,60],[2,3,0,60],[0,0,640,480],[2,3,0,60],[0,0,320,240]]);
 });

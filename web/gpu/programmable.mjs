@@ -726,8 +726,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       // A bound texture level can be smaller than the back buffer, especially
       // on depthless draws. Unknown level dimensions force an explicit set.
       const extent=color??target;
-      open={pass,rtv,dsv,scissor:false,pipeline:null,
-        group:null,vsOffset:0,psOffset:0,reference:undefined,
+      open={pass,rtv,dsv,scissor:null,pipeline:null,
+        group:null,vsOffset:0,psOffset:0,reference:0,
         vertex:null,offset:-1,index:null,indexSize:0,
         x:0,y:0,width:extent.width,height:extent.height,z0:0,z1:1};
       if (color) registerResource(color.texture);
@@ -740,8 +740,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       pass.setPipeline(row.pipeline);
       open.pipeline=row.pipeline;
       open.group=null;
-      open.reference=undefined;
     }
+    // Scissor and stencil reference persist across pipeline switches.
     if (s && open.reference!==s.reference) {
       pass.setStencilReference(s.reference);
       open.reference=s.reference;
@@ -765,9 +765,22 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       open.x=x; open.y=y; open.width=width; open.height=height;
       open.z0=z0; open.z1=z1;
     }
-    if (packet.scissor) pass.setScissorRect(...packet.scissor);
-    else if (open.scissor) pass.setScissorRect(0,0,color?.width??target.width,color?.height??target.height);
-    open.scissor=!!packet.scissor;
+    const rect=packet.scissor;
+    if (rect || open.scissor) {
+      const extent=color??target;
+      if (!rect || (rect[0]===0 && rect[1]===0 && rect[2]===extent.width && rect[3]===extent.height)) {
+        if (open.scissor) pass.setScissorRect(0,0,extent.width??target.width,extent.height??target.height);
+        open.scissor=null;
+      } else {
+        // Packets can share a mutable RECT. Retain only its four values.
+        const last=open.scissor;
+        if (!last || last[0]!==rect[0] || last[1]!==rect[1] || last[2]!==rect[2] || last[3]!==rect[3]) {
+          pass.setScissorRect(rect[0],rect[1],rect[2],rect[3]);
+          const saved=open.scissor??=[];
+          saved[0]=rect[0]; saved[1]=rect[1]; saved[2]=rect[2]; saved[3]=rect[3];
+        }
+      }
+    }
     if (open.vertex!==primary.vertices.buffer || open.offset!==primary.offset) {
       pass.setVertexBuffer(0,primary.vertices.buffer,primary.offset);
       open.vertex=primary.vertices.buffer;

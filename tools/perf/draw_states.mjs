@@ -7,11 +7,12 @@ export function drawStates() {
   const counts={bindRepeats:0,stencilRepeats:0,scissorRepeats:0,
     bindCalls:0,stencilCalls:0,scissorCalls:0,stencilRequests:0,scissorRequests:0,
     pipelines:0,bufferWrites:0,bufferBytes:0};
-  function draw(open,row,offsets,packet) {
+  function draw(open,row,offsets,packet,target) {
     if (!before || rows.length===44) return;
     if (pass!==open.pass) {
       pass=open.pass;
-      group=reference=scissor=undefined;
+      group=scissor=undefined;
+      reference=0;
     }
     if (group===row.group && pipeline===row.pipeline && vs===offsets[0] && ps===offsets[1])
       counts.bindRepeats++;
@@ -24,8 +25,15 @@ export function drawStates() {
       reference=packet.stencil.reference;
     }
     const rect=packet.scissor;
-    if (rect || scissor) counts.scissorRequests++;
-    if (rect && scissor && rect.every((n,i)=>n===scissor[i])) counts.scissorRepeats++;
+    if (rect || scissor) {
+      counts.scissorRequests++;
+      // The original encoder also requested an explicit reset after a
+      // full-size rectangle. Compare effective state across that reset.
+      const extent=packet.color??target;
+      const full=[0,0,extent?.width,extent?.height];
+      const old=scissor??full;
+      if ((rect??full).every((n,i)=>n===old[i])) counts.scissorRepeats++;
+    }
     scissor=rect?[...rect]:undefined;
   }
   function mark(n,target) {

@@ -46,7 +46,7 @@ test('stencil and scissor overrides never cross passes, reset is a real command'
   probe.mark(1,target);
   const [stats]=probe.rows;
   assert.equal(stats.scissorRepeats,1);
-  assert.equal(stats.stencilRepeats,3);
+  assert.equal(stats.stencilRepeats,4);
   assert.equal(stats.scissorRequests,6);
   assert.equal(stats.stencilRequests,6);
 });
@@ -61,4 +61,20 @@ test('walk boundaries discard startup and stop at 44 complete intervals',()=>{
   }
   assert.equal(probe.rows.length,44);
   assert.ok(probe.rows.every(row=>row.bufferBytes===64 && !row.translations));
+});
+
+test('implicit dynamic defaults use the attachment dimensions and survive pipeline changes',()=>{
+  const probe=drawStates(),open={pass:{}},row={pipeline:{},group:{}};
+  const packet={color:{width:64,height:32},scissor:[0,0,64,32],stencil:{reference:0}};
+  const draw=()=>probe.draw(open,row,[0,256],packet,{width:1920,height:1080});
+  probe.mark(0,target);
+  draw();
+  row.pipeline={};
+  packet.scissor=null;
+  draw();
+  packet.scissor=[0,0,64,31];
+  draw();
+  probe.mark(1,target);
+  assert.equal(probe.rows[0].scissorRepeats,2);
+  assert.equal(probe.rows[0].stencilRepeats,3);
 });
