@@ -2,6 +2,15 @@
 
 经典版 TES IV 的 x86 静态翻译与浏览器运行实验。[实施计划](docs/plan/ReOblivion-static-recompilation-plan.md)描述目标，以下命令用于当前已实现的步骤。完整游戏尚不可运行。
 
+## 下载桌面播放器
+
+1. 安装 Node.js 24 或更新版本，准备支持 WebGPU 的 Chrome 或 Edge。
+2. 下载 [ReOblivion-wasm.zip](https://github.com/MapleRecompile/ReOblivion/releases/latest/download/ReOblivion-wasm.zip) 并完整解压。[Releases](https://github.com/MapleRecompile/ReOblivion/releases/latest) 同时提供 SHA-256 校验文件。
+3. 将英文经典版 **1.0.228** 的原始 `Data/` 和 `Oblivion_default.ini` 放入解压目录中的 `oblivion/`。也可设置 `REOBLIVION_GAME_DIR` 指向包含这两项的安装目录。游戏资源由玩家自备。
+4. Windows 运行 `start.bat`，macOS 或 Linux 运行 `sh start.sh`。等待文件校验完成，用浏览器打开终端显示的地址。按 Ctrl+C 停止服务。
+
+存档保存在当前浏览器和端口下，清除浏览器数据前请通过 Saves 导出。此版本跳过 Bink 视频，完整流程尚未验证。参见[玩家指南](docs/player.md)和[从 C++ 源码构建与发布](docs/ci-release.md)。
+
 ## 本机交互试玩
 
 原版在 1024×768 HDR 下自动启用[开场角色创建绘制优化](docs/character-draws.md)，文档列出了测量条件、帧率和帧间隔。
@@ -193,13 +202,13 @@ node tests/host/image.mjs
 
 [分块启动与流量验证](docs/browser-assets.md)包括浏览器命令。各阶段测试在本机按需提供压缩引擎、模板及归档页，未上传到 R2。更远的启动试验和较大地址空间的构建步骤见[宿主进度](docs/host.md)。默认 512 MiB 候选在窗口查询之后无法满足全部指定地址预留。
 
-## 直接从本地 C++ 快照构建
+## 早期探针的本地 C++ 快照构建
 
 当前本机默认快照 `generated/client` 包含 277,171 个入口。完整扫描范围已从源码构建并在 Node 和 Chrome 实例化。默认探针运行至首个 Win32 请求 `GetVersionExA`。较早的入口测试保留了动态查询 `FlsAlloc` 等中间检查点。尚未到达菜单。详见[分片导出](docs/bulk.md)、[构建验收](docs/source-acceptance.md)和[引擎流量实测](docs/engine-stream.md)。
 
 ```sh
 source ../emsdk/emsdk_env.sh
-./build.sh wasm
+./build.sh wasm --source generated/client --output build/web
 node tests/source_boot.mjs build/web
 node tests/host/entry.mjs build/web
 ```
@@ -212,7 +221,7 @@ python3 -m tools.export.bulk --output generated/client
 python3 -m tools.accept_probe --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ```
 
-`tools.accept_probe` 进行两次独立的源码构建与验收，省略 `--chrome` 可只测 Node。验证日常生成的完整构建使用上方 `./build.sh wasm`。游戏内容、导出的 C++ 与 Wasm 不进 Git。
+`tools.accept_probe` 进行两次独立的源码构建与验收，省略 `--chrome` 可只测 Node。发布版使用 `./build.sh wasm` 从已提交的 `generated/release/` 构建。其余开发快照、游戏资源和编译后的游戏 Wasm 留在本机。
 
 ## S0 · 维护环境
 

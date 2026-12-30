@@ -1,0 +1,129 @@
+name: ReOblivion desktop
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test player and streaming components
+        run: |
+          python -m pip install pefile==2024.8.26
+          python -B -m unittest tests.test_pack tests.test_pack_rice tests.test_sound_rice
+          node --test tests/host/play_build.test.mjs tests/host/play_engine.test.mjs \
+            tests/host/play_assets.test.mjs tests/host/play_page_cache.test.mjs tests/host/packed_pages.test.mjs
+      - name: Install pinned Emscripten
+        run: |
+          git clone --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk"
+          test "$(git rev-parse HEAD)" = 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
+          ./emsdk install 7.0.5
+          ./emsdk activate 7.0.5
+      - name: Build engine and menu from C++ without game files
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          python -B -m unittest tests.test_build_client
+          JOBS=4 ./build.sh wasm
+      - name: Package the player
+        id: package
+        run: |
+          python -B tools/package_web.py
+          cd build
+          digest=$(sha256sum ReOblivion-wasm.zip | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "$digest  ReOblivion-wasm.zip" >> "$GITHUB_STEP_SUMMARY"
+          wc -c release/oblivion.wasm ReOblivion-wasm.zip >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: player
+          path: build/ReOblivion-wasm.zip
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tests/portable.py
+            tests/source_boot.mjs
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: player
+      - name: Verify ZIP, WebAssembly, launcher and local HTTP service
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: |
+          echo "$EXPECTED  ReOblivion-wasm.zip" | sha256sum --check
+          python -B tests/portable.py ReOblivion-wasm.zip
+
+  release:
+    if: github.repository == 'MapleRecompile/ReOblivion' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: reoblivion-release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: player
+      - name: Publish the tested ZIP for the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: |
+          echo "$EXPECTED  ReOblivion-wasm.zip" > ReOblivion-wasm.zip.sha256
+          sha256sum --check ReOblivion-wasm.zip.sha256
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit"
+            exit 0
+          fi
+          tag="build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" ReOblivion-wasm.zip ReOblivion-wasm.zip.sha256 \
+            --target "$GITHUB_SHA" --latest \
+            --title "ReOblivion — Build $(TZ=Asia/Shanghai date +%Y.%m.%d)" \
+            --notes "Experimental player for **English classic 1.0.228**. Install Node.js 24+, extract **ReOblivion-wasm.zip**, put your own **Data/** and **Oblivion_default.ini** into **oblivion/**, and run **start.bat** or **sh start.sh**. Open the printed URL in Chrome or Edge with WebGPU. [Setup and limitations]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/player.md)."
