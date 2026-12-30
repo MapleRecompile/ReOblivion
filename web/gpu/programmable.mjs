@@ -722,10 +722,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
         depthStencilAttachment:!depth?undefined:{view:dsv,depthLoadOp:'load',depthStoreOp:'store',
           stencilLoadOp:'load',stencilStoreOp:'store'}
       });
+      // A new pass starts with the full attachment viewport and depth [0,1].
+      // A bound texture level can be smaller than the back buffer, especially
+      // on depthless draws. Unknown level dimensions force an explicit set.
+      const extent=color??target;
       open={pass,rtv,dsv,scissor:false,pipeline:null,
         group:null,vsOffset:0,psOffset:0,reference:undefined,
         vertex:null,offset:-1,index:null,indexSize:0,
-        x:-1,y:-1,width:0,height:0,z0:0,z1:1};
+        x:0,y:0,width:extent.width,height:extent.height,z0:0,z1:1};
       if (color) registerResource(color.texture);
     }
     const {pass}=open;

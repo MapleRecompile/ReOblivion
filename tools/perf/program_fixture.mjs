@@ -35,7 +35,11 @@ export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,c
     createBindGroupLayout:({entries})=>entries,
     createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
     createRenderPipelineAsync:async({layout})=>({id:++serial,getBindGroupLayout:i=>layout[i]}),
-    createCommandEncoder:()=>({beginRenderPass(){state={};return pass;},finish:()=>({})}),
+    createCommandEncoder:()=>({beginRenderPass(){
+      // Match setViewport's checksum for the implicit full-target range.
+      state={viewport:target.width+target.height+1};
+      return pass;
+    },finish:()=>({})}),
     queue:{
       writeBuffer(b,offset,src,start,n) {
         calls.upload++;

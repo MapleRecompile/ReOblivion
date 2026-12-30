@@ -305,7 +305,8 @@ test('merged passes rebind unchanged state and flush resources from earlier atta
   renderer.close();
   assert.deepEqual(commands,['write','submit','submit','submit','submit']);
   assert.equal(passes.length,12);
-  for (const list of [bindings.pipelines,bindings.vertices,bindings.indices,bindings.viewports,dynamic,references])
+  assert.deepEqual(bindings.viewports,[]);
+  for (const list of [bindings.pipelines,bindings.vertices,bindings.indices,dynamic,references])
     assert.equal(list.length,passes.length);
 });
 
@@ -649,6 +650,36 @@ test('sampled textures remain hazards across merged passes and register again af
   renderer.close();
 });
 
+test('new passes inherit only the full attachment viewport and default depth range',async t=>{
+  const {draw,renderer,packet,bindings}=setup(t,{batch:true,mergePasses:true});
+  const {viewports}=bindings;
+  packet.depth=false;
+  await draw();
+  const texture={format:'bgra8unorm',createView:()=>({})};
+  packet.color={texture,mip:1,width:320,height:240};
+  packet.viewport=[0,0,320,240,0,1];
+  await draw();
+  assert.deepEqual(viewports,[]);
+  packet.viewport[4]=0.25;
+  await draw();
+  await draw();
+  renderer.endPass();
+  await draw();
+  assert.deepEqual(viewports,[[0,0,320,240,0.25,1],[0,0,320,240,0.25,1]]);
+  packet.viewport[4]=0;
+  await draw();
+  packet.color={texture,mip:0,width:640,height:480};
+  await draw();
+  assert.deepEqual(viewports.slice(2),[[0,0,320,240,0,1],[0,0,320,240,0,1]]);
+  packet.color={texture:{...texture},mip:0};
+  packet.viewport=[0,0,640,480,0,1];
+  await draw();
+  packet.color=null;
+  await draw();
+  assert.deepEqual(viewports.slice(4),[[0,0,640,480,0,1]]);
+  renderer.close();
+});
+
 test('encoder state changes only when a binding changes and starts fresh on the next pass',async t=>{
   const {draw,renderer,packet,bindings,dynamic}=setup(t,{batch:true});
   const {vertices,indices,pipelines,viewports}=bindings;
@@ -657,7 +688,7 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   packet.indices.buffer=i0;
   await draw();
   await draw();
-  assert.deepEqual(viewports,[packet.viewport]);
+  assert.deepEqual(viewports,[]);
   const changes=[10,12,320,240,0.25,0.75];
   for (let i=0;i<6;i++) {
     packet.viewport[i]=changes[i];
@@ -666,7 +697,7 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   }
   packet.viewport=changes.slice();
   await draw();
-  assert.equal(viewports.length,7);
+  assert.equal(viewports.length,6);
   assert.deepEqual(vertices,[[0,v0,0]]);
   assert.deepEqual(indices,[[i0,'uint16']]);
   assert.equal(pipelines.length,1);
@@ -688,7 +719,7 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   assert.equal(pipelines[1],pipelines[2]);
   assert.equal(vertices.length,4);
   assert.equal(indices.length,4);
-  assert.equal(viewports.length,8);
+  assert.equal(viewports.length,7);
   assert.deepEqual(dynamic,[[0,256],[512,256],[768,256],[768,256],[768,256]]);
   assert.equal(renderer.stats().draws,14);
   renderer.close();
