@@ -234,6 +234,17 @@ export async function openAssets({
     return accept(page,data);
   }
 
+  // The page worker requests one page at a time. Avoid building a
+  // coalescing run or wrapping hits and joined reads in Promise.all.
+  function resolveOne(page,options) {
+    const hit = cached(page.key);
+    if (hit) return hit;
+    const local = localCopy(page);
+    if (local) return track(page.key,restore(page,local,options));
+    const range = transport.readRange(root + page.path, page.offset, page.offset + page.stored, page.total, options);
+    return track(page.key,range.then(data => accept(page,data)));
+  }
+
   function resolvePages(pages,options) {
     const result = [];
     for (let i = 0; i < pages.length;) {
@@ -281,6 +292,19 @@ export async function openAssets({
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) ||
           start < 0 || length < 0 || length > file.bytes - start) throw new RangeError('out of bounds');
       const options = {priority};
+      const skip = start % PAGE;
+      if (length && length <= PAGE - skip) {
+        const n = Math.floor(start / PAGE), shard = Math.floor(n / PAGES);
+        const index = indexFor(file, shard, options);
+        const row = index instanceof Uint8Array ? index : await index;
+        const page = descriptor(row, n % PAGES, Math.min(PAGE, file.bytes - n * PAGE), meta.schema);
+        const payload = priority === 'blocking' ? {priority, pageGroup:file.indexes[shard]} : options;
+        const hit = resolveOne(page,payload);
+        const data = hit instanceof Uint8Array ? hit : await hit;
+        // A worker may transfer the result. Never detach a cached or
+        // shared in-flight page, even for full pages or Node Buffers.
+        return new Uint8Array(skip || length !== data.length ? data.subarray(skip, skip + length) : data);
+      }
       const result = new Uint8Array(length);
       const end = start + length;
       while (start < end) {

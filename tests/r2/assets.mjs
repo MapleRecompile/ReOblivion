@@ -60,6 +60,35 @@ test('Python N0 output, lazy indexes, contiguous coalescing, shared in-flight an
   assert.equal(reads.filter(([url]) => url.startsWith('/index')).length,2);
 });
 
+test('single-page reads stay private across concurrent joins, transfers and short tail hits',async()=>{
+  const {open,reads}=setup();
+  const mount=await open();
+  const [whole,other,part]=await Promise.all([
+    mount.readAt(file,0,PAGE,{priority:'blocking'}),
+    mount.readAt(file,0,PAGE),
+    mount.readAt(file,PAGE-2,2)
+  ]);
+  assert.equal(reads.length,3);
+  assert.equal(part.buffer.byteLength,2);
+  const moved=structuredClone(whole,{transfer:[whole.buffer]});
+  assert.equal(whole.byteLength,0);
+  moved.fill(0);
+  assert.equal(other.at(-1),97);
+  other.fill(1);
+  assert.deepEqual(part,Uint8Array.of(97,97));
+  const hot=await mount.readAt(file,0,PAGE);
+  assert.ok(hot.every(x=>x===97));
+  structuredClone(hot,{transfer:[hot.buffer]});
+  assert.equal((await mount.readAt(file,PAGE-1,1))[0],97);
+  assert.equal(reads.length,3);
+  const tail=await mount.readAt(file,256*PAGE,3);
+  assert.deepEqual(tail,Uint8Array.of(101,110,100));
+  structuredClone(tail,{transfer:[tail.buffer]});
+  assert.deepEqual(await mount.readAt(file,256*PAGE+1,2),Uint8Array.of(110,100));
+  assert.equal(reads.length,5);
+  assert.equal(mount.stats().inFlight,0);
+});
+
 test('synchronous decoder may reuse one slab across neighboring pages', async () => {
   const scratch=new Uint8Array(PAGE+32);
   let decoded=0;
