@@ -20,7 +20,7 @@ def package(out):
     profile = manifest['profile']
     config = ROOT / 'profiles' / profile
     wasm = report['wasm']
-    if report['profile'] != profile or wasm['sha256'] != load(ROOT / 'tools/perf/dispatch_builds.json')['stack-single']:
+    if report['profile'] != profile or wasm['sha256'] != load(ROOT / 'tools/perf/dispatch_builds.json')['opening']:
         raise ValueError('Unexpected player engine or profile')
     files = [f for f in load(config / 'inputs.lock.json')['files'].values() if f['role'] == 'playerAssets']
     player = dict(profile=profile, wasm=wasm, files=files, imports=load(config / 'imports.json'),

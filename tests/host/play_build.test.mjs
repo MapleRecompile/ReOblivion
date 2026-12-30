@@ -108,8 +108,16 @@ test('independent trial pins its Wasm and only accepts a dispatch change',async 
   approved['stack-single']=hash('merged');
   assert.equal((await choose()).sha,hash('merged'));
   assert.equal((await choose()).zones,1439);
+  const release=join(root,'build/release');
+  await mkdir(release,{recursive:true});
+  await put(release,'grouped');
+  assert.equal((await choose()).sha,hash('merged'));
+  approved.opening=hash('grouped');
+  assert.equal((await choose()).sha,hash('grouped'));
   assert.equal((await choose(stores)).sha,hash('combined'));
   assert.equal((await choose('')).sha,hash('stable'));
+  await put(release,'unverified');
+  assert.equal((await choose()).sha,hash('merged'));
   await put(stack,'merged',['unexpected.cpp']);
   assert.equal((await choose()).sha,hash('combined'));
   await put(stack,'merged');

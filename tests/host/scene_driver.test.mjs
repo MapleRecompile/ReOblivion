@@ -46,3 +46,20 @@ test('the scene driver leaves inactive scenes and diagnostic budgets alone and b
   assert.equal(stretch.run(65536),0);
   assert.deepEqual(stretch.runs,[65536,1024,65536]);
 });
+
+test('only opening cell gameplay uses the grouped engine, including its continuations',()=>{
+  let active=false;
+  const calls=[],memory=new WebAssembly.Memory({initial:1});
+  const driver=sceneDriver({memory,regs:()=>0,
+    run:n=>{calls.push(['regular',n]);return 2;},
+    run_scene:n=>{calls.push(['scene',n]);return calls.length===3?3:n===1024?0:2;}
+  },()=>({active:()=>active,resume:()=>true}));
+  assert.equal(driver.run(65536),2);
+  active=true;
+  assert.equal(driver.run(1),2);
+  assert.equal(driver.run(65536),2);
+  active=false;
+  assert.equal(driver.run(65536),2);
+  assert.deepEqual(calls,[['regular',65536],['regular',1],
+    ['scene',65536],['scene',1024],['scene',65536],['regular',65536]]);
+});

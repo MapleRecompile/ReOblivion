@@ -8,11 +8,14 @@
 
 ```sh
 JOBS=4 ./build.sh wasm
+node tests/scene_routes.mjs
 python3 -B tools/package_web.py
 python3 -B tests/portable.py build/ReOblivion-wasm.zip
 ```
 
 [发布构建](../tools/build_release.py) 调用现有快照校验和编译器。默认无对象缓存。本机开发可用 `python3 -B -m tools.build_release --cache build/obj-cache`。输出位于 `build/release/`，与实验目录分开。[打包脚本](../tools/package_web.py) 校验选定的引擎摘要，打包 Web 宿主、菜单模块、布局、导入表、资源清单、依赖、许可与启动器。归档中仅创建空的 `oblivion/`，不会遍历本地游戏目录。
+
+[牢房执行路径](../tools/scene_routes.py)在临时目录中从已校验的原分片提取译块，按[固定分组](../tools/perf/opening_routes.json)生成第二个入口 `run_scene`。原有 `run`、冷区分片和源码快照保留。编译和打包使用 [opening 摘要](../tools/perf/dispatch_builds.json)。旧的 `stack-single` 摘要仍指向历史实验的对照构建。分组来源、回退条件与测量见[开场牢房](prison-draws.md)。
 
 ## 验证和发布
 

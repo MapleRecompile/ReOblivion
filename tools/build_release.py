@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from tools.build_client import ROOT, build
 from tools.export.menu_blocks import build_menu
+from tools.scene_routes import prepare
 
 
 def main():
@@ -18,7 +19,9 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as work:
         raw = build_menu(source / 'menu', source / 'engine/include', Path(work))
-    record = build(source / 'engine', output, int(os.environ.get('JOBS', '3')), args.cache)
+        engine = Path(work) / 'engine'
+        prepare(source / 'engine', engine)
+        record = build(engine, output, int(os.environ.get('JOBS', '3')), args.cache)
     (output / 'menu_blocks_local.mjs').write_bytes(b"export default '" + base64.b64encode(raw) + b"';\n")
     print(record['wasm']['sha256'], output / 'oblivion.wasm')
 

@@ -7,17 +7,20 @@ export function sceneDriver(w,scene) {
   const stop={reason:'unmapped',pc:0};
   const unmapped=3;
   function run(budget) {
-    let status=w.run(budget);
-    if (status!==unmapped || budget!==65536) return status;
+    if (budget!==65536) return w.run(budget);
     const handler=scene();
-    if (!handler?.active()) return status;
+    if (!handler?.active()) return w.run(budget);
+    // Older engines expose only run. Use one dispatcher for the entire
+    // synchronous chain, including the short continuations.
+    const execute=w.run_scene??w.run;
+    let status=execute(budget);
     for (let i=0;i<32 && status===unmapped;i++) {
       stop.pc=cpu[8];
       if (!handler.resume(stop)) break;
-      status=w.run(1024);
+      status=execute(1024);
       // Avoid forcing a thread switch for an ordinary stretch of
       // translated code following the last synthetic stop.
-      if (!status) return w.run(budget);
+      if (!status) return execute(budget);
     }
     return status;
   }

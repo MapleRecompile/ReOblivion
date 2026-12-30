@@ -73,8 +73,10 @@ export async function interactiveBuild(root,override,verified=measured) {
   if (override!==undefined) return playBuild(root,override);
   const base=JSON.parse(await readFile(join(root,'build/post/objects.json')));
   if (base.wasm.sha256!==verified.baseline) return playBuild(root);
-  for (const [variant,zones] of [['stack-single',1439],['pair-store-single',1439],['dot-single',1439],['visits',1439],['wide',723]]) {
-    const path=join(root,'build','fps-'+variant,'candidate');
+  const builds=[['opening',1439],['stack-single',1439],['pair-store-single',1439],
+    ['dot-single',1439],['visits',1439],['wide',723]];
+  for (const [variant,zones] of builds) {
+    const path=variant==='opening'?join(root,'build/release'):join(root,'build','fps-'+variant,'candidate');
     try {
       const trial=JSON.parse(await readFile(join(path,'objects.json')));
       if (!verified[variant] || trial.wasm.sha256!==verified[variant]) continue;

@@ -43,8 +43,9 @@ jobs:
       - name: Build engine and menu from C++ without game files
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          python -B -m unittest tests.test_build_client
+          python -B -m unittest tests.test_build_client tests.test_scene_routes
           JOBS=4 ./build.sh wasm
+          node tests/scene_routes.mjs
       - name: Package the player
         id: package
         run: |
