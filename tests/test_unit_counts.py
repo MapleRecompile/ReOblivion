@@ -19,6 +19,8 @@ class UnitCounts(unittest.TestCase):
                 binary.counter(bad)
         with self.assertRaisesRegex(ValueError, 'seven-path'):
             binary.rewrite(b'bad build')
+        with self.assertRaisesRegex(ValueError, 'list-miss engine pair'):
+            binary.rewrite(b'bad', b'bad')
         with self.assertRaisesRegex(ValueError, 'unit inventory'):
             binary.names(b'\x00', 0, 1)
 
@@ -65,6 +67,30 @@ class UnitCounts(unittest.TestCase):
         assert.deepEqual(samples[1].unitSample.trace,[0x65eded,0x66000a]);
         assert.deepEqual(samples[1].unitPeak.trace,[0x630000,0x630000]);
         assert.deepEqual(samples[1].unitPeak.top,[[0x630000,2],[0x65eded,1],[0x66000a,1]]);
+        """
+        subprocess.run(['node', '--input-type=module'], input=js, text=True, check=True)
+
+    def test_ordered_frame_keeps_all_units_and_checks_counts(self):
+        data = json.loads((REPORT/'unit-counts-io3-120s-1920x1080-bb40c83f8016-local.json').read_bytes())
+        bases = data['unitBases']
+        before, sample = data['reload']['soak'][:2]
+        fixed = sample['unitSample']
+        with self.assertRaisesRegex(ValueError, 'missing PC'):
+            trial.check_sample(bases, before, sample, fixed, False, True)
+        pcs = [pc for pc, count in zip(bases, fixed['counts']) for _ in range(count)]
+        fixed['trace'] = pcs
+        result = trial.check_sample(bases, before, sample, fixed, False, True)
+        self.assertEqual(result['sampled'], 33623)
+        pcs[-1] = pcs[0]
+        with self.assertRaisesRegex(ValueError, 'excess PC'):
+            trial.check_sample(bases, before, sample, fixed, False, True)
+        js = """
+        import assert from 'node:assert/strict';
+        const trace=[0x401000,0x8b7fc0,0x857db7,0x720008,0x8b7fc0];
+        const samples=[{},{unitSample:{trace}}],peakUnits={trace};
+        """+trial.finish(True)+"""
+        assert.deepEqual(samples[1].unitSample.trace,trace);
+        assert.deepEqual(samples[1].unitPeak.trace,[]);
         """
         subprocess.run(['node', '--input-type=module'], input=js, text=True, check=True)
 

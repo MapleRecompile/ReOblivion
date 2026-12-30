@@ -6,10 +6,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import require
+from tools.perf import list_miss
 from tools.perf.cold_map import BASE, CPU, const, extend, sized, u
 from tools.perf.driver_sizes import number, sections
 from tools.perf.store_pair import inspect, locals_end
 
+LIST_DIGEST = '23d68dc6a27d22e02dc732f538df4f4a2132590c8909e70269f517c8132467df'
 COUNT = 381
 RING = 1 << 22
 PAGES = 257
@@ -49,13 +51,19 @@ def counter(slot):
     return increment
 
 
-def rewrite(data):
-    require(sha256(data).hexdigest() == BASE, 'expected named seven-path engine')
+def rewrite(data, named=None):
+    if named is None:
+        require(sha256(data).hexdigest() == BASE, 'expected named seven-path engine')
+        named = data
+    else:
+        require(sha256(data).hexdigest() == list_miss.LEAN and
+                sha256(named).hexdigest() == list_miss.FULL, 'unexpected list-miss engine pair')
     spans = list(sections(data, 8, len(data)))
     payloads = {k:data[a:b] for k,a,b in spans if k}
     require(list(payloads) == [1,3,5,6,7,10,11], 'unexpected baseline sections')
-    inventory, = [names(data, lo, hi) for k,a,b in spans if not k and data[a:a+5] == b'\x04name'
-                  for part,lo,hi in sections(data, a+5, b) if part == 1]
+    inventory, = [names(named, lo, hi) for k,a,b in sections(named, 8, len(named))
+                  if not k and named[a:a+5] == b'\x04name'
+                  for part,lo,hi in sections(named, a+5, b) if part == 1]
     units, dispatch = inventory
     ids = {index:slot for slot,(index,_) in enumerate(units)}
     types, code = payloads[3], payloads[10]
@@ -91,15 +99,19 @@ def rewrite(data):
     return binary, [pc for _,pc in units]
 
 
-def build(base, output):
+def build(base, output, named=None):
     require(not output.exists() and not output.is_symlink(), 'provide a fresh directory')
     manifest = json.loads((base/'objects.json').read_bytes())
-    require(manifest['wasm']['sha256'] == BASE and 'postLink' not in manifest, 'unexpected manifest')
-    binary, units = rewrite((base/'oblivion.wasm').read_bytes())
+    reference = list_miss.LEAN if named else BASE
+    require(manifest['wasm']['sha256'] == reference and
+            (manifest.get('postLink', {}).get('mode') == 'list-miss-lean' if named else
+             'postLink' not in manifest), 'unexpected manifest')
+    binary, units = rewrite((base/'oblivion.wasm').read_bytes(),
+                            (named/'oblivion.wasm').read_bytes() if named else None)
     digest = sha256(binary).hexdigest()
-    require(digest == DIGEST, 'unexpected probe build '+digest)
+    require(digest == (LIST_DIGEST if named else DIGEST), 'unexpected probe build '+digest)
     manifest['wasm']['sha256'] = digest
-    manifest['postLink'] = dict(tool='unit_counts', baseline=BASE, units=units)
+    manifest['postLink'] = dict(tool='unit_counts', baseline=reference, units=units)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp)/'out'
@@ -114,5 +126,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--base', type=Path, required=True)
     cli.add_argument('--output', type=Path, required=True)
+    cli.add_argument('--named-list', type=Path, help='full symbol build for the lean list-miss engine')
     args = cli.parse_args()
-    print(build(args.base, args.output))
+    print(build(args.base, args.output, args.named_list))

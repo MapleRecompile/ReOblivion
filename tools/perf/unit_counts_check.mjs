@@ -1,15 +1,17 @@
 // node tools/perf/unit_counts_check.mjs baseline_dir counts_dir
 import assert from 'node:assert/strict';
-import {combinedTransformEngine} from './reference_build.mjs';
+import {combinedTransformEngine,listMissLeanEngine} from './reference_build.mjs';
 import {probe} from './spike_entries.mjs';
 import {load} from './trial_wasm.mjs';
 
 const args=process.argv.slice(2);
 assert.equal(args.length,2,'expected baseline and counts directories');
 const {hash:baseline,w:base}=await load(args[0]);
-assert.equal(baseline,combinedTransformEngine);
+assert.ok([combinedTransformEngine,listMissLeanEngine].includes(baseline));
 const {hash:candidate,w:trial}=await load(args[1]);
-assert.equal(candidate,'bb40c83f8016c2cd47c82a21d400d2ed42a1eb3275ca0a4a164797eeb2f1a819');
+assert.equal(candidate,baseline===listMissLeanEngine?
+  '23d68dc6a27d22e02dc732f538df4f4a2132590c8909e70269f517c8132467df':
+  'bb40c83f8016c2cd47c82a21d400d2ed42a1eb3275ca0a4a164797eeb2f1a819');
 assert.deepEqual(Object.keys(trial).sort(),[...Object.keys(base),'unit_counts'].sort());
 for(const key of ['guest','capacity','regs','cpu_bytes','last_address','stop_address','module_table','dynamic_base'])
   assert.equal(trial[key](),base[key](),key);

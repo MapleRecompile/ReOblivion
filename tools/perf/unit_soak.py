@@ -12,6 +12,7 @@ from tools.build_client import sha
 from tools.perf import lock_soak, outdoor_engine, outdoor_io, unit_counts
 
 ENGINE = 'unit-counts'
+FIXED_LIMIT = 40000
 BASES = 'ececebf0744f5ccb9c97ee35b9a8152ab0db517c949e6f5e16f944029b1d31c8'
 SETUP = """
   const unitData=rt.unitData,unitTotal=381,mask=0x3fffff;
@@ -53,14 +54,23 @@ FINISH = """
 """
 
 
-def instrument(routes):
+def finish(ordered):
+    if not ordered:
+        return FINISH
+    # At most 4 * 40000 * 9 B of decimal PCs in addition to the existing
+    # peak and counter report. Refuse to analyze a truncated fixed frame.
+    return FINISH.replace('pc>=0x65eded && pc<0x664910 && selected.length<32768',
+                          f'selected.length<{FIXED_LIMIT}')
+
+
+def instrument(routes, ordered=False):
     for name, edits in (
         (lock_soak.RUNTIME, [('sidecarActive:!!candidate,', 'unitData:new Uint32Array(w.unit_counts.buffer),')]),
         (lock_soak.SOAK, [
             ('  const locks=[];', SETUP),
             ('        lastLocks=totalLocks;', RECORD),
             ('lockHits:rt.lockCount(),', 'unitTotals:Array.from(prevUnits),unitSample:ordinaryUnits,unitCalls:unitCalls.splice(0),'),
-            ('    return samples;', FINISH)])):
+            ('    return samples;', finish(ordered))])):
         mime, read = routes[name]
         code = read().decode()
         for marker, extra in edits:
@@ -69,15 +79,16 @@ def instrument(routes):
         routes[name] = mime, lambda code=code: code.encode()
 
 
-def run(image, chrome, key, build):
+def run(image, chrome, key, build, ordered=False):
     freeze = outdoor_engine.freeze
 
     def capture(routes, pinned=None):
-        instrument(routes)
+        instrument(routes, ordered)
         return freeze(routes, pinned)
 
-    require(sha(build/'oblivion.wasm') == unit_counts.DIGEST, 'unexpected unit engine')
-    with patch.dict(outdoor_engine.ENGINES, {ENGINE: unit_counts.DIGEST}), patch.object(outdoor_engine, 'freeze', capture):
+    digest = unit_counts.LIST_DIGEST if ordered else unit_counts.DIGEST
+    require(sha(build/'oblivion.wasm') == digest, 'unexpected unit engine')
+    with patch.dict(outdoor_engine.ENGINES, {ENGINE: digest}), patch.object(outdoor_engine, 'freeze', capture):
         data = outdoor_io.run(image, chrome, key, build, engine=ENGINE, timer=True)
     data['unitBases'] = json.loads((build/'objects.json').read_bytes())['postLink']['units']
     return data
@@ -94,7 +105,7 @@ def top(bases, counts, limit=12):
             if n][:limit]
 
 
-def check_sample(bases, prev, sample, record, peak):
+def check_sample(bases, prev, sample, record, peak, ordered=False):
     frame = record['frame']
     offset = frame-prev['frame']-1
     counts = vector(record['counts'])
@@ -103,6 +114,9 @@ def check_sample(bases, prev, sample, record, peak):
             all(n <= (b-a) % 2**32 for n,a,b in zip(counts,prev['unitTotals'],sample['unitTotals'])),
             'unmatched frame counters')
     start, stop, cap = (0x630000, 0x63537b, 65536) if peak else (0x65eded, 0x664910, 32768)
+    if ordered and not peak:
+        start, stop, cap = bases[0], 0x9dd94c, FIXED_LIMIT
+        require(counts[-1] <= cap, 'incomplete ordered sample')
     filtered = [n if start <= pc < stop else 0 for pc,n in zip(bases, counts)]
     trace = record['trace']
     require(len(trace) == min(cap, sum(filtered)), 'missing PC samples')
@@ -125,7 +139,7 @@ def check_sample(bases, prev, sample, record, peak):
                 sampled=len(trace), selected=sum(filtered))
 
 
-def summarize(bases, samples):
+def summarize(bases, samples, ordered=False):
     require(sha256(json.dumps(bases).encode()).hexdigest() == BASES, 'unexpected unit order')
     require(len(samples) == 5 and samples[0]['frame'] == 0 and not samples[0]['unitCalls'],
             'invalid unit checkpoints')
@@ -139,7 +153,7 @@ def summarize(bases, samples):
         counts = [(b-a) % 2**32 for a,b in zip(vector(prev['unitTotals']),vector(cur['unitTotals']))]
         require(sum(calls) == counts[-1] == sum(counts[:-1]), 'inconsistent unit totals')
         totals = [a+b for a,b in zip(totals, counts)]
-        fixed = check_sample(bases, prev, cur, cur['unitSample'], False)
+        fixed = check_sample(bases, prev, cur, cur['unitSample'], False, ordered)
         require(fixed['frame'] == prev['frame']+256, 'unexpected fixed frame')
         windows.append(dict(frames=len(calls), calls=sum(calls), top=top(bases,counts), sample=fixed))
     last = samples[-1]
@@ -154,9 +168,11 @@ def summarize(bases, samples):
 
 
 def evidence(data):
-    with patch.dict(outdoor_engine.ENGINES, {ENGINE: unit_counts.DIGEST}):
+    ordered = data['reload']['wasmSha256'] == unit_counts.LIST_DIGEST
+    digest = unit_counts.LIST_DIGEST if ordered else unit_counts.DIGEST
+    with patch.dict(outdoor_engine.ENGINES, {ENGINE: digest}):
         outdoor_io.evidence(data, ENGINE)
-    return summarize(data['unitBases'], data['reload']['soak'])
+    return summarize(data['unitBases'], data['reload']['soak'], ordered)
 
 
 if __name__ == '__main__':
@@ -164,9 +180,10 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
+    cli.add_argument('--ordered-list', action='store_true', help='capture all fixed-frame cold dispatches on list-miss')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
+    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.ordered_list)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
     print(evidence(data))
