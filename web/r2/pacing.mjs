@@ -30,7 +30,8 @@ function recoveryWindow() {
       else phase = Math.min(30, phase + 1);
       issued[index] = now;
       index = (index + 1) & 31;
-    }
+    },
+    dispatched(now) { issued[(index-1)&31]=now; }
   };
 }
 
@@ -202,7 +203,7 @@ export function createPacer({
       } else {
         pending.delete(best.id);
         window?.issue(now, best);
-        if (audio) latest=best;
+        latest=best;
         best.controller = new AbortController();
         active.set(best.id, best);
         flight += best.bytes;
@@ -220,10 +221,17 @@ export function createPacer({
     // A transport dispatches each permit synchronously, before polling
     // for another. Standalone callers still charge immediately at poll.
     dispatch(id) {
-      if (!audio) return;
-      if (!latest || latest.id!==id || active.get(id)!==latest) throw Error('stale audio permit');
+      if (!latest || latest.id!==id || active.get(id)!==latest)
+        throw Error(audio?'stale audio permit':'stale dispatch permit');
       const now=update();
-      audio.dispatched(now,latest);
+      window?.dispatched(now,latest);
+      if (!audio) {
+        // Account setup time before spending the permit. Otherwise a
+        // delayed first fetch could be followed by a second immediately.
+        debt=latest.bytes;
+        tokens=Math.min(tokens,burst-latest.bytes);
+        if (!latest.waiters) speculative=Math.min(speculative,burst-latest.bytes);
+      }
       latest=undefined;
       return now;
     },

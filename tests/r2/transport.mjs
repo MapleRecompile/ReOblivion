@@ -152,3 +152,21 @@ test('synchronous fetch exceptions still charge one attempt and notify cancellat
   assert.deepEqual(events,[['request',2],['cancel',2]]);
   assert.equal(transport.stats().flight,0);
 });
+
+test('ordinary request timestamps precede a stalled synchronous fetch adapter',async()=>{
+  let now=0;
+  const starts=[],reported=[];
+  const t=createTransport({pacing:{clock:()=>now,profile:'economy'},
+    manifests:new Map([['a',65536],['b',65536]]),
+    fetchImpl(){
+      starts.push(now);
+      now=200;
+      return Promise.resolve(new Response(new Uint8Array(65536)));
+    },
+    onTransfer(kind,n,id,at){if (kind==='request') reported.push(at??now);}
+  });
+  await t.readManifest('a');
+  await t.readManifest('b');
+  assert.deepEqual(starts,[0,200]);
+  assert.deepEqual(reported,starts);
+});

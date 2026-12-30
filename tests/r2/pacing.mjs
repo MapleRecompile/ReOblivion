@@ -168,3 +168,21 @@ test('a delayed 128 KiB charge stays in the one-second window across slot wrap',
   p.finish('next');
   assert.throws(()=>p.dispatch('next'),/stale audio permit/);
 });
+
+test('setup does not spend ordinary pacing debt before the first network call',()=>{
+  for (const [profile,step] of [['economy',125],['balanced',31.25],['fast',15.625],
+                                 ['balanced-recovery',25]]) {
+    let now=0;
+    const p=createPacer({profile,clock:()=>now});
+    for (const id of ['a','b']) p.enqueue(id,chunk);
+    now=500;
+    assert.equal(p.poll().id,'a');
+    now=700;
+    const sent=p.dispatch('a');
+    p.finish('a');
+    assert.equal(p.poll().wakeAt,700+step,profile);
+    assert.equal(sent,700);
+    now+=step;
+    assert.equal(p.poll().id,'b');
+  }
+});
