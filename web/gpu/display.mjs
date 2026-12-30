@@ -56,8 +56,8 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   const allocations=new Map();
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
-  const flush=(resource,upload=false)=>{
-    if (resource) api.beforeMutation?.(resource,upload);
+  const flush=(resource,upload=false,offset,bytes)=>{
+    if (resource) api.beforeMutation?.(resource,upload,offset,bytes);
     programs?.flush(resource);
     fixed?.flush(resource);
   };
@@ -244,8 +244,8 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
       const usage=indices?GPUBufferUsage.INDEX:GPUBufferUsage.VERTEX;
       const buffer=device.createBuffer({size,usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
       return {buffer,upload(offset,data,append=false){
-          if (append) api.beforeMutation?.(buffer,true);
-          else flush(buffer,true);
+          if (append) api.beforeMutation?.(buffer,true,offset,data);
+          else flush(buffer,true,offset,data);
           device.queue.writeBuffer(buffer,offset,data);
         },
         destroy(){flush(buffer);buffer.destroy();}};

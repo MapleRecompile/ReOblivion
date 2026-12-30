@@ -30,7 +30,7 @@ function fixture() {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({98:80,105:80,260:16,374:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({96:80,98:80,105:80,260:16,374:112,375:112})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -44,7 +44,7 @@ function fixture() {
     assert.equal(cpu[8],get(sp));assert.equal(cpu[4],sp+8);
     return true;
   }
-  return {scene,rt,write,get,draw,packets,packet,target,setup};
+  return {cpu,scene,rt,write,get,draw,packets,packet,target,setup};
 }
 
 test('the prison hook requires live gameplay in the opening cell and restores both slots',()=>{
@@ -236,4 +236,167 @@ test('switching out of the cell drops old bindings even if the same addresses re
   write(cell+12,0x1fbb9);scene.present();
   draw(a,260);
   assert.equal(draw(b,260),false);
+});
+
+test('skip empty passes only in the two known loops with the shader already initialized',()=>{
+  const {scene,cpu,write,get}=fixture();
+  const parent=0x20000,slot=0xa585e0+0x60;
+  write(parent,0xa585e0);write(slot,0x859af0);
+  scene.present();
+  const pc=get(slot);
+  assert.notEqual(pc,0x859af0);
+  function run(ret,index,want) {
+    cpu[1]=cpu[6]=parent;cpu[4]=sp;cpu[7]=index;cpu[8]=pc;
+    write(sp,ret);write(sp+4,index);
+    assert.ok(scene.resume({reason:'unmapped',pc}));
+    assert.deepEqual([cpu[8],cpu[4],cpu[7],get(sp+4)],[0x859af0,sp,want,want]);
+  }
+  run(0x85c40f,4,4);
+  write(0xb4f1b4,0x24000);
+  write(parent+0x104+16*96,1);
+  run(0x85c40f,4,96);
+  run(0x85c40f,96,96);
+  run(0x85c40f,97,378);
+  run(0x85c48d,379,406);
+  run(0x85c48d,378,378);
+  run(0x85c40e,4,4);
+  write(list+40,1);scene.present();
+  assert.equal(get(slot),0x859af0);
+});
+
+test('opaque pass insertion preserves queue order and stops before fog or a locked pool',()=>{
+  const {scene,cpu,write,get,rt}=fixture();
+  const parent=0x20000,slot=0xa58598,q=parent+248+16*98;
+  const first=0x30000,second=first+12,next=second+12,link=0x31000,base=sp+16;
+  write(slot,0x4f1fe0);write(parent,0xa585e0);write(q,0xa58594);
+  rt.guest[parent+0x1b38]=1;
+  write(first,second);write(second,next);write(0xad7ef0,first);
+  write(sp,0x856308);write(sp+4,98);write(sp+8,0x85d806);write(sp+12,base+0x18);
+  write(base+0x18,a);write(base+0x14,link);
+  write(link+8,b);write(link,link+12);write(link+20,c);
+  for (const item of [a,b,c]) {
+    write(item,0x34000);write(item+4,item===c?399:98);
+  }
+  cpu[1]=cpu[6]=q;cpu[3]=parent;cpu[4]=sp;
+  scene.present();
+  const pc=get(slot);
+  for (const locked of [true,false]) {
+    write(0xad7f04,locked?0:0xffffffff);
+    cpu[8]=pc;
+    assert.ok(scene.resume({reason:'unmapped',pc}));
+    if (locked) assert.deepEqual([cpu[4],cpu[8],get(q+12),get(0xad7ef0)],[sp,0x4f1fe0,0,first]);
+  }
+  assert.deepEqual([cpu[4],cpu[8],cpu[0],cpu[5]],[base,0x85d806,second,b]);
+  assert.deepEqual([get(q+4),get(q+8),get(q+12)],[first,second,2]);
+  assert.deepEqual([get(first),get(first+8),get(second+4),get(second+8)],[second,a,first,b]);
+  assert.deepEqual([get(base+0x14),get(base+0x18),get(0xad7ef0),get(0xb4f500)],[link+12,b,next,16]);
+});
+
+test('skinned shadows share only a matching live projection and retain their own bones',()=>{
+  const {scene,draw,packet,packets,write}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  write(a+0x20c,0x31000);write(b+0x20c,0x32000);
+  const {vs}=packet.constants;
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    packet.clipPlanes=undefined;
+    vs.F[16]=i;vs.F[672]=i;
+    draw(a,105,[1,light,2]);
+    vs.F[672]=i+1;
+    if (i===5) vs.F[16]++;
+    draw(b,105,[1,light,2]);
+    packet.images=[{image:{texture:{}}}];
+    packet.clipPlanes=new Float32Array(24).fill(i);
+    vs.F[16]=i;vs.F[128]=i+2;vs.F[672]=i;
+    assert.equal(draw(a,375,[light]),false);
+    assert.equal(draw(b,375,[light]),i===4);
+    if (i===4) {
+      const p=packets.at(-1);
+      assert.deepEqual([p.constants.vs.F[128],p.constants.vs.F[672],p.clipPlanes[0]],[i+2,i+1,i]);
+    }
+  }
+});
+
+test('streamed face passes follow the current vertex range and reject changed data or a color input',()=>{
+  for (const mode of ['same','color','uv','indices']) {
+    const {scene,write,draw,packet,packets,target}=fixture();
+    const data=0x25000;
+    write(a+0x208,data);write(data,0xa3e8d8);write(data+8,4);write(data+44,0x80000001);
+    const {vertices,indices,vs}=packet;
+    Object.assign(packet,{stride:72,offset:0,start:0,indexSize:2,primitives:2,strip:true,
+      elements:[[0,0,2,0,0,0],[0,24,3,0,10,0],[0,40,1,0,5,0]]});
+    vs.result.reflection.inputs=[{usage:0,usageIndex:0},{usage:mode==='color'?10:5,usageIndex:0}];
+    function upload(base,later) {
+      packet.base=base;
+      const vb=new Uint8Array(4*72),ib=new Uint8Array(8);
+      if (later) {
+        vb[24]=1;
+        if (mode==='uv') vb[40]=1;
+        if (mode==='indices') ib[0]=1;
+      }
+      target.beforeMutation(vertices.buffer,true,base*72,vb);
+      target.beforeMutation(indices.buffer,true,0,ib);
+    }
+    for (let i=1;i<=6;i++) {
+      scene.present();
+      vs.result.reflection.floatRegionBytes=304;
+      upload(i*4,false);
+      assert.equal(draw(a,96,[1,2,3]),false);
+      if (i===5) target.beforeMutation(vertices.buffer,true,i*4*72+4,new Uint8Array(4));
+      if (i===6) target.beforeMutation(indices.buffer,true,0,new Uint8Array(8).fill(1));
+      vs.result.reflection.floatRegionBytes=64;
+      upload(i*4+40,true);
+      const hit=draw(a,260);
+      assert.equal(hit,i===4 && mode==='same',mode+' frame '+i);
+      if (hit) assert.equal(packets.at(-1).base,i*4);
+    }
+  }
+});
+
+test('single-node shader cleanup checks both pools before returning either object',()=>{
+  const {scene,cpu,write,get,rt}=fixture();
+  const shader=0x20000,pass=0x21000,slots=0x22000,states=0x23000,node=0x24000;
+  const nodes=0x25000,lists=0x26000,slot=0xa374b0;
+  write(slot,0x6df840);write(sp,0x6d1f9b);
+  write(shader,0xa37430);write(shader+56,1);write(shader+60,pass);
+  write(shader+68,slots);write(slots,pass);write(shader+72,0x10008);
+  write(0xae6f20,1);write(pass,0xa3607c);write(pass+96,2);
+  rt.guest[pass+0x5d]=1;
+  write(pass+48,states);write(states,1);write(states+12,1);write(states+16,node);
+  write(0xae714c,nodes);write(0xae7148,lists);
+  for (const pool of [nodes,lists]) {
+    write(pool,pool+16);write(pool+4,2);write(pool+8,1);
+  }
+  scene.present();
+  function run() {
+    const pc=get(slot),refs=get(pass+96);
+    cpu[1]=shader;cpu[4]=sp;cpu[8]=pc;
+    assert.ok(scene.resume({reason:'unmapped',pc}));
+    assert.deepEqual([cpu[8],cpu[4],get(pass+96)],[0x6df840,sp,refs]);
+  }
+  for (const [ptr,value] of [[node+8,node],[pass+96,3],[lists+8,2],[lists+16,states],[pass+68,b],[slots,b]]) {
+    const saved=get(ptr);
+    write(ptr,value);run();write(ptr,saved);
+    assert.deepEqual([get(nodes+8),get(lists+8),get(pass+48),get(states+16)],[1,1,states,node]);
+  }
+  run();
+  assert.deepEqual([get(nodes+8),get(lists+8),get(nodes+20),get(lists+20)],[2,2,node,states]);
+  assert.deepEqual([get(pass+48),get(states+12),get(states+16)],[0,0,0]);
+});
+
+test('unrecognized methods and changed slots survive scene install and removal',()=>{
+  const {scene,cpu,write,get}=fixture();
+  const node=0xa3af90+0x74,shape=0xa3e100+0x78,strip=0xa3e830+0x78;
+  write(node,0x706ab0);write(shape,0x741880);write(strip,0x400168);
+  scene.present();
+  for (const [slot,method,ret] of [[node,0x706ab0,0x7008e0],[shape,0x741880,0x6fd3b5]]) {
+    const pc=get(slot);
+    assert.notEqual(pc,method);
+    cpu[4]=sp;cpu[8]=pc;cpu[1]=3;
+    write(sp,ret);
+    assert.ok(scene.resume({reason:'unmapped',pc}));
+    assert.deepEqual([cpu[8],cpu[4],get(sp)],[method,sp,ret]);
+  }
+  write(node,0x700000);write(list+40,1);scene.present();
+  assert.deepEqual([get(node),get(shape),get(strip)],[0x700000,0x741880,0x400168]);
 });

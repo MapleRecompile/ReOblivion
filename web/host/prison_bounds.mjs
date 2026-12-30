@@ -1,0 +1,99 @@
+// Arithmetic shared by NiNode::UpdateDownwardPass and NiSkinInstance.
+// Keep TES4's order of additions and its intermediate single-precision
+// stores (0x716f30 / 0x7170c0 / 0x532410).
+const round=Math.fround;
+function transform(m,i,v,j,out,k) {
+  const x=v[j],y=v[j+1],z=v[j+2],s=m[i+12];
+  out[k]=s*round(m[i+2]*z+m[i+1]*y+m[i]*x)+m[i+9];
+  out[k+1]=round(s*round(m[i+5]*z+m[i+3]*x+m[i+4]*y))+m[i+10];
+  out[k+2]=round(s*round(m[i+8]*z+m[i+6]*x+m[i+7]*y))+m[i+11];
+}
+function compose(a,i,b,j,out,k) {
+  for (let n=0;n<3;n++) {
+    const x=b[j+n],y=b[j+3+n],z=b[j+6+n];
+    const u=a[i]*x,v=a[i+1]*y,w=a[i+2]*z;
+    out[k+n]=n===0?v+u+w:w+u+v;
+    out[k+n+3]=a[i+5]*z+a[i+4]*y+a[i+3]*x;
+    out[k+n+6]=a[i+8]*z+a[i+6]*x+a[i+7]*y;
+  }
+  transform(a,i,b,j+9,out,k+9);
+  out[k+12]=a[i+12]*b[j+12];
+}
+// 0x749d40 expands an enclosing sphere in child order.
+function merge(a,i,b,j,epsilon) {
+  const x=round(a[i]-b[j]),y=round(a[i+1]-b[j+1]),z=round(a[i+2]-b[j+2]);
+  const d2=round(x*x+z*z+y*y),delta=b[j+3]-a[i+3],dr=round(delta);
+  if (delta*dr>=d2) {
+    if (dr>=0) for (let n=0;n<4;n++) a[i+n]=b[j+n];
+    return;
+  }
+  const d=Math.sqrt(d2);
+  if (d>epsilon) {
+    const s=(d-dr)/(2*d);
+    a[i]=x*s+b[j];
+    a[i+1]=round(y*s)+b[j+1];
+    a[i+2]=round(z*s)+b[j+2];
+  }
+  a[i+3]=(d+a[i+3]+b[j+3])*0.5;
+}
+
+export function prisonBounds({mem,get,valid}) {
+  const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length);
+  const inverse=new Float32Array(13),model=new Float32Array(13);
+  const sphere=new Float32Array(4),next=new Float32Array(4);
+  function move(m,i,v,j,out) {
+    transform(m,i,v,j,out,0);
+    out[3]=m[i+12]*v[j+3];
+  }
+  // 0x767d10 transforms each bone's sphere, merges in world space,
+  // then maps the result back through the skeleton root.
+  function skinBounds(skin) {
+    if (!valid(skin,24)) return false;
+    const data=get(skin+8),root=get(skin+16),bones=get(skin+20);
+    if (!valid(data,72) || !valid(root,0x180)) return false;
+    const count=get(data+64),records=get(data+68);
+    if (!count || count>128 || !valid(bones,4*count) || !valid(records,76*count)) return false;
+    for (let i=0;i<count;i++) {
+      const bone=get(bones+4*i);
+      if (!valid(bone,0x180)) return false;
+      move(f,bone/4+83,f,records/4+19*i+13,i?next:sphere);
+      if (i) merge(sphere,0,next,0,f[0xad0e74/4]);
+    }
+    const m=root/4+83;
+    if (!f[m+12]) return false;
+    for (let i=0;i<9;i++) inverse[i]=f[m+3*(i%3)+Math.floor(i/3)];
+    inverse[12]=1/f[m+12];
+    for (let i=0;i<3;i++) {
+      const x=-inverse[3*i]*f[m+9],y=-inverse[3*i+1]*f[m+10],z=-inverse[3*i+2]*f[m+11];
+      inverse[i+9]=round(i?z+x+y:z+y+x)*inverse[12];
+    }
+    compose(f,data/4+3,inverse,0,model,0);
+    move(model,0,sphere,0,next);
+    return true;
+  }
+  function shape(obj) {
+    if (!valid(obj,0x210) || (get(obj)!==0xa3e100 && get(obj)!==0xa3e830)) return false;
+    const skin=get(obj+0x20c),data=get(obj+0x208);
+    if (skin ? !skinBounds(skin) : !valid(data,28)) return false;
+    move(f,obj/4+83,skin?next:f,skin?0:data/4+3,sphere);
+    for (let i=0;i<4;i++) if (!Number.isFinite(sphere[i])) return false;
+    const at=obj/4+66;
+    if (mem[obj/4+64]&128) {
+      for (let i=0;i<4;i++) if (sphere[i]!==f[at+i]) mem[obj/4+64]&=~128;
+    }
+    f.set(sphere,at);
+    return true;
+  }
+  // 0x706ab0 notifies the collision object after changing the world
+  // transform. Only handle ordinary nodes without this callback.
+  function world(obj) {
+    if (!valid(obj,0x194) || get(obj)!==0xa3af90 || get(obj+0x190)) return false;
+    const parent=get(obj+0x104),local=obj/4+70;
+    if (parent) {
+      if (!valid(parent,0x180) || parent===obj) return false;
+      compose(f,parent/4+83,f,local,f,local+13);
+    } else mem.copyWithin(local+13,local,local+13);
+    return true;
+  }
+  return {shape,world};
+}

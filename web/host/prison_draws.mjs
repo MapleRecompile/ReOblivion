@@ -11,11 +11,43 @@ const layouts=new Map([
   [260,[0,64,16]], [261,[0,64,16]], [263,[0,4096,16]],
   [264,[0,80,16]], [266,[0,4096,16]], [269,[0,416,128]],
   [291,[1,416,128]], [293,[1,416,128]], [294,[1,4096,128]],
-  [374,[1,384,112]], [399,[0,400,16]], [401,[0,4096,16]]
+  [374,[1,384,112]], [375,[1,4096,112]], [399,[0,400,16]], [401,[0,4096,16]]
 ]);
 
 export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
   const meshes=new Map(),worlds=[],poses=new Map();
+  const streams=new Map();
+  const uploads=new Map();
+  let streamHits=0,recycled=0;
+  // The fixed-function shader drops two references to the same pass
+  // (0x6df840). Before its first callback the destructor returns one
+  // state node and its list to two large free arrays (0x6d7c60).
+  // Match the duplicate check in 0x714c20 without interpreting its
+  // per-element loop. Leave refcounts and all other cleanup to TES4.
+  function recycle(shader) {
+    if (!valid(shader,0x50) || get(shader)!==0xa37430 || get(shader+0x38)!==1 ||
+        !(get(0xae6f20)&1) || get(0xae6f1c)) return;
+    const pass=get(shader+0x3c),slots=get(shader+0x44);
+    if (!valid(pass,100) || get(pass)!==0xa3607c || get(pass+96)!==2 ||
+        !valid(slots,4) || get(slots)!==pass || get(shader+0x48)>>>16!==1 ||
+        !rt.guest[pass+0x5d] || get(pass+52) || get(pass+68) || get(pass+72) || get(pass+88)) return;
+    const list=get(pass+48);
+    if (!valid(list,20) || !rt.guest[list] || get(list+4) || get(list+8) || get(list+12)!==1) return;
+    const node=get(list+16),nodes=get(0xae714c),lists=get(0xae7148);
+    if (!valid(node,12) || get(node+8) || nodes===lists ||
+        !space(nodes,node) || !space(lists,list)) return;
+    mem[get(nodes)/4+mem[nodes/4+2]++]=node;
+    mem[list/4+3]=mem[list/4+4]=0;
+    mem[get(lists)/4+mem[lists/4+2]++]=list;
+    mem[pass/4+12]=0;
+    recycled++;
+  }
+  function space(pool,value) {
+    if (!valid(pool,12)) return false;
+    const start=get(pool),capacity=get(pool+4),size=get(pool+8);
+    if (size>=capacity || capacity>4096 || !valid(start,capacity*4)) return false;
+    return !mem.subarray(start/4,start/4+size).includes(value);
+  }
   let used=0,frame=0,color,created=0,hits=0,batched=0;
   // In this renderer world space is relative to the camera. Keep the
   // intermediate single-precision stores of the two D3DX matrix products.
@@ -71,10 +103,14 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
   }
   function clear() {
     meshes.clear();worlds.length=0;poses.clear();created=frame=used=0;
+    streams.clear();
+    uploads.clear();
     colors.clear();color=undefined;
   }
   function present() {
     frame++;
+    streams.clear();
+    uploads.clear();
     colors.clear();color=undefined;
     poses.clear();used=0;
   }
@@ -91,6 +127,70 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     g.matrix=g.eye=g.shadow=g.sun=undefined;
     g.lights.clear();
     return g;
+  }
+  // The two loops in 0x85bdf0 pass EDI as both the list index and
+  // the first argument. An empty list only looks up shader 1, which
+  // can initialize it lazily. Leave the last call to the guest.
+  function skipEmpty(cpu) {
+    const sp=cpu[4],parent=cpu[1],first=cpu[7];
+    if (!valid(sp,12) || !valid(parent,0x1b40) || cpu[6]!==parent || get(parent)!==0xa585e0 ||
+        get(sp+4)!==first || get(sp+8) || !valid(get(0xb4f1b4),8)) return;
+    const stop=get(sp)===0x85c40f && first>=4?379:get(sp)===0x85c48d && first>=379?407:0;
+    let pass=first;
+    while (pass+1<stop && get(parent+0x104+16*pass)===0) pass++;
+    if (pass!==first) mem[sp/4+1]=cpu[7]=pass;
+  }
+  // 0x856300 appends a render item using the same pool that extend()
+  // returns nodes to. Only bypass the uncontended, non-growing case.
+  function enqueue(list,item) {
+    const node=get(0xad7ef0),tail=get(list+8),count=get(list+12);
+    if (!valid(node,12) || node===tail || node===get(node) || (get(node) && !valid(get(node),12)) ||
+        get(list)!==0xa58594 || count>=1024 ||
+        (count ? !valid(tail,12) || get(tail) || !valid(get(list+4),12) : tail || get(list+4))) return 0;
+    mem[0xad7ef0/4]=get(node);
+    mem[node/4]=0;
+    mem[node/4+1]=tail;
+    mem[node/4+2]=item;
+    mem[tail?tail/4:list/4+1]=node;
+    mem[list/4+2]=node;
+    mem[list/4+3]=count+1;
+    return node;
+  }
+  function append(cpu) {
+    const sp=cpu[4],list=cpu[1],parent=cpu[3],base=sp+16;
+    if (!valid(sp,16+0x38) || get(sp)!==0x856308 || get(sp+8)!==0x85d806 ||
+        get(sp+12)!==base+0x18 || cpu[6]!==list || !valid(parent,0x1b40) ||
+        get(parent)!==0xa585e0 || get(0xad7f08) || get(0xad7f7c) || get(0xad7f04)!==0xffffffff) return;
+    const item=get(base+0x18);
+    if (!valid(item,16) || (get(item+4)&65535)>=407 || list!==parent+248+16*(get(item+4)&65535) || !valid(list,16)) return;
+    const node=enqueue(list,item);
+    if (!node) return;
+    cpu[0]=node;
+    cpu[6]=get(sp+4);
+    cpu[4]=base;
+    cpu[8]=0x85d806;
+    // 0x85d359 walks the material's own list. Follow only the ordinary
+    // opaque branch to 0x85d777. Fog (399/401) needs a distance test.
+    const alpha=get(base+0x34);
+    if (!rt.guest[parent+0x1b38] || rt.guest[base+0x13] || rt.guest[0xb4f535] ||
+        (alpha && (!valid(alpha,0x104) || (get(alpha+0x100)&1)))) return;
+    let link=get(base+0x14);
+    for (let n=0;n<32 && valid(link,12);n++) {
+      const ptr=get(link+8);
+      if (!valid(ptr,16) || get(ptr)!==get(item) || ptr===item ||
+          (get(link) && (!valid(get(link),12) || get(link)===link))) break;
+      const pass=get(ptr+4)&65535;
+      if (pass>=399 || !layouts.has(pass)) break;
+      const next=enqueue(parent+248+16*pass,ptr);
+      if (!next) break;
+      mem[0xb4f500/4]+=16;
+      link=get(link);
+      mem[base/4+5]=link;
+      mem[base/4+6]=ptr;
+      cpu[5]=ptr;
+      cpu[6]=(cpu[6]&0xffff0000)|pass;
+      cpu[0]=next;
+    }
   }
   function prepare(sp,obj,item,pass) {
     if (!valid(sp,116) || get(sp+108)!==pass ||
@@ -165,7 +265,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     if (row.frame===frame) row.multi=true;
     row.frame=frame;
     if (row.packet && !row.multi && frame-row.first>=3 && row.packet.color===color &&
-        (!row.dynamic || poses.has(obj)) && replay(row)) {
+        (!row.dynamic || (skinned?poses.has(obj):row.stream && pass!==96)) && replay(row)) {
       hits++;
       return true;
     }
@@ -173,6 +273,62 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     row.item=item;
     row.draws=0;
     return row;
+  }
+  // The face meshes stream the same vertices through a circular
+  // buffer for each pass. Keep the live range from the lighting draw.
+  // Even DISCARD writes only the supplied range in this WebGPU backend.
+  function mutate(buffer,offset,bytes) {
+    if (bytes) uploads.set(buffer,{offset,bytes});
+    else uploads.delete(buffer);
+    for (const [obj,s] of streams) {
+      const p=s.packet;
+      if (p?.indices.buffer===buffer && bytes && !offset && equalBytes(s.index,bytes)) continue;
+      if (!p || p.indices.buffer===buffer || (p.vertices.buffer===buffer &&
+          (!bytes || (offset<s.end && offset+bytes.length>s.begin)))) streams.delete(obj);
+    }
+  }
+  function equalBytes(a,b) {
+    if (a.length!==b.length) return false;
+    for (let i=0;i<a.length;i++) if (a[i]!==b[i]) return false;
+    return true;
+  }
+  // The 16 bytes at +24 are diffuse color, left unwritten for these
+  // meshes. Only ignore them if the actual vertex shader cannot read
+  // them. Compare every other word during the warm-up draws.
+  function matchesStream(source,p,vb,ib) {
+    if (!source || source.bytes.length!==vb.length || !equalBytes(source.index,ib) ||
+        !p.vs.result.reflection.inputs?.length) return false;
+    for (const {usage,usageIndex} of p.vs.result.reflection.inputs) {
+      const element=p.elements.find(e=>e[4]===usage && e[5]===usageIndex);
+      if (!element || element[0] || element[2]>3 ||
+          (element[1]<40 && element[1]+4*(element[2]+1)>24)) return false;
+    }
+    const a=source.bytes;
+    for (let i=0;i<a.length;i+=72) {
+      for (let j=i;j<i+24;j++) if (a[j]!==vb[j]) return false;
+      for (let j=i+40;j<i+72;j++) if (a[j]!==vb[j]) return false;
+    }
+    return true;
+  }
+  function streamed(row,p) {
+    const vb=uploads.get(p.vertices.buffer),ib=uploads.get(p.indices.buffer);
+    if (row.skinned || (row.pass!==96 && row.pass!==260 && row.pass!==374 && row.pass!==399) ||
+        !valid(row.data,64) || get(row.data)!==0xa3e8d8 || get(row.data+44)!==0x80000001 ||
+        p.stride!==72 || p.offset!==0 || p.base<0 || p.streams || !vb || !ib || ib.offset!==0 ||
+        vb.offset!==p.base*72 || vb.bytes.length!==(get(row.data+8)&65535)*72) return false;
+    row.dynamic=true;
+    if (row.pass!==96) {
+      const source=streams.get(row.obj);
+      if (!matchesStream(source,p,vb.bytes,ib.bytes)) return false;
+    }
+    if (row.pass===96) {
+      row.begin=vb.offset;row.end=vb.offset+vb.bytes.length;
+      if (row.bytes?.length!==vb.bytes.length) row.bytes=new Uint8Array(vb.bytes.length);
+      row.bytes.set(vb.bytes);
+      if (row.index?.length!==ib.bytes.length) row.index=new Uint8Array(ib.bytes.length);
+      row.index.set(ib.bytes);
+    }
+    return true;
   }
   function record(row,p) {
     const {pass,group:g,obj,skinned}=row;
@@ -182,14 +338,15 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
         p.constants.vs.F.length<bytes || p.constants.ps.F.length<row.layout[2] ||
         p.vs.result.reflection.intRegionBytes>16 || p.vs.result.reflection.boolRegionBytes>16 ||
         p.color?.format!==113 || p.color.width!==1024 || p.color.height!==768 ||
-        p.scissor || p.stencil || !!p.clipPlanes!==(pass===374)) {
+        p.scissor || p.stencil || !!p.clipPlanes!==(pass===374 || pass===375)) {
       row.packet=undefined;
       return;
     }
+    const stream=streamed(row,p);
     const prev=row.packet;
     if (prev && (prev.vs!==p.vs || prev.ps!==p.ps || prev.color!==p.color ||
         prev.vertices.buffer!==p.vertices.buffer || prev.indices.buffer!==p.indices.buffer ||
-        prev.start!==p.start || prev.base!==p.base || prev.primitives!==p.primitives)) {
+        prev.start!==p.start || (!stream && prev.base!==p.base) || prev.primitives!==p.primitives)) {
       row.packet=undefined;
     }
     color=p.color;
@@ -203,6 +360,14 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
       row.packet.constants.vs.F.set(p.constants.vs.F.subarray(0,bytes));
       row.packet.constants.ps.F.set(p.constants.ps.F.subarray(0,row.packet.constants.ps.F.length));
     }
+    if (stream) {
+      row.packet.base=p.base;
+      if (!row.stream) row.first=frame;
+      row.stream=true;
+      if (pass===96) {
+        streams.set(obj,row);
+      }
+    } else row.stream=false;
     if (skinned) {
       if (pass<232) {
         poses.set(obj,row);
@@ -222,7 +387,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
       g.matrix=row;
       if (bytes===416) g.eye=row;
     }
-    if (pass===374) {
+    if (pass===374 || pass===375) {
       row.packet.clipPlanes=p.clipPlanes;
       row.packet.images=p.images;
       g.shadow=row;
@@ -230,7 +395,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     // The directional light occupies index 0, but its vector is in
     // c13. Point lights start in vertex c16 and pixel c2.
     if (!skinned && pass<232) g.sun=row;
-    if (pass===374) return;
+    if (pass===374 || pass===375) return;
     for (let i=pass<232?1:0;i<row.lights.length;i++) {
       row.refs??=[];
       const id=row.lights[i],entry=row.refs[i]??={row,i};
@@ -252,6 +417,14 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
   function replay(row) {
     const {pass,group:g,packet:p,obj,skinned}=row;
     const v=p.constants.vs.F,ps=p.constants.ps.F;
+    if (row.dynamic && !skinned) {
+      const source=streams.get(obj),q=source?.packet;
+      if (!q || source.multi || source.data!==row.data || source.group!==g ||
+          q.vertices.buffer!==p.vertices.buffer || q.indices.buffer!==p.indices.buffer ||
+          q.start!==p.start || q.primitives!==p.primitives || q.indexSize!==p.indexSize ||
+          q.strip!==p.strip || q.stride!==p.stride || get(row.data+44)!==0x80000001) return false;
+      p.base=q.base;
+    }
     if (skinned) {
       const pose=poses.get(obj);
       if (!pose?.packet || pose.multi || pose===row || pass<260) return false;
@@ -269,10 +442,16 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
         else return false;
       }
     }
-    if (pass===374) {
+    if (pass===374 || pass===375) {
       const src=g.shadow;
       if (!src?.packet || src.multi || src.lights[0]!==row.lights[0] || src.pass!==pass ||
           src.packet.ps!==p.ps || p.images.length!==1) return false;
+      // Two skins with identical world transforms can still have
+      // different model-to-camera matrices.
+      if (skinned) {
+        const other=src.values;
+        for (let i=4;i<20;i++) if (row.values[i]!==other[i]) return false;
+      }
       p.images=src.packet.images;
       p.clipPlanes=src.packet.clipPlanes;
       ps.set(src.packet.constants.ps.F);
@@ -301,7 +480,9 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
         ps.set(bank.ps.F.subarray(32+16*i,48+16*i),32+16*j);
       }
     }
-    return draw(p)===0;
+    if (draw(p)!==0) return false;
+    if (row.dynamic && !skinned) streamHits++;
+    return true;
   }
-  return {prepare,record,active,present,clear,stats:()=>({hits,created,batched})};
+  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,recycled})};
 }

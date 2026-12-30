@@ -1,3 +1,5 @@
+import {prisonHud} from './prison_hud.mjs';
+import {prisonBounds} from './prison_bounds.mjs';
 import {prisonDraws} from './prison_draws.mjs';
 
 // TES4 1.0.228 NiDX9Renderer::RenderTriShape / RenderTriStrips. Both
@@ -5,6 +7,16 @@ import {prisonDraws} from './prison_draws.mjs';
 // is outside translated code, so even older players stop there before
 // executing the method. Never change the on-disk image or the Wasm.
 const table=0xa36bf0,method=0x6cdf80,marker=0x400160;
+const passMarker=0x400164,boundMarker=0x400168,poolMarker=0x40016c,worldMarker=0x400170;
+const recycleMarker=0x400174;
+const prisonSlots=[
+  [0xa585e0+0x60,0x859af0,passMarker],
+  [0xa3e100+0x78,0x741880,boundMarker],
+  [0xa3e830+0x78,0x741880,boundMarker],
+  [0xa3af90+0x74,0x706ab0,worldMarker],
+  [0xa37430+0x80,0x6df840,recycleMarker],
+  [0xa58594+4,0x4f1fe0,poolMarker]
+];
 const slots=[table+0x160,table+0x164];
 // Observed opaque, lighting and depth passes in the opening cell.
 // Leave screen-space effects, the menu itself and unknown shaders alone.
@@ -27,9 +39,27 @@ export function characterDraws(w,rt,target) {
   const original=target.drawProgrammable;
   const rows=[],groups=[],poses=new Map(),updated=new Set();
   let owner=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  const fixed=target.drawIndexed;
+  const hud=prisonHud({get,valid,mem,draw:p=>fixed.call(target,p)});
+  if (fixed) target.drawIndexed=function(p,query) {
+    const result=fixed.call(this,p,query);
+    if (!result && owner===prison) hud.record(p,query);
+    return result;
+  };
+  const bounds=prisonBounds({mem,get,valid});
+  const installed=new Set();
+  function hookPrison(install) {
+    for (const [slot,method,pc] of prisonSlots) {
+      if (install && get(slot)===method) {
+        mem[slot/4]=pc;
+        installed.add(slot);
+      } else if (!install && installed.has(slot) && get(slot)===pc) mem[slot/4]=method;
+    }
+    if (!install) installed.clear();
+  }
   const prison=prisonDraws({get,valid,mem,rt,snapshot,track,draw:p=>original.call(target,p)});
   function invalidate() {
-    prison.clear();
+    prison.clear();hud.clear();
     rows.length=groups.length=index=created=0;
     updated.clear();
     poses.clear();
@@ -53,7 +83,11 @@ export function characterDraws(w,rt,target) {
   // Streamed buffers still need the guest upload. Run the first draw
   // of each affected mesh normally and only reuse its later passes.
   // Texture writes and resource destruction discard the binding itself.
-  function beforeMutation(resource,upload) {
+  function beforeMutation(resource,upload,offset,bytes) {
+    if (owner===prison) {
+      prison.mutate(resource,offset,bytes);
+      if (hud.mutate(resource,offset,bytes) && bytes) target.flush();
+    }
     const entries=resources.get(resource);
     if (!entries) return;
     if (upload && entries.dynamic) return;
@@ -80,18 +114,20 @@ export function characterDraws(w,rt,target) {
     if (next!==owner) {
       if (owner) {
         for (const p of slots) if (get(p)===marker) mem[p/4]=method;
+        if (owner===prison) hookPrison(false);
         target.beforeMutation=undefined;
       }
       invalidate();
       owner=0;
       if (next && slots.every(p=>get(p)===method)) {
         for (const p of slots) mem[p/4]=marker;
+        if (next===prison) hookPrison(true);
         owner=next;
         target.beforeMutation=beforeMutation;
       }
     }
     if (!owner) return;
-    if (owner===prison) prison.present();
+    if (owner===prison) {prison.present();hud.present();}
     rows.length=Math.min(rows.length,index);
     current=activeColor=undefined;
     index=0;updated.clear();
@@ -175,14 +211,50 @@ export function characterDraws(w,rt,target) {
     return original.call(target,p)===0;
   }
   function resume(stop) {
-    if (!owner || stop.reason!=='unmapped' || stop.pc!==marker || cpu[8]!==marker) return false;
+    if (!owner || stop.reason!=='unmapped' || stop.pc!==cpu[8]) return false;
+    if (owner===prison && stop.pc!==marker) {
+      const sp=cpu[4];
+      if (stop.pc===boundMarker) {
+        cpu[8]=0x741880;
+        if (valid(sp,4) && (get(sp)===0x6fd3b5 || get(sp)===0x6fd3fc) && bounds.shape(cpu[1])) {
+          cpu[8]=get(sp);
+          cpu[4]=sp+4;
+        }
+      } else if (stop.pc===worldMarker) {
+        cpu[8]=0x706ab0;
+        if (valid(sp,4) && get(sp)===0x7008e0 && bounds.world(cpu[1])) {
+          cpu[8]=get(sp);
+          cpu[4]=sp+4;
+        }
+      } else if (stop.pc===recycleMarker) {
+        cpu[8]=0x6df840;
+        if (valid(sp,4) && get(sp)===0x6d1f9b) prison.recycle(cpu[1]);
+      } else if (stop.pc===passMarker) {
+        cpu[8]=0x859af0;
+        current=undefined;
+        prison.skipEmpty(cpu);
+      } else if (stop.pc===poolMarker) {
+        cpu[8]=0x4f1fe0;
+        prison.append(cpu);
+      } else return false;
+      return true;
+    }
+    if (stop.pc!==marker) return false;
     // Every failed guard re-enters the original method, with its receiver,
     // stack and return address intact. Non-world passes share the vtable.
     cpu[8]=method;
     current=undefined;
     const sp=cpu[4],renderer=cpu[1];
-    if (renderer!==get(0xae8000) || !valid(sp,44) || get(sp+16)!==0x8581b8 ||
-        (get(sp+40)!==0x85a016 && get(sp+40)!==0x85a21b) || rt.guest[renderer+0x6f0]) return true;
+    if (renderer!==get(0xae8000) || !valid(sp,44) || rt.guest[renderer+0x6f0]) return true;
+    if (owner===prison && fixed && get(sp+16)!==0x8581b8) {
+      if (hud.prepare(sp,get(sp+4))) {
+        cpu[8]=get(sp);
+        cpu[4]=sp+8;
+      }
+      return true;
+    }
+    if (get(sp+16)!==0x8581b8 ||
+        (get(sp+40)!==0x85a016 && get(sp+40)!==0x85a21b)) return true;
     const obj=get(sp+4),item=get(0xb4f1a8),pass=get(0xb4f174);
     if (owner===prison) {
       const row=prison.prepare(sp,obj,item,pass);
@@ -228,5 +300,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,stats:prison.stats};
+  return {present,resume,stats:()=>({...prison.stats(),hud:hud.hits()})};
 }
