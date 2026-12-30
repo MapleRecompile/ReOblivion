@@ -20,7 +20,7 @@
 
 ## 本机试玩
 
-按[本机交互试玩](../README.md#本机交互试玩)准备工具链、镜像与基础构建。在仓库根目录运行以下命令。
+按[本机交互试玩](development.md#本机交互试玩)准备工具链、镜像与基础构建。在仓库根目录运行以下命令。
 
 ```sh
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img

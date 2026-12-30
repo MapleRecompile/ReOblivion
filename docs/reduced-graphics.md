@@ -6,7 +6,7 @@
 
 ## 开启与回退
 
-按 [README 的本机交互试玩说明](../README.md#本机交互试玩)准备好构建和 emsdk，在仓库根目录运行下面的命令。简化画质默认关闭，可单独给 `play_compact` 加上 `--reduced-graphics`。下面同时选用本次测量所用的[精简冷入口引擎](cold-spike.md)和音频、绘制选项。
+按 [本机交互试玩说明](development.md#本机交互试玩)准备好构建和 emsdk，在仓库根目录运行下面的命令。简化画质默认关闭，可单独给 `play_compact` 加上 `--reduced-graphics`。下面同时选用本次测量所用的[精简冷入口引擎](cold-spike.md)和音频、绘制选项。
 
 ```sh
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine --budget balanced --reduced-graphics

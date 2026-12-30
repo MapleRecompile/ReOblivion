@@ -21,7 +21,7 @@
 
 ## 70 处调用与试玩批处理的组合版
 
-使用栈合并版 `d8300c31d256` 的[构建依赖](../README.md#本机交互试玩)，再生成[仅内联两个重叠区](zone-calls.md#只内联两个重叠区)的独立版。复建的 Wasm 摘要为 `9064ff8f6455`，71,944 个单块和 2,284 个多块差分均通过。以下命令在本地原镜像和既有出门检查点上执行，生成器和计时工具均要求新路径。
+使用栈合并版 `d8300c31d256` 的[构建依赖](development.md#本机交互试玩)，再生成[仅内联两个重叠区](zone-calls.md#只内联两个重叠区)的独立版。复建的 Wasm 摘要为 `9064ff8f6455`，71,944 个单块和 2,284 个多块差分均通过。以下命令在本地原镜像和既有出门检查点上执行，生成器和计时工具均要求新路径。
 
 ```sh
 .venv/bin/python -m unittest tests.test_zone_calls && .venv/bin/python -m tools.perf.zone_calls --compact --inline-shared --output build/fps-calls/compact-shared

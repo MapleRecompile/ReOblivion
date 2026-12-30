@@ -1,6 +1,6 @@
 # WebGPU 跨通道合并提交
 
-在[本机试玩](../README.md)使用 `--merge-passes`。仍逐次执行客体绘制、深度切换、清屏和 Present。保持 1920×1080 和原画质。该选项无需重编 Wasm，不改变资源分块、存档或 Mod 配置。
+在[本机试玩](development.md#本机交互试玩)使用 `--merge-passes`。仍逐次执行客体绘制、深度切换、清屏和 Present。保持 1920×1080 和原画质。该选项无需重编 Wasm，不改变资源分块、存档或 Mod 配置。
 
 ```sh
 .venv/bin/python -m tools.perf.play_compact --inline-math --merge-passes --budget balanced
