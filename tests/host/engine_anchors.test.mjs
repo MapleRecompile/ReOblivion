@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {engineLengths} from '../../tools/engine_anchors.mjs';
+import {engineLengths,anchoredSource} from '../../tools/engine_anchors.mjs';
 
 const block=1<<20,radius=1<<18;
 function source(bytes,limit=block+2*radius) {
@@ -73,4 +73,47 @@ test('rejects short reads, appended data and a changed old tail even after a mat
   await assert.rejects(engineLengths(source(a),{...source(bytes),size:block}),/previous engine changed/);
   await assert.rejects(engineLengths(source(a),{...source(a),size:block+1}),/truncated/);
   await assert.rejects(engineLengths({...source(a.subarray(0,-1)),size:block},source(a)),/truncated/);
+});
+
+test('third generation preserves both inherited and newly matched full blocks',async()=>{
+  // A short insertion split the middle of the previous engine. Preserve
+  // both its exact prefix and the shifted suffix after another deletion.
+  const a=chunk(1),b=chunk(2),c=chunk(3),d=chunk(4);
+  const old=Buffer.concat([a,b,c,d]);
+  const middle=Buffer.concat([a,b,Buffer.alloc(43),c,d]);
+  const latest=Buffer.concat([a,b,Buffer.alloc(13),c,d]);
+  const closed=[];
+  function acquire(bytes,label) {
+    return async()=>{
+      const handle=source(bytes,2*block);
+      // The parent is scanned against old and then read again by offset.
+      handle.file.read=async(dst,start,n,pos)=>({bytesRead:bytes.copy(dst,start,pos,pos+n)});
+      handle.file.close=async()=>{closed.push(label);};
+      return handle;
+    };
+  }
+  const parent=await anchoredSource(acquire(middle,'middle'),acquire(old,'old'))();
+  assert.deepEqual(closed,['old']);
+  assert.deepEqual(parent.lengths,[block,block,43,block,block]);
+  assert.deepEqual(await engineLengths(source(latest),parent),[block,block,13,block,block]);
+  await parent.file.close();
+  assert.deepEqual(closed,['old','middle']);
+});
+
+test('parent layout rejects incorrect lengths and closes both handles on stale anchor',async()=>{
+  const a=chunk(1);
+  for (const lengths of [[block-1],[block+1],[block,0],['bad'],[block-1.5,1.5],{}])
+    await assert.rejects(engineLengths(source(a),{...source(a),lengths}),/invalid previous engine lengths/);
+  const closed=[];
+  const acquire=name=>async()=>{
+    const handle=source(a);
+    if (name==='old') handle.sha='stale';
+    handle.file.close=async()=>{closed.push(name);};
+    return handle;
+  };
+  await assert.rejects(anchoredSource(acquire('middle'),acquire('old'))(),/previous engine changed/);
+  assert.deepEqual(closed,['old','middle']);
+  closed.length=0;
+  await assert.rejects(anchoredSource(acquire('middle'),async()=>{throw Error('offline');})(),/offline/);
+  assert.deepEqual(closed,['middle']);
 });

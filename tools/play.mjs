@@ -31,7 +31,16 @@ const scripts=overlay===undefined?null:await (await import('./perf/compact_scrip
 if (scripts) console.error('Using verified compact scalar sidecar scripts');
 const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
 const prior=previous===undefined?null:await playBuild(root,previous);
-const engine=playEngine(acquire,root,prior?.acquire);
+let reference=prior?.acquire;
+if (process.env.REOBLIVION_ENGINE_PARENT) {
+  const {storePairLeanEngine,combinedTransformEngine}=await import('./perf/reference_build.mjs');
+  if (!prior || sha!==storePairLeanEngine) throw Error('unexpected engine parent');
+  const parent=await playBuild(root,process.env.REOBLIVION_ENGINE_PARENT);
+  if (parent.sha!==combinedTransformEngine) throw Error('wrong engine parent');
+  const {anchoredSource}=await import('./engine_anchors.mjs');
+  reference=anchoredSource(parent.acquire,prior.acquire);
+}
+const engine=playEngine(acquire,root,reference);
 async function mountPacks(directory) {
   const reports=root+'reports/tes4-1.0.228-cb6aa2fb/';
   const base=JSON.parse(await readFile(reports+'packs.json'));

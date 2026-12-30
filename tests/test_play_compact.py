@@ -373,6 +373,7 @@ class CompactPlayer(unittest.TestCase):
             output=Path(run.call_args.kwargs['env']['REOBLIVION_PLAY_DISPATCH'])
             self.assertEqual(output.name,'lean')
             self.assertFalse(output.parent.exists())
+            self.assertEqual(run.call_args.kwargs['env']['REOBLIVION_ENGINE_PARENT'], str(Path('saved').resolve()))
             release.assert_called_once_with(Path('saved'),output)
             self.assertEqual(measure.call_args_list[1].args,(Path('saved'),base))
             self.assertEqual(measure.call_args_list[2].args,(output,store_release.LEAN))

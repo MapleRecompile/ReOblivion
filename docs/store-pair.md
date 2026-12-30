@@ -50,3 +50,25 @@ node tools/perf/store_pair_check.mjs build/store-probe/seven-full build/store-pr
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.play_compact --build build/store-probe/seven-full --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --budget balanced-audio
 ```
+
+## 继承上一版的分块边界
+
+[引擎打包器](../tools/engine_anchors.mjs)原来将两版都对齐到 stack-single。七项精简版前 107 块恰为固定 1 MiB，后续有一段 160,610 B 的短块。改写后，前 5 MiB 内的代码变短，后面的字节随之整体前移。仅以 stack-single 作为共同参照时，七项版的前 107 块几乎无法复用。
+
+现在启动器对该选项传入已校验的七项完整引擎作为中间参照。服务端先沿用旧方式恢复中间版本的分块位置，再从这些位置取满 1 MiB 的块，在精简成品里逐字节寻找。短块占据原有位置并参与文件校验。额外的本地读取只在生成此版本的引擎包时进行。没有增加客户端前置请求，也无需在客户端保留父版本文件。新旧对象目录都独立描述完整引擎，缓存只按块摘要复用。其他选项继续使用原方式。
+
+| 同一七项精简版缓存 | 复用块数 | 首次传输 B | 升级传输 B | 完整命中 B |
+|---|---:|---:|---:|---:|
+| [只参照 stack-single](../reports/tes4-1.0.228-cb6aa2fb/store-lean-stream-ae8bf5ca791f-local.json) | 7 / 115 | 16,254,163 | 13,280,667 | 18,308 |
+| [继承中间版布局](../reports/tes4-1.0.228-cb6aa2fb/store-lean-parent-stream-ae8bf5ca791f-local.json) | 110 / 115 | 16,251,096 | 878,275 | 18,306 |
+
+两份记录用同一旧版缓存初态和同一新版 Wasm 摘要。通过本地加载器、Zstd 解码、缓存、摘要检查和实例化。仅计算引擎对象及元数据，不含游戏资源。该 93.4% 的节省适用于本次升级。
+
+```sh
+.venv/bin/python -B -m tools.perf.lean_engine --build build/store-probe/seven-full --output build/store-probe/seven-lean
+node tools/perf/engine_reuse.mjs build/store-probe/seven-lean build/store-probe/release --stream --anchor build/fps-stack-single/candidate
+node tools/perf/engine_reuse.mjs build/store-probe/seven-lean build/store-probe/release --stream --anchor build/fps-stack-single/candidate --parent build/store-probe/seven-full
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/store-probe/seven-full --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --check-stream
+```
+
+本地回环 HTTP 复核中，冷启动引擎传输 16,251,096 B，加上 3 个 64 KiB 资源页共 16,447,704 B。共发起 172 个范围请求，单次最大 128 KiB，滚动 100 ms / 1 s 请求峰值为 262,144 / 2,065,539 B。热启动只请求 18,306 B 元数据，没有范围请求。检查器已回收临时目录。这里仅检查引擎与三个资源样本页，完整室外加载另计。

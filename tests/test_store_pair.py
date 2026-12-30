@@ -64,3 +64,25 @@ class StorePair(unittest.TestCase):
         self.assertEqual(release['directRuns']+release['observed'], 2968)
         self.assertGreater(release['dirtyOnly'], 0)
         self.assertGreater(release['watchOnly'], 0)
+
+    def test_cache_reuse_against_the_same_published_seven_layout(self):
+        from tools.perf import store_release, compose_cold
+        before, after = [json.loads((REPORT/name).read_bytes()) for name in (
+            'store-lean-stream-ae8bf5ca791f-local.json',
+            'store-lean-parent-stream-ae8bf5ca791f-local.json')]
+        self.assertEqual(before['previous'], after['previous'])
+        self.assertEqual(before['sharedAnchor'], after['sharedAnchor'])
+        self.assertEqual(after['previous']['sha'], compose_cold.LEAN_COMBINED_TRANSFORM)
+        self.assertEqual(after['parent'], store.BASE)
+        for record, reuse, upgrade in ((before,7,13280667), (after,110,878275)):
+            catalog, load = record['anchored'], record['load']
+            self.assertEqual(catalog['sha'], store_release.LEAN)
+            self.assertEqual(catalog['blocks'], 115)
+            self.assertEqual(catalog['reusable'], reuse)
+            self.assertEqual(load['upgrade']['changed']['requested'], upgrade)
+            self.assertEqual(load['warm']['requested'], catalog['metadata'])
+            self.assertEqual(load['cold']['requested'], catalog['cold'])
+            self.assertEqual(load['upgrade']['old']['requested'], record['previous']['cold'])
+            for s in (load['cold'],load['warm'],load['upgrade']['changed']):
+                self.assertEqual(s['requested'],s['arrived'])
+                self.assertEqual(s['flight'],0)

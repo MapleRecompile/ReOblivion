@@ -12,10 +12,10 @@ import {storageFixture} from '../../tests/r2/fixtures/storage.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 
-export async function verifyEngine({sha,acquire},prior,profile='balanced',sharedAnchor) {
+export async function verifyEngine({sha,acquire},prior,profile='balanced',sharedAnchor,currentAnchor) {
   // Two compact player versions can both use the same stack-single
   // boundary map, even when neither is itself stack-single.
-  const handle=playEngine(acquire,root,sharedAnchor??prior?.acquire);
+  const handle=playEngine(acquire,root,currentAnchor??sharedAnchor??prior?.acquire);
   const {bytes:glue}=await handle('/vendor/zstd.mjs');
   const {bytes:wasmBinary}=await handle('/vendor/zstd.wasm');
   const loader=(await import('data:text/javascript;base64,'+glue.toString('base64'))).default;

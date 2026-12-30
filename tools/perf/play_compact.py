@@ -315,6 +315,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
             require('postLink' not in trial and trial.get('wasm')==dict(path='oblivion.wasm',sha256=digest),
                     'expected original cold spike build')
         verify_visits(original,scan_objects(trial,**variant) if scan else trial)
+        parent=build if store_pair else None
         if lean_engine:
             output=Path(folder)/'lean'
             if store_pair:
@@ -327,6 +328,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
             build=output
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
+        env.pop('REOBLIVION_ENGINE_PARENT',None)
+        if parent is not None:
+            env['REOBLIVION_ENGINE_PARENT']=str(parent.resolve())
         env.pop('REOBLIVION_PLAY_REDUCED_GRAPHICS',None)
         env.pop('REOBLIVION_PLAY_SHORT_DISTANCE',None)
         env.pop('REOBLIVION_PLAY_BACKGROUND_PATHING',None)
