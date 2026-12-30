@@ -59,7 +59,7 @@ class SoundStages(unittest.TestCase):
                  *['/web/'+n+'.mjs' for n in ('play-pacing','r2/pacing','r2/page_cache','r2/zstd')]]
         routes = {name:('text/javascript',(ROOT/name[1:]).read_bytes) for name in names}
         sound_reads.instrument(routes)
-        trial.instrument(routes)
+        trial.instrument(routes,pressure=True)
         with TemporaryDirectory() as tmp:
             for name,(_,read) in routes.items():
                 path = Path(tmp)/name[1:]
@@ -71,6 +71,24 @@ import {workerAssets} from './web/worker-assets.mjs';
 import {pageMessages} from './web/page-worker.mjs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {createPacer} from './web/r2/pacing.mjs';
+let clock=500;
+const pacer=createPacer({profile:'balanced-audio',clock:()=>clock});
+const stamp=t=>Math.round(t*1000);
+clock=1000;
+for(const [id,options] of [['a',{music:true}],['b',{}],['c',{trace:{stamp}}],['d',{trace:{stamp}}]]) {
+  pacer.enqueue(id,65536,{priority:'blocking',...options});
+  assert.equal(pacer.poll().id,id);
+  pacer.dispatch(id);
+  pacer.finish(id);
+}
+clock=1010;
+const trace={stamp};
+pacer.enqueue('e',65536,{priority:'blocking',trace});
+assert.equal(pacer.poll().wakeAt,1100.001);
+assert.deepEqual(trace.block,[1010000,1100001,16,32,16]);
+clock=1101;
+assert.equal(pacer.poll().id,'e');
 const path='Data/Oblivion - Sounds.bsa',version='a'.repeat(64);
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const raw=Buffer.alloc(65536,31),row=Buffer.alloc(82);
@@ -110,6 +128,7 @@ console.log(JSON.stringify(info));
             raw = subprocess.check_output(['node','--input-type=module'], cwd=tmp,input=code.encode())
         self.assertNotIn(b'.bsa', raw)
         data = dict(reload=dict(soak=[dict(frame=0),dict(frame=2,demand=json.loads(raw))]))
+        self.assertEqual(data['reload']['soak'][1]['demand']['soundBlocks'],[None,None])
         result = sound_stages.analyze(data)
         self.assertEqual((result['pages'],result['network'],result['bytes']), (2,1,65536))
         self.assertEqual(result['totalUs'],sum(result['stagesUs'].values()))
