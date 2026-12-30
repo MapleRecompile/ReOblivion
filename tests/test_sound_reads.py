@@ -52,6 +52,8 @@ console.log(JSON.stringify([first,second]));
         self.assertNotIn(b'.bsa', raw)
         first, second = json.loads(raw)
         self.assertEqual(first['rows'][0][4:6], [131072, 65536])
+        self.assertEqual(first['soundReceipts'], [[1, 1, 65536], [1, 2, 65536]])
+        self.assertEqual(second['soundReceipts'], [[2, 3, 65536]])
         rows = first['soundReads']+second['soundReads']
         self.assertEqual([r[:4]+r[5:] for r in rows],
                          [[1, 1, 65535, 65538, 2], [1, 2, 196608, 10, 1], [2, 2, 42, 100, 0]])
@@ -59,6 +61,13 @@ console.log(JSON.stringify([first,second]));
         data = dict(reload=dict(soak=[dict(frame=0), dict(frame=1, demand=first),
                                       dict(frame=2, demand=second)]))
         self.assertEqual(sound_reads.summarize(data)['reads'], 3)
+        receipt = second.pop('soundReceipts')
+        with self.assertRaisesRegex(ValueError, 'missing sound receipts'):
+            sound_reads.summarize(data)
+        second['soundReceipts'] = [[2, 3, 65535]]
+        with self.assertRaisesRegex(ValueError, 'receipt mismatch'):
+            sound_reads.summarize(data)
+        second['soundReceipts'] = receipt
         for key in ('dropped', 'inFlight'):
             second[key] = 1
             with self.assertRaises(ValueError):

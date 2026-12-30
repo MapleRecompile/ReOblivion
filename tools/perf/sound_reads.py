@@ -3,7 +3,8 @@
 demand.soundReads rows contain first and last Present interval (one-based),
 archive offset, requested bytes, wall microseconds and concurrent Sounds page
 receipts. Overlapping calls can count the same receipt. Synchronous readCachedAt
-hits bypass readAt. No path, payload or guest address is retained.
+hits bypass readAt. soundReceipts records the exact frame, page index and
+length delivered to the game Worker. No path, payload or guest address is retained.
 """
 import argparse
 import json
@@ -31,6 +32,7 @@ def instrument(routes):
     # Install inside the provider. The mount already bound its readAt before
     # the turn began. No extra await or Promise is needed on this path.
     replace(ASSETS, [
+        ('pageObserver?.(files[id].path,bytes);', 'pageObserver?.(files[id].path,bytes,index);'),
         ('  return {files,stats,readCachedAt,observePages,', '''  let soundProbe;
   return {files,stats,readCachedAt,observePages,setSoundProbe(fn){soundProbe=fn;},'''),
         ('async readAt(name,offset,size) {', r'''async readAt(name,offset,size) {
@@ -38,9 +40,10 @@ def instrument(routes):
       ? soundProbe(offset,size) : undefined;'''),
         ('    return out;\n  }};', '    finish?.();\n    return out;\n  }};')])
     replace(path_resume.SOAK, [
+        ('source.observePages((name,size)=>', 'source.observePages((name,size,index)=>'),
         ('  const bytes=[0,0,0,0];', '''  const bytes=[0,0,0,0];
   let soundFrame=1,soundPages=0,totalReads=0,dropped=0,inFlight=0;
-  const soundReads=[];
+  const soundReads=[],soundReceipts=[];
   source.setSoundProbe((offset,size)=>{
     if (++totalReads>'''+str(LIMIT)+''') {dropped++;return;}
     const first=soundFrame,prior=soundPages,begin=performance.now();
@@ -50,9 +53,13 @@ def instrument(routes):
       soundReads.push([first,soundFrame,offset,size,Math.round((performance.now()-begin)*1000),soundPages-prior]);
     };
   });'''),
-        ('    bytes[kind]+=size;', '    bytes[kind]+=size;\n    if (!kind) soundPages++;'),
+        ('    bytes[kind]+=size;', '''    bytes[kind]+=size;
+    if (!kind) {
+      if (++soundPages <= '''+str(3*LIMIT)+''') soundReceipts.push([soundFrame,index,size]);
+      else dropped++;
+    }'''),
         ('    record(frame,ms,wait,park) {', '    record(frame,ms,wait,park) {\n      soundFrame=frame+1;'),
-        ('      const result={received,rows};', '''      const result={received,rows,soundReads:soundReads.splice(0),dropped,inFlight};
+        ('      const result={received,rows};', '''      const result={received,rows,soundReads:soundReads.splice(0),soundReceipts:soundReceipts.splice(0),dropped,inFlight};
       dropped=0;'''),
         ('    close\n  };', '    close(){source.setSoundProbe(undefined);close();}\n  };')])
 
@@ -61,12 +68,25 @@ def summarize(data):
     samples = data['reload']['soak']
     require(len(samples) > 1 and samples[0]['frame'] == 0, 'missing turn intervals')
     frames = set()
-    count = longest = 0
+    count = longest = received = 0
+    exact = any('soundReceipts' in sample['demand'] for sample in samples[1:])
     spans = []
     for prev, cur in zip(samples, samples[1:]):
         d = cur['demand']
         require(cur['frame'] > prev['frame'] and d['dropped'] == 0 and
                 type(d['inFlight']) is int and 0 <= d['inFlight'] <= LIMIT, 'incomplete sound read log')
+        if exact:
+            totals = {}
+            require(isinstance(d.get('soundReceipts'), list), 'missing sound receipts')
+            for row in d['soundReceipts']:
+                require(len(row) == 3 and all(type(x) is int for x in row), 'invalid sound receipt')
+                frame, index, size = row
+                require(prev['frame'] < frame <= cur['frame'] and 0 <= index < 65536 and
+                        0 < size <= 65536, 'invalid sound receipt')
+                totals[frame] = totals.get(frame, 0) + size
+                received += 1
+            require(received <= 3*LIMIT and totals == {r[0]:r[4] for r in d['rows'] if r[4]},
+                    'sound receipt mismatch')
         for row in d['soundReads']:
             require(len(row) == 6 and all(type(x) is int and x >= 0 for x in row), 'invalid sound row')
             first, last, offset, size, us, pages = row
