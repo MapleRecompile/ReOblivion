@@ -143,7 +143,15 @@ def paired(groups):
         return dict(count=len(rows),**{k:dict(median=median(r[k] for r in rows),
                     mean=mean(r[k] for r in rows),lower=sum(r[k]<0 for r in rows))
                     for k in pairs[0] if k not in ('order','bothRead')})
-    return dict(arms={arm:metrics([s for s in groups if s['arm']==arm]) for arm in 'AB'},
+    def arms(sample):
+        return {arm:metrics([s for s in sample if s['arm']==arm]) for arm in 'AB'}
+    # Repeat the comparison inside each 24-second cycle. Do not treat
+    # adjacent frames as independent observations of the two policies.
+    cycles = []
+    for i in range(0,len(groups),8):
+        a,b = arms(groups[i:i+8]).values()
+        cycles.append({k:[a[k],b[k]] for k in ('fps','ordinaryCpuMs','draws','requests','musicMs')})
+    return dict(arms=arms(groups),cycles=cycles,
                 allPairs=stats(pairs),bothRead=stats([r for r in pairs if r['bothRead']]),
                 byOrder={order:stats([r for r in pairs if r['order']==order]) for order in ('AB','BA')})
 

@@ -83,6 +83,8 @@ assert.deepEqual(s.testMusicArm(false),[false,3,1,1,0,0]);
         self.assertEqual(value['byOrder']['AB']['count'],10)
         self.assertEqual(value['byOrder']['BA']['count'],10)
         self.assertEqual(value['bothRead']['count'],19)
+        self.assertEqual([c['ordinaryCpuMs'] for c in value['cycles']],[[18,19]]*5)
+        self.assertEqual([c['requests'] for c in value['cycles']],[[3,4]]+[[4,4]]*4)
         self.assertEqual(value['allPairs']['ordinaryCpuMs'],dict(median=1,mean=1,lower=0))
         self.assertEqual(value['arms']['B']['longFrames'],20)
         self.assertEqual(value['arms']['A']['ordinary'],20)
