@@ -31,3 +31,18 @@ PY
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.outdoor_spike --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --interval 173 --build build/late-outdoor-named --output build/outdoor-spike.json
 .venv/bin/python -B -m unittest tests.test_outdoor_spike tests.test_outdoor_cpu tests.test_spike_cpu tests.test_slow_cpu
 ```
+
+## 1080p 实测
+
+[本机采样](../reports/tes4-1.0.228-cb6aa2fb/outdoor-spike-173-io3-120s-1920x1080-f4c42011dcec-local.json)使用 Chrome 159，采样请求间隔 173 µs。第 5,844 帧结束于第 102.578 秒，95,625 次锁操作，306 次可编程绘制，耗时 152.1 ms，显式等待为零，主动让出 0.2 ms，未收页。音乐最低缓冲 2,673 ms，欠载零次。开始采样本身占用约 263 ms，远离所选三个区间。
+
+| 独占栈顶 | 前 900 ms | 峰值帧内部 | 后 900 ms |
+|---|---:|---:|---:|
+| 全部样本，含空闲 | 3,850 | 669 | 3,946 |
+| 主分派 run 与 dispatch | 14.00% | 19.58% | 15.26% |
+| 热区 zone | 45.19% | 26.01% | 41.18% |
+| 冷单元入口 unit | 6.42% | 25.11% | 7.17% |
+| 冷译块 fn | 9.87% | 14.05% | 10.36% |
+| JS | 11.90% | 4.93% | 10.59% |
+
+峰值帧内 run、dispatch 和额外的 cold_spike 分别为 85、46、42 个样本。冷单元中 `unit_00630000` 排首位，25 个样本。完整构建中函数号 187431，函数体长 67,923 B，2,000 个不同的直接调用目标。对应生成源码 `generated/post/src/blocks_00230000.cpp` 的入口从 0x630000 到 0x635373，包含[角色队列检查](path-clock.md)返回点 0x63474d。25 个样本只定位到单元内的选择逻辑，不能归给某一条路径。[全局 PC 过滤试验](cold-map.md)曾让普通帧变慢，因此下一步只在已选中该单元之后测试局部映射。

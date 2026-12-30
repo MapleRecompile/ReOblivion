@@ -1,0 +1,579 @@
+{
+  "wasm": "f4c42011dceca18860385acbdc348c39edd2aedcdde7cef06e68321c2259f314",
+  "host": "c366446319086c5f617e40cc8e09fe16aaf537fbda3e55e35db65fc40b24b819",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "interval": 173,
+  "spike": {
+    "first": 5508,
+    "begin": 96011.69999998808,
+    "armed": 96274.89999997616,
+    "leading": [
+      96275,
+      96285
+    ],
+    "peak": {
+      "frame": 5844,
+      "locks": 95625,
+      "endMs": 102578.09999996424
+    },
+    "last": 6079,
+    "end": 108006.19999998808,
+    "trailing": [
+      108006.29999995232,
+      108016.29999995232
+    ],
+    "closed": 108076.39999997616
+  },
+  "peak": {
+    "frame": 5844,
+    "locks": 95625,
+    "ms": 152.1,
+    "draws": 306,
+    "waitMs": 0.0,
+    "yieldMs": 0.2
+  },
+  "demand": [
+    5844,
+    152100,
+    0,
+    200,
+    0,
+    0,
+    0,
+    0
+  ],
+  "music": {
+    "opened": 3,
+    "runs": 3,
+    "closed": 1,
+    "packets": 105,
+    "decoded": 12566016,
+    "nonzero": 25132020,
+    "peak": 0.9970054626464844,
+    "underruns": 0,
+    "asyncStarts": 3,
+    "maxStartReadMs": 70,
+    "maxReadMs": 268,
+    "minLeadMs": 2673
+  },
+  "requestPeaks": {
+    "requestPeak100ms": 262144,
+    "requestPeak1s": 2097152,
+    "requestPeak5s": 9568256,
+    "requestPeak30s": 47448064,
+    "arrivalPeak100ms": 458752,
+    "arrivalPeak1s": 2162688,
+    "arrivalPeak5s": 9568256,
+    "arrivalPeak30s": 47448064
+  },
+  "originBoundsMs": [
+    96012.20299995232,
+    96014.299
+  ],
+  "profileUs": 12003264,
+  "before": {
+    "startUs": 5414798,
+    "endUs": 6314798,
+    "samples": 3850,
+    "hits": {
+      "zone": 1740,
+      "router": 539,
+      "engine": 238,
+      "js": 458,
+      "otherWasm": 99,
+      "fn": 380,
+      "unit": 247,
+      "wasm": 86,
+      "idle": 59,
+      "gc": 4
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        451
+      ],
+      [
+        "engine",
+        "engine",
+        238
+      ],
+      [
+        "zone",
+        "004d8200",
+        104
+      ],
+      [
+        "otherWasm",
+        "otherWasm",
+        99
+      ],
+      [
+        "router",
+        "dispatch",
+        88
+      ],
+      [
+        "js",
+        "programmable.mjs",
+        79
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        63
+      ],
+      [
+        "idle",
+        "idle",
+        59
+      ],
+      [
+        "js",
+        "d3d_draw.mjs",
+        57
+      ],
+      [
+        "js",
+        "d3d_device.mjs",
+        51
+      ],
+      [
+        "zone",
+        "0065e200",
+        51
+      ],
+      [
+        "zone",
+        "00717000",
+        47
+      ],
+      [
+        "js",
+        "startup.mjs",
+        41
+      ],
+      [
+        "zone",
+        "006dfe00",
+        37
+      ],
+      [
+        "zone",
+        "00749c00",
+        33
+      ],
+      [
+        "zone",
+        "00708800",
+        32
+      ],
+      [
+        "zone",
+        "00933a00",
+        30
+      ],
+      [
+        "zone",
+        "00475400",
+        30
+      ],
+      [
+        "wasm",
+        "cold_spike",
+        29
+      ],
+      [
+        "js",
+        "com.mjs",
+        28
+      ],
+      [
+        "zone",
+        "00700a00",
+        28
+      ],
+      [
+        "js",
+        "d3d_state.mjs",
+        27
+      ],
+      [
+        "zone",
+        "006d6400",
+        25
+      ],
+      [
+        "js",
+        "exterior_soak.mjs",
+        25
+      ],
+      [
+        "wasm",
+        "bool compose_transform<1073741824u>",
+        24
+      ],
+      [
+        "zone",
+        "00499000",
+        24
+      ],
+      [
+        "zone",
+        "006dfa00",
+        20
+      ],
+      [
+        "js",
+        "display.mjs",
+        18
+      ],
+      [
+        "zone",
+        "004c5400",
+        18
+      ],
+      [
+        "zone",
+        "008b9600",
+        17
+      ]
+    ]
+  },
+  "during": {
+    "startUs": 6414798,
+    "endUs": 6562800,
+    "samples": 669,
+    "hits": {
+      "router": 131,
+      "zone": 174,
+      "unit": 168,
+      "wasm": 44,
+      "fn": 94,
+      "js": 33,
+      "otherWasm": 17,
+      "engine": 8
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        85
+      ],
+      [
+        "router",
+        "dispatch",
+        46
+      ],
+      [
+        "wasm",
+        "cold_spike",
+        42
+      ],
+      [
+        "unit",
+        "00630000",
+        25
+      ],
+      [
+        "otherWasm",
+        "otherWasm",
+        17
+      ],
+      [
+        "unit",
+        "00670004",
+        10
+      ],
+      [
+        "zone",
+        "0041cc00",
+        9
+      ],
+      [
+        "unit",
+        "0055c75b",
+        9
+      ],
+      [
+        "unit",
+        "0066a6df",
+        8
+      ],
+      [
+        "unit",
+        "00556589",
+        8
+      ],
+      [
+        "unit",
+        "004dad3e",
+        8
+      ],
+      [
+        "engine",
+        "engine",
+        8
+      ],
+      [
+        "unit",
+        "0063554e",
+        6
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        6
+      ],
+      [
+        "js",
+        "scheduler.mjs",
+        6
+      ],
+      [
+        "unit",
+        "00480002",
+        6
+      ],
+      [
+        "zone",
+        "00401a00",
+        6
+      ],
+      [
+        "zone",
+        "004e9200",
+        5
+      ],
+      [
+        "unit",
+        "004e6796",
+        5
+      ],
+      [
+        "unit",
+        "0041d4e7",
+        5
+      ],
+      [
+        "unit",
+        "005d0250",
+        5
+      ],
+      [
+        "zone",
+        "0041ca00",
+        5
+      ],
+      [
+        "zone",
+        "00401c00",
+        5
+      ],
+      [
+        "zone",
+        "004dee00",
+        5
+      ],
+      [
+        "js",
+        "startup.mjs",
+        4
+      ],
+      [
+        "zone",
+        "00961000",
+        4
+      ],
+      [
+        "unit",
+        "00645eb2",
+        4
+      ],
+      [
+        "zone",
+        "006e0e00",
+        4
+      ],
+      [
+        "unit",
+        "005f5063",
+        4
+      ],
+      [
+        "unit",
+        "004f9628",
+        4
+      ]
+    ]
+  },
+  "after": {
+    "startUs": 6662800,
+    "endUs": 7562800,
+    "samples": 3946,
+    "hits": {
+      "zone": 1625,
+      "router": 602,
+      "unit": 283,
+      "fn": 409,
+      "wasm": 102,
+      "js": 418,
+      "otherWasm": 104,
+      "engine": 198,
+      "idle": 197,
+      "gc": 8
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        484
+      ],
+      [
+        "engine",
+        "engine",
+        198
+      ],
+      [
+        "idle",
+        "idle",
+        197
+      ],
+      [
+        "router",
+        "dispatch",
+        118
+      ],
+      [
+        "otherWasm",
+        "otherWasm",
+        104
+      ],
+      [
+        "js",
+        "programmable.mjs",
+        74
+      ],
+      [
+        "zone",
+        "004d8200",
+        69
+      ],
+      [
+        "wasm",
+        "cold_spike",
+        58
+      ],
+      [
+        "js",
+        "d3d_draw.mjs",
+        55
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        40
+      ],
+      [
+        "zone",
+        "00717000",
+        39
+      ],
+      [
+        "zone",
+        "00708800",
+        38
+      ],
+      [
+        "js",
+        "com.mjs",
+        35
+      ],
+      [
+        "zone",
+        "006dfe00",
+        33
+      ],
+      [
+        "js",
+        "exterior_soak.mjs",
+        32
+      ],
+      [
+        "js",
+        "scheduler.mjs",
+        31
+      ],
+      [
+        "js",
+        "d3d_device.mjs",
+        31
+      ],
+      [
+        "zone",
+        "00933a00",
+        31
+      ],
+      [
+        "js",
+        "startup.mjs",
+        25
+      ],
+      [
+        "js",
+        "d3d_state.mjs",
+        23
+      ],
+      [
+        "js",
+        "fixed.mjs",
+        21
+      ],
+      [
+        "zone",
+        "00749c00",
+        20
+      ],
+      [
+        "zone",
+        "00475400",
+        20
+      ],
+      [
+        "zone",
+        "0065e200",
+        19
+      ],
+      [
+        "zone",
+        "00700a00",
+        19
+      ],
+      [
+        "zone",
+        "00499000",
+        18
+      ],
+      [
+        "wasm",
+        "bool compose_transform<1073741824u>",
+        18
+      ],
+      [
+        "zone",
+        "0041cc00",
+        18
+      ],
+      [
+        "zone",
+        "00701200",
+        17
+      ],
+      [
+        "zone",
+        "006d6400",
+        16
+      ]
+    ]
+  }
+}

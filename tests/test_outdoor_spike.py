@@ -66,3 +66,20 @@ class OutdoorSpike(unittest.TestCase):
         for tick in ([100000,0], [12010000,4], [13000000,0]):
             with self.assertRaisesRegex(ValueError, 'invalid CPU tick'):
                 outdoor_spike.slices(spike, peak, dict(profile, ticks=profile['ticks']+[tick]))
+
+    def test_named_worker_peak(self):
+        data = json.loads((REPORT/'outdoor-spike-173-io3-120s-1920x1080-f4c42011dcec-local.json').read_bytes())
+        self.assertEqual(data['wasm'], outdoor_spike.compose_cold.COMBINED_TRANSFORM)
+        self.assertEqual(data['spike']['peak']['frame'], data['peak']['frame'])
+        self.assertEqual(data['demand'], [5844, 152100, 0, 200, 0, 0, 0, 0])
+        self.assertEqual(data['music']['underruns'], 0)
+        for name in ('before', 'during', 'after'):
+            part = data[name]
+            self.assertEqual(sum(part['hits'].values()), part['samples'])
+            self.assertLess(part['startUs'], part['endUs'])
+        during = data['during']
+        self.assertEqual(during['samples'], 669)
+        self.assertEqual(during['hits']['unit'], 168)
+        self.assertIn(['unit', '00630000', 25], during['top'])
+        self.assertLess(data['before']['endUs'], during['startUs'])
+        self.assertLess(during['endUs'], data['after']['startUs'])
