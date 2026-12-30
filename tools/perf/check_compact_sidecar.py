@@ -189,7 +189,7 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
     (host/startup).parent.mkdir(parents=True,exist_ok=True)
     (host/startup).write_bytes((ROOT/startup).read_bytes())
     (host/'web/play-worker.mjs').write_bytes(worker)
-    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order|Worker startup ignores|Worker only announces background pathing',
+    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order|Worker startup ignores|Worker silently applies background pathing',
                     path,startup],cwd=host,check=True)
 
 

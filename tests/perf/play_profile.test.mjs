@@ -48,11 +48,11 @@ test('Worker startup ignores legacy graphics overrides from running servers',asy
   }
 });
 
-test('Worker only announces background pathing when explicitly enabled',async()=>{
+test('Worker silently applies background pathing when explicitly enabled',async()=>{
   for(const backgroundPathing of [undefined,0,'true',false,true]) {
     const {profile,paths,badges}=await launch({backgroundPathing});
     assert.equal(profile.backgroundPathing,backgroundPathing===true);
-    assert.equal(paths.length,Number(backgroundPathing===true));
+    assert.equal(paths.length,0);
     assert.equal(badges.length,0);
   }
 });

@@ -289,10 +289,10 @@ try {
       !stores.some(d=>d.name.startsWith('ReOblivion-saves-m0:restore-'+backupTrial.slice(7)+':')) ||
       !stores.some(d=>d.name.startsWith('ReOblivion-saves-m0:'+backupTrial+':')))
     throw Error('missing isolated saves or canvas');
-  const paceShown=!$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
-  const workerShown=$('#status').title.includes('独立读取 Worker');
-  const windowShown=$('#status').title.includes('每次最多并行 3 页');
-  const packsShown=$('#status').title.includes('压缩资源包');
+  const paceShown=!$('#status').textContent.includes('Rate limit') && $('#status').title.includes('Peak requests in 1 s');
+  const workerShown=$('#status').title.includes('I/O worker');
+  const windowShown=$('#status').title.includes('Parallel reads up to 3 pages');
+  const packsShown=$('#status').title.includes('Asset packs');
   await report({...(packed?{packsShown}:{}),...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,checkedBackups,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {

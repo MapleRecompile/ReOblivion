@@ -13,37 +13,44 @@ if (suffix) $('#manage').href+=suffix;
 const worker=new Worker('/web/play-worker.mjs',{type:'module'});
 const log=m=>fetch('/status',{method:'POST',body:m}).catch(()=>{});
 const context=new AudioContext(),master=context.createGain();
-master.gain.value=0;
+master.gain.value=1;
 master.connect(context.destination);
 const audio=audioOutput(context,master),music=musicOutput(context,master);
 const sound=$('#sound');
-let enabled=false,touched=false;
-async function setSound(on) {
-  // Keep Web Audio's clock moving while muted. Suspending it would queue
-  // stale voices and music while the guest continues advancing.
-  try {
-    if (on) await context.resume();
-    master.gain.setTargetAtTime(on?1:0,context.currentTime,0.005);
-    enabled=on;
-    sound.textContent=on?'静音':'开启声音';
-  } catch (e) {log('audio: '+e.message);sound.textContent='重试声音';}
+let muted=false;
+// Autoplay may leave resume() pending until a user gesture. Volume changes
+// must take effect immediately, even while the audio clock is suspended.
+function resumeAudio() {
+  if (context.state!=='running') context.resume().catch(e=>log('audio: '+e.message));
 }
-sound.onclick=()=>{touched=true;setSound(!enabled);};
+sound.onclick=()=>{
+  muted=!muted;
+  const volume=muted?0:1;
+  if (context.state==='running') master.gain.setTargetAtTime(volume,context.currentTime,0.005);
+  else master.gain.setValueAtTime(volume,context.currentTime);
+  sound.textContent=muted?'Unmute':'Mute';
+  resumeAudio();
+};
+const audioGestures=['pointerdown','keydown','click'];
+function unlockAudio(event) {
+  if (event.target!==sound && !muted) resumeAudio();
+}
+for (const type of audioGestures) document.addEventListener(type,unlockAudio,true);
 const input=attachInput(canvas,event=>worker.postMessage({input:event}));
 canvas.addEventListener('keydown',e=>{if (e.code==='Tab') e.preventDefault();});
 canvas.onclick=()=>{
-  if (!touched && !enabled) setSound(true);
   if (!document.pointerLockElement) Promise.resolve(input.requestPointerLock()).catch(()=>{});
 };
 $('#full').onclick=()=>canvas.requestFullscreen();
 function fail(message) {
-  $('#error').textContent='运行中断 · '+message;
+  $('#error').textContent='Game stopped · '+message;
   loading.hidden=true;
   log(message);
+  for (const type of audioGestures) document.removeEventListener(type,unlockAudio,true);
   input.detach();
   audio.close();music.close();worker.terminate();
 }
-worker.onerror=e=>fail(e.message||'Worker 加载失败');
+worker.onerror=e=>fail(e.message||'Failed to load the game worker');
 let previous=0;
 worker.onmessage=({data})=>{
   if (data.error) return fail(data.error+' '+(data.stack??''));
@@ -51,21 +58,20 @@ worker.onmessage=({data})=>{
     if (data.audio) return audio.receive(data.audio);
     if (data.music) return music.receive(data.music);
   } catch (e) {
-    $('#error').textContent='音频错误 · '+e.message;
+    $('#error').textContent='Audio error · '+e.message;
     log('audio: '+e.message);
     return;
   }
   if (data.settingsError) {
-    const reason=data.settingsError==='quota'?'浏览器存储空间不足':
-      data.settingsError==='conflict'?'另一个页面已修改设置，请重新载入':'浏览器写入失败';
-    $('#error').textContent='游戏设置未保存 · '+reason;
+    const reason=data.settingsError==='quota'?'Your browser is out of storage space.':
+      data.settingsError==='conflict'?'Settings changed in another tab. Reload this page.':'Your browser could not save the changes.';
+    $('#error').textContent='Settings not saved · '+reason;
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
-  if (data.backgroundPathing===true) $('#pathing').hidden=false;
   if (data.profile) {
     const label=$('header small');
-    label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+' 个插件';
+    label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+(data.plugins.length===1?' plugin':' plugins');
     label.title=data.plugins.join('\n');
     label.dataset.fingerprint=data.fingerprint;
   }
@@ -73,49 +79,48 @@ worker.onmessage=({data})=>{
   if (data.frames!==undefined) {
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
     const status=$('#status'),{underruns}=music.stats();
-    status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
-    if (data.iniRevision!==undefined) status.title+='\n个人设置版本 '+data.iniRevision;
+    status.title='Assets '+mib(data.received)+' MiB · Cached pages '+data.pages+' · Music underruns '+underruns;
+    if (data.iniRevision!==undefined) status.title+='\nSettings revision '+data.iniRevision;
     if (data.ioWorker) {
       const io=data.ioWorker;
-      status.title+='\n独立读取 Worker · '+io.responses+' 页 · 传递 '+mib(io.transferred)+
-        ' MiB · 等待 '+io.pending+' · 错误 '+io.errors;
+      status.title+='\nI/O worker · Pages '+io.responses+' · Transferred '+mib(io.transferred)+
+        ' MiB · Pending '+io.pending+' · Errors '+io.errors;
     }
     if (data.readWindow) {
       const {width,batches,overlapped}=data.readWindow;
-      status.title+='\n每次最多并行 '+width+' 页 · 跨页 '+batches+' 批 · 多页未命中 '+overlapped+' 批';
+      status.title+='\nParallel reads up to '+width+' pages · Batches '+batches+' · Multiple cache misses '+overlapped;
     }
-    if (data.resident) status.title+='\n内存直接读取 '+data.resident.reads+' 次 · '+mib(data.resident.bytes)+' MiB';
+    if (data.resident) status.title+='\nDirect memory reads '+data.resident.reads+' · '+mib(data.resident.bytes)+' MiB';
     if (data.pace) {
       const p=data.pace;
-      status.title+='\n最高 1 秒请求 '+mib(p.requestPeak1s)+
-        ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
+      status.title+='\nPeak requests in 1 s '+mib(p.requestPeak1s)+' MiB · HTTP cache '+mib(p.cachedBytes)+' MiB';
       if (p.packed) {
         const disk=p.packed.disk;
-        status.title+='\n压缩资源包 · 本地复用 '+(disk?.restoredPages??0)+' 页 · '+(disk?.restoredIndexes??0)+' 个索引';
+        status.title+='\nAsset packs · Cached pages '+(disk?.restoredPages??0)+' · Cached indexes '+(disk?.restoredIndexes??0);
       }
-      if (p.disk) status.title+=' · 持久页复用 '+mib(p.disk.bytes)+' MiB';
-      if (data.pageNetworkBytes!==undefined) status.title+='\n资源页下载 '+mib(data.pageNetworkBytes)+' MiB';
-      if (p.engine) status.title+='\nWasm 原始 '+mib(p.engine.raw)+' MiB · 分块请求 '+mib(p.engine.requested)+
-        ' MiB · 本地复用 '+mib(p.engine.cached)+' MiB';
+      if (p.disk) status.title+=' · Disk cache '+mib(p.disk.bytes)+' MiB';
+      if (data.pageNetworkBytes!==undefined) status.title+='\nAsset downloads '+mib(data.pageNetworkBytes)+' MiB';
+      if (p.engine) status.title+='\nWasm size '+mib(p.engine.raw)+' MiB · Requested '+mib(p.engine.requested)+
+        ' MiB · Cached '+mib(p.engine.cached)+' MiB';
     }
     if (data.worst) {
       const {ms,waitMs,yieldMs,received,wake}=data.worst;
-      status.title+='\n最近 '+data.intervals+' 个提交间隔中，'+data.overBudget+' 个超过 60 FPS 预算'+
-        ' · P99 '+data.p99Ms+' ms\n最慢 '+ms+' ms · 异步等待 '+waitMs+' ms · 主动让出 '+yieldMs+
-        ' ms · 收到 '+(received/1024).toFixed(1)+' KiB';
-      if (wake) status.title+='\n最长单次等待 '+wake.ms+' ms · 唤醒来源 '+wake.symbol+
-        (wake.site==null?'':' · 0x'+wake.site.toString(16))+(wake.thread?' · 线程 '+wake.thread:'');
+      status.title+='\nFrames over the 60 FPS budget · '+data.overBudget+' of the last '+data.intervals+
+        ' · P99 '+data.p99Ms+' ms\nSlowest frame '+ms+' ms · Async wait '+waitMs+' ms · Yield time '+yieldMs+
+        ' ms · Received '+(received/1024).toFixed(1)+' KiB';
+      if (wake) status.title+='\nLongest wait '+wake.ms+' ms · Wake source '+wake.symbol+
+        (wake.site==null?'':' · 0x'+wake.site.toString(16))+(wake.thread?' · Thread '+wake.thread:'');
     }
-    if (data.low1Fps!=null) status.title+='\n最近 '+data.intervals+' 个间隔的 1% Low '+data.low1Fps+' FPS';
-    if (data.last10sFps!=null) status.title+='\n最近 10 秒 '+data.last10sFps+
-      ' FPS · 首次提交以来最低 10 秒 '+data.worst10sFps+' FPS（含加载）';
+    if (data.low1Fps!=null) status.title+='\n1% low over the last '+data.intervals+' frames · '+data.low1Fps+' FPS';
+    if (data.last10sFps!=null) status.title+='\nLast 10 s · '+data.last10sFps+
+      ' FPS · Lowest 10 s average '+data.worst10sFps+' FPS (including loading)';
     if (data.frames) {
       loading.hidden=true;
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';
-      const rate=data.networkBytesPerSecond===undefined?'读取 '+mib(data.bytesPerSecond):
-        '资源下载 '+mib(data.networkBytesPerSecond);
+      const rate=data.networkBytesPerSecond===undefined?'Read '+mib(data.bytesPerSecond):
+        'Download '+mib(data.networkBytesPerSecond);
       status.textContent=data.fps+' FPS'+latency+' · '+rate+' MiB/s';
-    } else status.textContent='加载中 · '+Math.floor(now/1000)+' 秒 · '+mib(data.received)+' MiB';
+    } else status.textContent='Loading · '+Math.floor(now/1000)+' s · '+mib(data.received)+' MiB';
     if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
   }
 };
@@ -124,6 +129,7 @@ function showManager(show) {
   $('#mods').hidden=!show;
 }
 function launch(mods) {
+  resumeAudio();
   const offscreen=canvas.transferControlToOffscreen();
   worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine,usePacks:!!engine?.[3]},[offscreen]);
   showManager(false);
@@ -131,7 +137,7 @@ function launch(mods) {
 if (location.search==='?mods=1') {
   showManager(true);
   $('#manage').hidden=false;
-  $('#manage').textContent='返回试玩';
+  $('#manage').textContent='Back to Game';
   $('#manage').href='/'+suffix;
   $('#manage').target='_self';
   try {
@@ -139,23 +145,23 @@ if (location.search==='?mods=1') {
       import('./mods/manager.mjs'),import('./play-assets.mjs'),import('./mods/hash.mjs'),
       fetch('/profile').then(r=>r.json())
     ]);
-    if (!config.modManager) throw Error('请使用新版试玩服务');
-    if (engine?.[3] && !config.packed) throw Error('未配置 REOBLIVION_PACKS');
+    if (!config.modManager) throw Error('Update the game server to use the Mod Manager.');
+    if (engine?.[3] && !config.packed) throw Error('REOBLIVION_PACKS is not configured.');
     const base=engine?.[3]?
       (await import('./worker-assets.mjs')).workerAssets(config.files,config.assetVersion,pace,
         2048,undefined,3,true,config.packed):pace?
       (await import('./play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:pace}):
       assets(config.files,fetch,2048,config.assetVersion);
     const dispose=attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
-      if (!mods) throw Error('缺少已预检的 Mod 配置');
+      if (!mods) throw Error('Verify your mod profile before launching.');
       launch(mods);
       dispose();
       base.close?.();
-      $('#manage').textContent='重新选择 Mod';
+      $('#manage').textContent='Change Mods';
       $('#manage').href='/?mods=1'+suffix;
       $('#manage').target='_blank';
     }});
-  } catch (error) {fail('无法打开 Mod 管理器 · '+error.message);}
+  } catch (error) {fail('Could not open the Mod Manager · '+error.message);}
 } else {
   launch();
 }

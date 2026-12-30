@@ -30,7 +30,7 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,use
     pace='unlimited';
   }
   if (usePacks && (!packed || !ioWorker || ioWindow!==3 || !engine || !pace))
-    throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
+    throw Error('Asset packs are unavailable. Check REOBLIVION_PACKS and the launch URL.');
   if (modManager) postMessage({modManager:true});
   const source=ioWorker?
     (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine,usePacks?packed:undefined,config.sharedMusic===true):
@@ -47,7 +47,7 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,use
 async function play(canvas,graphics,device,mods,source,layout,imports,cachedReads,config) {
   let mount,pluginPlan,saveKey,saveContext,lock;
   if (mods!==undefined) {
-    status('正在核对所选文件和插件顺序');
+    status('Checking files and plugin order…');
     const [{resolveModLaunch},{createHash}]=await Promise.all([import('./mods/launch.mjs'),import('./mods/hash.mjs')]);
     ({mount,pluginPlan,saveKey,saveContext,lock}=await resolveModLaunch(source,mods,{createHash}));
   } else {
@@ -58,22 +58,22 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     saveKey='ReOblivion-local';
     saveContext=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
   }
-  status(source.loadEngine?'正在读取引擎索引…':'正在连接引擎服务…');
+  status(source.loadEngine?'Reading the engine index…':'Connecting to the server…');
   let last=-1;
   function progress(bytes,total) {
     const percent=total?Math.floor(bytes*100/total):undefined;
     const step=percent??Math.floor(bytes/1048576);
     if (step===last) return;
     last=step;
-    if (percent===100) status('正在编译 Wasm…');
-    else status('正在载入 Wasm · '+(percent===undefined?'':percent+'% · ')+(bytes/1048576).toFixed(1)+' MiB');
+    if (percent===100) status('Compiling WebAssembly…');
+    else status('Loading WebAssembly · '+(percent===undefined?'':percent+'% · ')+(bytes/1048576).toFixed(1)+' MiB');
   }
   let wasmSha256,instance;
   if (source.loadEngine) {
     ({instance,wasmSha256}=await source.loadEngine(progress));
   } else {
     const response=await fetch('/game.wasm');
-    if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
+    if (!response.ok) throw Error(response.status===409?'The game is being updated. Try again shortly. If the memory layout changed, restart the local server.':'Wasm HTTP '+response.status);
     wasmSha256=response.headers.get('X-ReOblivion-Wasm');
     const total=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'));
     let received=0;
@@ -85,7 +85,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     }));
     ({instance}=await WebAssembly.instantiateStreaming(new Response(stream,{headers:response.headers}),{}));
   }
-  status('正在读取存档和个人设置…');
+  status('Loading saves and settings…');
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
@@ -96,7 +96,6 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
     if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
     const backgroundPathing=config.backgroundPathing===true;
-    if (backgroundPathing) postMessage({backgroundPathing:true});
     const profile={mount,pluginPlan,defaultDisplay:true,saves:db.saves,cachedReads,existingIni:settings.existingIni,
       soundWindow:cachedReads && config.soundWindow!==false,
       backgroundPathing,
@@ -149,7 +148,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     return code;
   };
   const polls=batchPoll===true?(await import('./play-poll.mjs')).batchPoll(rt):null;
-  status(polls?'正在初始化原版引擎 · 批量轮询':'正在初始化原版引擎');
+  status('Starting the game…');
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
     if (polls) i+=polls.count-1;
@@ -170,7 +169,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
         const {pc,site,reason}=stop;
         const ok=await fetch('/unmapped',{method:'POST',body:JSON.stringify({pc,site,reason,wasmSha256}),
           signal:AbortSignal.timeout(2000)}).then(r=>r.ok,()=>false);
-        saved=ok?'已记录停点':'停点未保存';
+        saved=ok?'Stop location recorded':'Could not record the stop location';
       }
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
     }

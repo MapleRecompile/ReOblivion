@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ReOblivion · 本地试玩</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReOblivion</title>
 <link rel="stylesheet" href="/web/mods/manager.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#141411;color:#eee3ca;font:14px/1.5 system-ui,sans-serif}
@@ -16,9 +16,9 @@ canvas{display:block;width:100%;aspect-ratio:4/3;outline:none}canvas:focus{curso
 #manage:hover{color:#fff2ce}
 main:has(#mods:not([hidden])){width:min(1120px,96vw)}
 </style></head><body><main>
-<header><h1>ReOblivion</h1><small>1.0.228 · 本地试玩</small><small id="pathing" hidden title="本次尝试将寻路分散到多个游戏帧，可能改变角色响应时机。">后台寻路</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod 管理</a><button id="sound">开启声音</button><button id="full">全屏</button></header>
-<div id="mods" hidden></div>
-<section id="stage"><canvas width="1024" height="768" tabindex="0"></canvas><div id="loading">正在启动 WebGPU…</div></section>
+<header><h1>ReOblivion</h1><small>1.0.228</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod Manager</a><button id="sound">Mute</button><button id="full">Fullscreen</button></header>
+<div id="mods" lang="zh-CN" hidden></div>
+<section id="stage"><canvas width="1024" height="768" tabindex="0"></canvas><div id="loading">Starting WebGPU…</div></section>
 <footer><span id="status"></span></footer>
 <div id="error"></div>
 </main><script type="module" src="/web/play.mjs"></script></body></html>
