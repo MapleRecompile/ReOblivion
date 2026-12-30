@@ -46,3 +46,26 @@ class RenderClock(unittest.TestCase):
         rows[1][1]+=1
         with self.assertRaisesRegex(ValueError,'unbalanced'):
             trial.verify_rows(clock,rows)
+
+    def test_first_crossing_and_query_slots(self):
+        rows = [[17000,16666,1,0,1,0] for _ in range(16)]
+        rows[0][3] = 1
+        rows[1][5] = 1
+        rows[7][1] = 16667
+        passes = dict(supported=True,stride=7,rows=[
+            [1,17002,1,0,18000000,18000000,18000000,18000000,0],
+            [15,17002,1,0,100000,100000,100000,100000,0]])
+        # Frame 8 has no valid timestamp, 15 is not ordinary.
+        value = trial.phase_budget(rows,[1,2,4,8,9,16],passes)
+        self.assertEqual(value['firstCpuOver'],dict(before=1,drawWindow=1,present=1,within=3))
+        self.assertEqual(value['missing'],1)
+        groups = value['groups']
+        self.assertEqual(groups['sampled']['coveredMs']['median'],18)
+        self.assertEqual(groups['sampled']['gpuOver'],1)
+        self.assertEqual(groups['sampled']['cpuOver'],1)
+        self.assertEqual(groups['afterSampleSlot']['frames'],3)
+        self.assertEqual(groups['other']['frames'],1)
+        passes.update(supported=False,rows=[])
+        only = trial.phase_budget(rows,[1,2],passes)
+        self.assertEqual(list(only['groups']),['other'])
+        self.assertEqual(only['groups']['other']['frames'],2)

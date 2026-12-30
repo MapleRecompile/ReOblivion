@@ -90,6 +90,42 @@ def distribution(values):
                 p99=values[ceil(.99*len(values))-1],maximum=values[-1])
 
 
+def phase_budget(rows, ordinary, passes):
+    """Count first crossings of the serial CPU budget, independent of GPU time."""
+    coverage = {row[0]:row[7] for row in passes['rows']}
+    counts = dict(before=0,drawWindow=0,present=0,within=0)
+    groups = dict(sampled=[],afterSampleSlot=[],other=[])
+    missing = 0
+    for n in ordinary:
+        before,draw,present = rows[n-1][1::2]
+        total = before+draw+present
+        for stage,used in (('before',before),('drawWindow',before+draw),('present',total)):
+            if used*60>1_000_000:
+                counts[stage]+=1
+                break
+        else:
+            counts['within']+=1
+        # resolveQuerySet and the asynchronous readback are issued *after*
+        # the Present mark, so their setup can charge the next frame.
+        slot = (n-1)%passes['stride'] if passes['supported'] else None
+        if slot==0 and n not in coverage:
+            missing+=1
+            continue
+        group = 'sampled' if slot==0 else 'afterSampleSlot' if slot==1 else 'other'
+        groups[group].append((n,total))
+    result = {}
+    for name,values in groups.items():
+        if not values:
+            continue
+        item = dict(frames=len(values),cpuMs=distribution(t/1000 for _,t in values))
+        if name=='sampled':
+            item['coveredMs'] = distribution(coverage[n]/1e6 for n,_ in values)
+            item['gpuOver'] = sum(coverage[n]*60>1_000_000_000 for n,_ in values)
+            item['cpuOver'] = sum(t*60>1_000_000 for _,t in values)
+        result[name] = item
+    return dict(firstCpuOver=counts,groups=result,missing=missing)
+
+
 def summarize(data):
     samples = data['reload']['soak']
     check = pump_clock.wall_evidence(data,'object-list')
@@ -117,7 +153,8 @@ def summarize(data):
     peak = pump_clock.busiest(data)
     peak['renderUs'] = rows[peak['frame']-1]
     return dict(timing=check['timing'],ordinary=cpu['ordinary'],maxClockDifferenceUs=cpu['maxClockDifferenceUs'],
-                stagesMs=stats(ordinary),gpu=gpu,busy=passes['busy'],invalid=passes['invalid'],peak=peak)
+                stagesMs=stats(ordinary),budget=phase_budget(rows,ordinary,passes),
+                gpu=gpu,busy=passes['busy'],invalid=passes['invalid'],peak=peak)
 
 
 if __name__=='__main__':
