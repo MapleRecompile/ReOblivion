@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine,watchEngine,watchLeanEngine,bitmapEngine,bitmapLeanEngine,combinedEngine,combinedLeanEngine,combinedTransformEngine,combinedTransformLeanEngine,storePairLeanEngine,
-  listMissEngine,listMissLeanEngine,expectedEngineParent,isScanEngine}
+  listMissEngine,listMissLeanEngine,objectListEngine,objectListLeanEngine,expectedEngineParent,isScanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -150,8 +150,28 @@ test('list miss pins its late object and rejects mixed store pair metadata',()=>
   assert.throws(()=>dispatchObjects({...lean,wasm:{sha256:storePairLeanEngine}}),/postLink/);
 });
 
+test('object chain requires both the new driver and the existing list prefix',()=>{
+  const driver={source:'driver.cpp',sha256:'319730cb56a0251953ed2a6f8f7f74c1dcc0eed400655134c031b2afdc9d3ec1'};
+  const prefix={source:'prefix.cpp',sha256:'1809b1681c920fcf16aa8ce87ac24235c80540c0d58dcfb16fc8572ac279852e'};
+  const older={...driver,sha256:'0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40'};
+  const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:objectListEngine}};
+  const postLink={mode:'object-list-lean',base:objectListEngine,sites:12185};
+  const lean={...full,wasm:{sha256:objectListLeanEngine},postLink};
+  for(const build of [full,lean]) {
+    assert.ok(isScanEngine(build.wasm.sha256));
+    assert.deepEqual(dispatchObjects(build),[driver]);
+    for(const objects of [[older,prefix],[driver,{...prefix,sha256:driver.sha256}],[driver,driver,prefix]])
+      assert.throws(()=>dispatchObjects({...build,objects}));
+  }
+  for(const bad of [{base:listMissEngine},{mode:'list-miss-lean'},{sites:12186}])
+    assert.throws(()=>dispatchObjects({...lean,postLink:{...postLink,...bad}}),/postLink/);
+  assert.throws(()=>dispatchObjects({...full,wasm:{sha256:listMissEngine}}));
+});
+
 test('compression anchors select the full parent for the exact paired engine only',()=>{
   const stack='d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e';
+  assert.equal(expectedEngineParent(objectListLeanEngine,stack),objectListEngine);
+  assert.throws(()=>expectedEngineParent(objectListLeanEngine,listMissEngine),/wrong previous/);
   assert.equal(expectedEngineParent(listMissLeanEngine,stack),listMissEngine);
   assert.equal(expectedEngineParent(storePairLeanEngine,stack),combinedTransformEngine);
   for (const sha of [listMissEngine,combinedTransformEngine,combinedTransformLeanEngine,leanEngine,stack])

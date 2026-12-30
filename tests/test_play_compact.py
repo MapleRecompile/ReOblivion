@@ -382,6 +382,41 @@ class CompactPlayer(unittest.TestCase):
             self.assertEqual(release.call_count,1)
             self.assertEqual(run.call_count,1)
 
+    def test_object_chain_uses_its_own_driver_with_list_prefix(self):
+        from tools.perf import compose_cold, list_miss, object_list, store_release
+        driver=dict(source='driver.cpp',sha256=object_list.DRIVER)
+        prefix=dict(source='prefix.cpp',sha256=list_miss.PREFIX)
+        original=dict(objects=[dict(source='driver.cpp',sha256='stack')])
+        trial=dict(latePrefix=True,objects=[driver,prefix],wasm=dict(path='oblivion.wasm',sha256=object_list.FULL))
+        with self.assertRaisesRegex(ValueError,'--object-chain requires'):
+            player.engine_hash(False,False,scan=True,combined_transform=True,lean_engine=True,store_pair=True,object_chain=True)
+        with self.assertRaisesRegex(ValueError,'cold spike driver'):
+            player.scan_objects(trial,combined_transform=True,list_miss=True)
+        old=dict(driver,sha256=compose_cold.COMBINED_TRANSFORM_DRIVER)
+        with self.assertRaisesRegex(ValueError,'cold spike driver'):
+            player.scan_objects(dict(trial,objects=[old,prefix]),combined_transform=True,list_miss=True,object_chain=True)
+        for extra in ([],['--build','saved']):
+            flags=['player','--lock-cache','--lean-engine','--combined-transform','--store-pair',
+                   '--list-miss','--object-chain',*extra]
+            with self.subTest(extra=extra),TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp).resolve()), \
+                    patch.object(player,'private_scripts',return_value='helper'),patch.object(player,'build_trial') as build, \
+                    patch.object(player,'measured',side_effect=[original,trial,{}]) as measure, \
+                    patch.object(store_release,'release') as release,patch.object(player.subprocess,'run') as run, \
+                    patch('sys.argv',flags):
+                (Path(tmp)/'build').mkdir()
+                player.main()
+                env=run.call_args.kwargs['env']
+                output=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                parent=Path('saved') if extra else output.parent/'candidate'
+                if extra:
+                    build.assert_not_called()
+                else:
+                    build.assert_called_once_with(parent,True,object_list.rewrite,late_prefix=True)
+                self.assertEqual(env['REOBLIVION_ENGINE_PARENT'],str(parent.resolve()))
+                release.assert_called_once_with(parent,output,list_miss=True,object_chain=True)
+                self.assertEqual(measure.call_args_list[1].args,(parent,object_list.FULL))
+                self.assertEqual(measure.call_args_list[2].args,(output,object_list.LEAN))
+
     def test_lean_cli_passes_the_selection_to_the_player(self):
         with patch('sys.argv',['player','--lock-cache','--lean-engine','--cold-spike']),patch.object(player,'player_env') as session, \
                 patch.object(player.subprocess,'run'):

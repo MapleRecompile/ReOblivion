@@ -12,8 +12,8 @@ from tools.perf.driver_sizes import sections
 LEAN = 'ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec'
 
 
-def lower(data, *, list_miss=False):
-    payloads, labels, bodies = pair.layout(data, list_miss=list_miss)
+def lower(data, *, list_miss=False, object_chain=False):
+    payloads, labels, bodies = pair.layout(data, list_miss=list_miss, object_chain=object_chain)
     chosen = pair.discover(labels, bodies)
     code = payloads[10]
     dest = bytearray()
@@ -38,20 +38,25 @@ def lower(data, *, list_miss=False):
     return result
 
 
-def release(build, output, *, list_miss=False):
+def release(build, output, *, list_miss=False, object_chain=False):
     from tools.perf.lean_engine import copy_release
     from tools.perf.play_compact import scan_objects
     require(not output.exists() and not output.is_symlink(), 'fresh lean output required')
     base, expected, mode = pair.BASE, LEAN, 'store-pair-lean'
-    if list_miss:
+    if object_chain:
+        require(list_miss, '--object-chain requires --list-miss')
+        from tools.perf.object_list import FULL, LEAN as OBJECT_LEAN
+        base, expected, mode = FULL, OBJECT_LEAN, 'object-list-lean'
+    elif list_miss:
         from tools.perf.list_miss import FULL, LEAN as LIST_LEAN
         base, expected, mode = FULL, LIST_LEAN, 'list-miss-lean'
     record = json.loads((build/'objects.json').read_bytes())
     require(record.get('wasm') == dict(path='oblivion.wasm', sha256=base)
             and 'postLink' not in record and record.get('latePrefix') is True,
             'expected full seven-path build')
-    scan_objects(record, combined_transform=True, list_miss=list_miss)
-    data = lower((build/'oblivion.wasm').read_bytes(), list_miss=list_miss)
+    options = dict(list_miss=list_miss, object_chain=object_chain)
+    scan_objects(record, combined_transform=True, **options)
+    data = lower((build/'oblivion.wasm').read_bytes(), **options)
     output.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp)/'candidate'
@@ -73,5 +78,6 @@ if __name__ == '__main__':
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--list-miss', action='store_true')
+    cli.add_argument('--object-chain', action='store_true')
     args = cli.parse_args()
-    print(json.dumps(release(args.build,args.output,list_miss=args.list_miss)))
+    print(json.dumps(release(args.build,args.output,list_miss=args.list_miss,object_chain=args.object_chain)))

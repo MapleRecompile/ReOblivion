@@ -17,10 +17,36 @@ class ObjectChain(unittest.TestCase):
         self.assertEqual(result.count('hot_004d8220(c);'), 3)
         self.assertIn('void stack('+body, result)
         self.assertEqual(result.count('object_runs+=object_enabled;'), 1)
+        release = object_chain.transform(source, release=True)
+        self.assertEqual(release.count('if (object_chain(c,left,prev)) return true;'), 2)
+        self.assertEqual(release.count('hot_004d8220(c);'), 3)
+        self.assertIn('void stack('+body, release)
+        self.assertIn('always_inline)) inline bool object_chain(', release)
+        for name in ('object_enabled', 'object_runs', 'object_calls', 'object_hits', 'route_select'):
+            self.assertNotIn(name, release)
         for bad in (source+label, source.replace(outer,'other('), result,
                     source.replace(inline,inline+label).replace(outer+body,outer+') {\n}')):
             with self.assertRaises(ValueError):
                 object_chain.transform(bad)
+            with self.assertRaises(ValueError):
+                object_chain.transform(bad, release=True)
+
+    def test_release_vs_list_engine(self):
+        from tools.perf import list_miss, object_list
+        def record(name):
+            data = json.loads((REPORT/f'object-list-{name}-{object_list.LEAN[:12]}-local.json').read_bytes())
+            self.assertEqual((data['baseline'], data['candidate']), (list_miss.LEAN, object_list.LEAN))
+            self.assertEqual(data['guestBytes'], 1 << 30)
+            return data
+        cases = record('cases')
+        self.assertTrue(cases['release'])
+        self.assertNotIn('hits', cases)
+        self.assertEqual((cases['checks'], cases['eligible'], cases['traps']), (2124, 261, 43))
+        entries = record('entries')
+        self.assertEqual((entries['checks'], entries['routes'], entries['traps']), (2968, 88, 2636))
+        self.assertEqual(sum(row['checks'] for row in entries['results']), 100360)
+        for row in entries['results']:
+            self.assertEqual(row['mismatches'], [])
 
     def report(self, kind):
         name = 'object-chain-'+kind+'-'+object_chain.CANDIDATE[:12]+'-local.json'

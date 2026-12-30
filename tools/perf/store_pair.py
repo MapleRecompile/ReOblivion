@@ -100,9 +100,13 @@ def splice(body, sites, calls, copies):
     return bytes(out)
 
 
-def layout(data, *, list_miss=False):
+def layout(data, *, list_miss=False, object_chain=False):
     expected = BASE
-    if list_miss:
+    if object_chain:
+        require(list_miss, 'object chain requires list miss')
+        from tools.perf.object_list import FULL
+        expected = FULL
+    elif list_miss:
         from tools.perf.list_miss import FULL
         expected = FULL
     require(sha256(data).hexdigest() == expected, 'expected full seven-path engine')

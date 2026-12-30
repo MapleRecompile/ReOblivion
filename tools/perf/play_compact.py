@@ -69,6 +69,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
         parser.add_argument('--list-miss',action='store_true',
                             help='fold failed list comparisons in the --store-pair build')
+        parser.add_argument('--object-chain',action='store_true',
+                            help='batch guarded object queries in the --list-miss build')
         parser.add_argument('--store-pair',action='store_true',
                             help='pair adjacent store guard checks in the private --combined-transform --lean-engine build')
         parser.add_argument('--merge-passes',action='store_true',
@@ -96,7 +98,8 @@ def add_modes(parser,*,allow_scan=False):
 
 def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
                 zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
-                store_pair=False,list_miss=False):
+                store_pair=False,list_miss=False,object_chain=False):
+    require(not object_chain or list_miss,'--object-chain requires --list-miss')
     require(not list_miss or store_pair,'--list-miss requires --store-pair')
     require(not store_pair or (combined_transform and lean_engine),
             '--store-pair requires --combined-transform and --lean-engine')
@@ -106,6 +109,9 @@ def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engi
         from tools.perf.compose_cold import COMBINED_TRANSFORM,LEAN_COMBINED_TRANSFORM
         require(scan and not (planes or zero_stos or frontier or watch_pair or bitmap_wrappers or combined),
                 '--combined-transform requires a compatible scan engine')
+        if object_chain:
+            from tools.perf.object_list import LEAN
+            return LEAN
         if list_miss:
             from tools.perf.list_miss import LEAN
             return LEAN
@@ -212,7 +218,8 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,list_miss=False):
+def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,list_miss=False,object_chain=False):
+    require(not object_chain or list_miss,'--object-chain requires --list-miss')
     require(not list_miss or combined_transform,'list prefix requires seven paths')
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
@@ -250,7 +257,10 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
             from tools.perf.combined import COMBINED,COMBINED_DRIVER,INLINE_DRIVER
             # The earlier full build is retained for offline stream comparisons.
             expected=COMBINED_DRIVER if trial.get('wasm',{}).get('sha256')==COMBINED else INLINE_DRIVER
-        if combined_transform:
+        if object_chain:
+            from tools.perf.object_list import DRIVER
+            expected=DRIVER
+        elif combined_transform:
             from tools.perf.compose_cold import COMBINED_TRANSFORM_DRIVER
             expected=COMBINED_TRANSFORM_DRIVER
         require(drivers==[expected],'unexpected cold spike driver')
@@ -262,7 +272,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,
                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
-               store_pair=False,list_miss=False,reduced_graphics=False,short_distance=False,
+               store_pair=False,list_miss=False,object_chain=False,reduced_graphics=False,short_distance=False,
                background_pathing=False,reduced_lighting=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
@@ -271,11 +281,15 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
     cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers or combined or combined_transform
     variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier,watch_pair=watch_pair,
                  bitmap_wrappers=bitmap_wrappers,combined=combined,combined_transform=combined_transform)
-    expected=engine_hash(virtual,lookup,setters,scan,lean_engine=lean_engine,store_pair=store_pair,list_miss=list_miss,**variant)
+    expected=engine_hash(virtual,lookup,setters,scan,lean_engine=lean_engine,store_pair=store_pair,list_miss=list_miss,object_chain=object_chain,**variant)
     # Reused builds must be the original full engine before any private post-link step.
     digest=engine_hash(virtual,lookup,setters,scan,**variant) if lean_engine else expected
     if list_miss:
-        from tools.perf.list_miss import FULL
+        if object_chain:
+            from tools.perf.object_list import FULL
+            variant['object_chain']=True
+        else:
+            from tools.perf.list_miss import FULL
         digest=FULL
         variant['list_miss']=True
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
@@ -283,12 +297,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode=('list-miss' if list_miss else 'combined-transform' if combined_transform else 'combined' if combined else 'bitmap-wrappers' if bitmap_wrappers else 'frontier' if frontier else 'zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
+            mode=('object-chain' if object_chain else 'list-miss' if list_miss else 'combined-transform' if combined_transform else 'combined' if combined else 'bitmap-wrappers' if bitmap_wrappers else 'frontier' if frontier else 'zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
                   'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact')
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
             if planes:
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
+            elif object_chain:
+                from tools.perf.object_list import rewrite as generate
             elif list_miss:
                 from tools.perf.list_miss import rewrite as generate
             elif combined_transform:
@@ -336,7 +352,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
             output=Path(folder)/'lean'
             if store_pair:
                 from tools.perf.store_release import release
-                if list_miss:
+                if object_chain:
+                    release(build,output,list_miss=True,object_chain=True)
+                elif list_miss:
                     release(build,output,list_miss=True)
                 else:
                     release(build,output)
@@ -409,7 +427,7 @@ def main():
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
-                    bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,
+                    bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
                     reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
         profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'

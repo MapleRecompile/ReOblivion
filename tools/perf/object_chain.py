@@ -21,7 +21,7 @@ extern "C" unsigned route_count() { return object_runs; }
 """
 
 
-def transform(driver):
+def transform(driver, *, release=False):
     inline = 'static __attribute__((always_inline)) bool inline_zone_004d8200('
     outer = '__attribute__((noinline)) bool arena_zone_004d8200('
     marker = '    L_004d8220:\n        hot_004d8220(c);'
@@ -42,7 +42,18 @@ def transform(driver):
         hot_004d8220(c);"""
     # Do not alter the inactive stack-only definition, which shares its label.
     pos = driver.index(inline)
-    code = driver[:pos] + INC.read_text()+'\n'+driver[pos:].replace(marker, hook)
+    helper = INC.read_text()
+    if release:
+        # Adding a function here renumbers the cold calls in the streamed module.
+        marker_decl = 'static __attribute__((noinline)) bool object_chain('
+        require(helper.count(marker_decl) == 1, 'unexpected object helper')
+        helper = helper.replace(marker_decl, 'static __attribute__((always_inline)) inline bool object_chain(')
+        hook = """    L_004d8220:
+        if (object_chain(c,left,prev)) return true;
+        hot_004d8220(c);"""
+    code = driver[:pos] + helper+'\n'+driver[pos:].replace(marker, hook)
+    if release:
+        return code
     return CONTROL + code.replace(kernel, kernel+'\n    object_runs+=object_enabled;')
 
 

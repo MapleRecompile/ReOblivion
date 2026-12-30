@@ -9,11 +9,11 @@ from unittest.mock import patch
 from tools import accept_exterior
 from tools.analyze.pe import require
 from tools.perf import (approach, camera_match, combined, frame_budget, lean_engine, list_miss, lock_cache,
-                        path_resume, path_trial, stability, store_release, view_trial)
+                        object_list, path_resume, path_trial, stability, store_release, view_trial)
 
 ENGINES = {'cold': lean_engine.LEAN_COLD, 'inline': combined.LEAN_INLINE, 'compose': lean_engine.LEAN_COMPOSE,
            'combined-transform': lean_engine.LEAN_COMBINED_TRANSFORM, 'store-pair': store_release.LEAN,
-           'list-miss': list_miss.LEAN}
+           'list-miss': list_miss.LEAN, 'object-list': object_list.LEAN}
 
 
 def freeze(routes, pinned=None):

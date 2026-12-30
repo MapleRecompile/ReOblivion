@@ -15,6 +15,8 @@ export const combinedTransformLeanEngine='16ad377fe41f76c44b1c058460a4b9c825402f
 export const storePairLeanEngine='ae8bf5ca791f347f332d06c665018f8b0c40697c4c6d7a489eec2db1194cd1ec';
 export const listMissEngine='de112dd2c70560930a4a346a7aeec2e42dbb77e219b0a0ace27436eec7a7ecb2';
 export const listMissLeanEngine='7059923b76d058f8fa73e5332d563f3b846a0f933e3f58558b85e2a1900cd7b0';
+export const objectListEngine='14650ca66371848843eaf97df63f43a1711ed60843e5f1ae7d63039988e3bca2';
+export const objectListLeanEngine='f7d07887f5632003cd21a9aa877a6ae6a9eae03feed7c7a3199bbda5395b8106';
 export const combinedEngine='e8b7a1af0eedbc8db0dab04f6e8f39ef5933a55793918648cc9a34be3274554c';
 export const combinedLeanEngine='7a071cbb656db39a6c135d8e68bd4eced77abda46513c26f823326f2bbfe839c';
 export const bitmapEngine='f8a55c0d7ca5062d56e0a34daee9243d751621da7f606607d0a0d72213c7a8ce';
@@ -27,17 +29,20 @@ const coldPrefix='a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea
 const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine],[zeroLeanEngine,zeroEngine],[frontierLeanEngine,frontierEngine],[watchLeanEngine,watchEngine],
   [bitmapLeanEngine,bitmapEngine],[combinedLeanEngine,combinedEngine],
   [combinedTransformLeanEngine,combinedTransformEngine],[storePairLeanEngine,combinedTransformEngine],
-  [listMissLeanEngine,listMissEngine]]);
-const pairedModes=new Map([[storePairLeanEngine,'store-pair-lean'],[listMissLeanEngine,'list-miss-lean']]);
+  [listMissLeanEngine,listMissEngine],[objectListLeanEngine,objectListEngine]]);
+const pairedModes=new Map([[storePairLeanEngine,'store-pair-lean'],[listMissLeanEngine,'list-miss-lean'],
+  [objectListLeanEngine,'object-list-lean']]);
 // The frontier variant changes the late object only. Zero STOS changes only the driver.
 const coldDriver='42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8';
 const transformDriver='0ba1c16377815aa0d54939f69a05fe5d5ced38fc5cddf968905d970a2790bf40';
+const listPrefix='1809b1681c920fcf16aa8ce87ac24235c80540c0d58dcfb16fc8572ac279852e';
 const scans=new Map([
   [scanEngine,{prefix:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'}],
   [coldEngine,{prefix:coldPrefix,driver:coldDriver}],
   [watchEngine,{prefix:coldPrefix,driver:coldDriver}],
   [combinedTransformEngine,{prefix:coldPrefix,driver:transformDriver}],
-  [listMissEngine,{prefix:'1809b1681c920fcf16aa8ce87ac24235c80540c0d58dcfb16fc8572ac279852e',driver:transformDriver}],
+  [listMissEngine,{prefix:listPrefix,driver:transformDriver}],
+  [objectListEngine,{prefix:listPrefix,driver:'319730cb56a0251953ed2a6f8f7f74c1dcc0eed400655134c031b2afdc9d3ec1'}],
   [combinedEngine,{prefix:coldPrefix,driver:'9472f99aa794a91483f3f2555ed6a368e005c685a13c1948cd256380a668ea97'}],
   [bitmapEngine,{prefix:coldPrefix,driver:'71ba1ded953fb31fb6b6ed1b0e3e48a8b9308069bbdcb10f526fd346fa2f1851'}],
   [frontierEngine,{prefix:'10fe775c7a92d4feda518e149ed401faca5ad621f04ee86bed3a8511b6019f5b',driver:coldDriver}],
@@ -51,7 +56,7 @@ export function isScanEngine(sha) {
 // Only paired builds use two generations of local compression anchors.
 export function expectedEngineParent(sha,previous) {
   if (!previous || !pairedModes.has(sha)) throw Error('unexpected engine parent');
-  if (sha===listMissLeanEngine && previous!==measured['stack-single'])
+  if ((sha===listMissLeanEngine || sha===objectListLeanEngine) && previous!==measured['stack-single'])
     throw Error('wrong previous list engine');
   return bases.get(sha);
 }

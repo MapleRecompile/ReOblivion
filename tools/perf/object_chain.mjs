@@ -1,14 +1,24 @@
 // Compare a bounded 004d8220 visit in two complete engines, including split budgets.
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
-import {combinedTransformEngine} from './reference_build.mjs';
+import * as builds from './reference_build.mjs';
 
-const [original,candidate,...extra]=process.argv.slice(2),self=candidate==='--self';
-assert.ok(original && candidate && !extra.length,'expected seven-full directory and trial directory or --self');
+const args=process.argv.slice(2),release=args.includes('--release');
+if(release)args.splice(args.indexOf('--release'),1);
+const [original,candidate,...extra]=args,self=candidate==='--self';
+assert.ok(original && candidate && !extra.length && !args.includes('--release') && !(release && self),
+          'expected baseline directory and trial directory [--release], or baseline directory and --self');
 const ref=await load(original);
-assert.equal(ref.hash,combinedTransformEngine);
+assert.equal(ref.hash,release?builds.listMissLeanEngine:builds.combinedTransformEngine);
 const trial=await load(self?original:candidate);
-if(!self) {
+if(release) {
+  assert.equal(trial.hash,builds.objectListLeanEngine);
+  assert.notEqual(ref.hash,trial.hash);
+  assert.deepEqual(Object.keys(ref.w).sort(),Object.keys(trial.w).sort());
+  for(const w of [ref.w,trial.w])
+    for(const name of ['route_select','route_count','object_select','object_count','object_attempts'])
+      assert.equal(w[name],undefined,'unexpected release export '+name);
+} else if(!self) {
   assert.equal(trial.hash,'2efa4d6e403809ba20615e6a9aa1018c9f51a0df8ef455c819caa2d6f75cada0');
   assert.equal(typeof trial.w.object_select,'function');
   assert.equal(typeof trial.w.object_count,'function');
@@ -16,8 +26,9 @@ if(!self) {
 const base=0x9000000,entry=0x4d8220,sentinel=0x20000,bad=0x60000000;
 const caller=0x4c553e,resume=0x4c5548;
 const first=0x41fca0,second=0x4ce760;
-const summary={baseline:ref.hash,candidate:trial.hash,self,checks:0,enabledChecks:0,
-  visits:0,callerVisits:0,callerHits:0,unsplitCallerHits:0,eligible:0,hits:0,attempts:0,traps:0,aliases:0,guestBytes:ref.w.capacity()};
+const summary={baseline:ref.hash,candidate:trial.hash,self,checks:0,
+  ...(release?{release:true}:{enabledChecks:0,callerHits:0,unsplitCallerHits:0,hits:0,attempts:0}),
+  visits:0,callerVisits:0,eligible:0,traps:0,aliases:0,guestBytes:ref.w.capacity()};
 
 function setup(w) {
   w.initialize_sections();
@@ -114,7 +125,7 @@ function setup(w) {
   return {init,run,checkCall,checkReturn,guest};
 }
 const old=setup(ref.w),fast=setup(trial.w);
-const count=()=>self?0:trial.w.object_count()>>>0;
+const count=()=>self || release?0:trial.w.object_count()>>>0;
 const initial=count();
 // Four prefix blocks, three for the virtual getter and test, three to
 // reach the wrapper, seven for the absent bit and two for the epilogue.
@@ -124,9 +135,9 @@ const cost=({a=0x22,b=0x31,depth=3})=>19+depth+(a>0x22)+(b>0x33);
 function compare(input,budgets,{eligible=false,trap,pc}={}) {
   const {via=false,slot=entry,done=false}=input;
   const start=+via,end=start+cost(input);
-  for(const enabled of [0,1]) {
+  for(const enabled of release?[1]:[0,1]) {
     // The first eligible visit also verifies that the default is off.
-    if(!self && summary.visits)trial.w.object_select(enabled);
+    if(!release && !self && summary.visits)trial.w.object_select(enabled);
     const state=old.init(input);
     fast.init(input);
     let result,paid=0;
@@ -143,15 +154,17 @@ function compare(input,budgets,{eligible=false,trap,pc}={}) {
       }
       const attempt=(!via || slot===entry) && paid<=start && paid+n>start;
       const hit=eligible && attempt && paid+n>=end;
-      assert.equal(delta,+(!self && enabled && hit),key+' step '+i+' hit');
-      summary.attempts+=+(enabled && attempt);
-      if(via)summary.callerHits+=delta;
-      if(via && paid===0)summary.unsplitCallerHits+=delta;
-      if(!self)assert.equal(trial.w.object_attempts(),summary.attempts,key+' step '+i+' attempts');
-      summary.hits+=delta;
+      if(!release) {
+        summary.enabledChecks+=enabled;
+        assert.equal(delta,+(!self && enabled && hit),key+' step '+i+' hit');
+        summary.attempts+=+(enabled && attempt);
+        if(via)summary.callerHits+=delta;
+        if(via && paid===0)summary.unsplitCallerHits+=delta;
+        if(!self)assert.equal(trial.w.object_attempts(),summary.attempts,key+' step '+i+' attempts');
+        summary.hits+=delta;
+      }
       summary.eligible+=+(enabled && hit);
       summary.checks++;
-      summary.enabledChecks+=enabled;
       if(typeof result.reason==='string') {
         assert.ok(trap && i===budgets.length-1,key);
         assert.match(result.reason,trap,key);
@@ -231,8 +244,8 @@ for(const trap of ['form','group','slots','node'])
 for(const trap of ['sp','obj','form','vt','group','slots','node'])
   compare({trap},[24],{trap:/out of bounds/});
 for(let watch=1;watch<=32;watch++)compare({watch,dirty:true},[24],{trap:/unreachable/});
-assert.equal((count()-initial)>>>0,summary.hits);
-if(!self) {
+if(!release)assert.equal((count()-initial)>>>0,summary.hits);
+if(!release && !self) {
   assert.equal(trial.w.route_count(),summary.enabledChecks);
   assert.equal(trial.w.object_attempts(),summary.attempts);
 }
