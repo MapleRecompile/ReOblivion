@@ -220,3 +220,15 @@ test('packed words, viewport and alpha remain within a nonzero target offset',()
   assert.deepEqual(out.slice(0,16),bank.F.slice(0,16));
   assert.ok(storage.slice(0,16).every(x=>x===0xde) && storage.slice(48).every(x=>x===0xde));
 });
+
+test('single-register copies preserve raw bytes at unaligned offsets and across overlap',()=>{
+  const reflection={kind:'pixel',floatRegionBytes:0,intRegionBytes:16,boolRegionBytes:16,
+    uniformBytes:32,floatDefaults:[],intDefaults:[],boolDefaults:[]};
+  for (const offset of [0,1,4]) {
+    const data=Uint8Array.from({length:48},(_,i)=>255-i);
+    const bank={F:new Uint8Array(0),I:data.subarray(offset,offset+16),B:data.subarray(24,40)};
+    const target=offset===0?data.subarray(4,36):new Uint8Array(32);
+    const expected=Uint8Array.of(...bank.I,...bank.B);
+    assert.deepEqual(packConstants(target,reflection,bank),expected);
+  }
+});

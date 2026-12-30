@@ -27,9 +27,26 @@ function attributeLayout(elements,streams,inputs,packed) {
 function packingViews(target) {
   const {buffer,byteOffset,byteLength}=target;
   return {target,source:null,prefix:null,
-    sourceI:null,prefixI:null,sourceB:null,prefixB:null,
+    wordsI:null,wordsB:null,sourceI:null,prefixI:null,sourceB:null,prefixB:null,
     words:new Uint32Array(buffer,byteOffset,byteLength/4),
     floats:new Float32Array(buffer,byteOffset,byteLength/4)};
+}
+
+// Both register regions are typically 16 bytes. Read fresh words on every
+// draw. Leave unaligned, shared and overlapping byte copies to TypedArray.set.
+function registerWords(prefix,target) {
+  return prefix instanceof Uint8Array && prefix.length===16 && prefix.byteOffset%4===0 &&
+    prefix.buffer instanceof ArrayBuffer && prefix.buffer!==target.buffer ? new Uint32Array(prefix.buffer,prefix.byteOffset,4) : null;
+}
+
+function copyRegister(target,words,at,prefix,source) {
+  if (source && at%4===0 && at>=0 && at+16<=target.length) {
+    const p=at/4;
+    words[p]=source[0];
+    words[p+1]=source[1];
+    words[p+2]=source[2];
+    words[p+3]=source[3];
+  } else target.set(prefix,at);
 }
 
 export function packConstants(target,reflection,bank,width,height,alphaTest,images) {
@@ -63,15 +80,17 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
     if (views.sourceI!==bank.I || views.prefixI.length!==i) {
       views.prefixI=bank.I.subarray(0,i);
       views.sourceI=bank.I;
+      views.wordsI=registerWords(views.prefixI,target);
     }
-    target.set(views.prefixI,f);
+    copyRegister(target,words,f,views.prefixI,views.wordsI);
   }
   if (b) {
     if (views.sourceB!==bank.B || views.prefixB.length!==b) {
       views.prefixB=bank.B.subarray(0,b);
       views.sourceB=bank.B;
+      views.wordsB=registerWords(views.prefixB,target);
     }
-    target.set(views.prefixB,f+i);
+    copyRegister(target,words,f+i,views.prefixB,views.wordsB);
   }
   for (const d of reflection.floatDefaults) {
     // The translator produces four-number arrays for DEF. Keep typed
