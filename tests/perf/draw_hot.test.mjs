@@ -79,16 +79,18 @@ async function replay(t,patched,merge) {
     packet.constants.ps.F[0]=i;
     draw();
   }
-  const resolved=patched?2:18;
-  assert.equal(probe.views,resolved);
-  assert.equal(probe.samples,resolved);
-  assert.equal(probe.lookups,resolved);
+  // Both branches now reuse repeated 2D views. Only the trial also
+  // bypasses sampler resolution and caches cube views.
+  const samples=patched?2:18;
+  assert.equal(probe.views,2);
+  assert.equal(probe.samples,samples);
+  assert.equal(probe.lookups,2);
   first.image.lod++;
   draw();
-  assert.equal(probe.samples,resolved+(patched?0:2));
+  assert.equal(probe.samples,samples+(patched?0:2));
   first.min=1;
   draw();
-  assert.equal(probe.views,resolved+(patched?1:4));
+  assert.equal(probe.views,3);
   for (const change of [{mag:1},{mip:1},{mip:0},{u:'clamp-to-edge'},{v:'mirror-repeat'},{u:'other'}]) {
     Object.assign(first,change);
     draw();
@@ -114,13 +116,21 @@ async function replay(t,patched,merge) {
   const beforeCube=probe.lookups;
   draw();
   draw();
-  assert.equal(probe.lookups-beforeCube,patched?1:4);
+  assert.equal(probe.lookups-beforeCube,patched?1:2);
   first.image.layout.cube=false;
   assert.throws(draw,/invalid bound cube/);
   first.image.layout.cube=true;
   draw();
+  const prior=probe.lookups;
   probe.renderer.endPass();
   draw();
+  // Only a submission drops both slot views. Merged passes reuse 2D
+  // bindings, and the trial also reuses the validated cube binding.
+  assert.equal(probe.lookups-prior,merge?(patched?0:1):2);
+  flush();
+  const submitted=probe.lookups;
+  draw();
+  assert.equal(probe.lookups-submitted,2);
   flush();
 
   // Resource registration is independent of the view and the bind group.

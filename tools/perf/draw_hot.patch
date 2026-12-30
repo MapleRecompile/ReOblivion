@@ -1,7 +1,7 @@
 diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
 --- a/web/gpu/programmable.mjs
 +++ b/web/gpu/programmable.mjs
-@@ -326,6 +326,9 @@
+@@ -348,6 +348,9 @@
    const aligned=n=>Math.ceil(n/alignment)*alignment;
    let cursor=0,uploaded=0,enc,open;
    const used=new Set();
@@ -11,7 +11,7 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
    // The GPU buffers are shared by all pipelines, so a per-pipeline
    // dirty flag would reuse stale values on an A -> B -> A switch.
    // In batch mode the last snapshot already lives in staging. Writes
-@@ -364,6 +367,9 @@
+@@ -404,6 +407,9 @@
      if (batch) stats.submissions++;
      enc=open=undefined;
      used.clear();
@@ -21,7 +21,7 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
    }
    function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
      const ref=stage.result.reflection;
-@@ -576,12 +582,37 @@
+@@ -646,34 +652,48 @@
      // The last group is the common case. Revisit the cache only if one of
      // the views (including mip range) or sampler descriptors changed.
      const entries=row.entries;
@@ -29,9 +29,7 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
 +    let pos=2,index=0;
      for (const item of packet.images) {
 -      const {image,s,mip}=item;
--      const texture=s.type==='cube'?cubeView(image,!mip):
--        image===null?blackView('2d'):view(image.texture,image.lod,!mip);
--      const sampler=sample(item);
+-      let texture;
 +      const {image,s,mip,u,v,min,mag}=item;
 +      const slot=hot[index++]??={};
 +      const cube=s.type==='cube',single=!mip;
@@ -61,10 +59,42 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
 +        slot.mip=mip;
 +        slot.sampler=sampler;
 +      }
-       // Keep the raw resource alive even if two textures resolve to the
-       // same view, or a later draw reuses a mutated image wrapper.
++      // Both trial branches share the encoder's resource tracking.
++      // Invalidate the baseline view on a handle change, even when two
++      // textures resolve to the same view or the trial changes mid-pass.
        if (batch && image?.texture) {
-@@ -678,6 +709,7 @@
+-        // Repeated 2D bindings can bypass both texture and mip maps. The
+-        // raw handle is also the hazard key. Snapshot the descriptor by
+-        // value because the guest can mutate its image wrapper in place.
+-        const slot=(pos-2)>>>1,resource=image.texture;
+-        const cached=sampled[slot]??={resource:null,view:null,key:0};
+-        if (cached.resource!==resource) {
+-          registerResource(resource);
+-          cached.resource=resource;
++        const cached=sampled[index-1]??={resource:null,view:null,key:0};
++        if (cached.resource!==source) {
++          registerResource(source);
++          cached.resource=source;
+           cached.view=null;
+         }
+-        if (s.type==='cube') {
+-          texture=cubeView(image,!mip);
+-        } else {
+-          const key=2*image.lod+(mip?0:1);
+-          if (!cached.view || cached.key!==key) {
+-            cached.view=view(resource,image.lod,!mip);
+-            cached.key=key;
+-          }
+-          texture=cached.view;
+-        }
+-      } else texture=s.type==='cube'?cubeView(image,!mip):
+-        image===null?blackView('2d'):view(image.texture,image.lod,!mip);
+-      const sampler=sample(item);
++      }
+       // createBindGroup consumes its descriptor immediately. Reuse only
+       // these two entries, replacing both references on a material change.
+       const current=entries[pos],filtering=entries[pos+1];
+@@ -774,6 +794,7 @@
      flush();
      for (const row of black.values()) row.texture.destroy();
      black.clear();
