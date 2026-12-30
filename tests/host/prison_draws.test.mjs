@@ -475,7 +475,11 @@ test('two skinned draws with different material constants cannot seed a replay',
 
 test('geometry continuations respect bound overrides and restore owned prison methods',()=>{
   const {scene,write,get,cpu}=fixture();
-  const slots=[[0xa3b670,0x7088c0,0x400188],[0xa38798,0x6dff70,0x40018c]];
+  const slots=[[0xa3b670,0x7088c0,0x400188],[0xa38798,0x6dff70,0x40018c],
+    [0xa59734,0x870df0,0x400198]];
+  for (const vt of [0xa58594,0xa5a69c,0xa58d98]) {
+    slots.push([vt+4,0x4f1fe0,0x40016c],[vt+8,0x494390,0x400194]);
+  }
   for (const vt of [0xa3e100,0xa3e830]) {
     slots.push([vt+0x74,0x706ab0,0x400170],[vt+0x78,0x741880,0x400168]);
   }
@@ -755,6 +759,53 @@ test('shadow generation requires the depth pass call site and a live target for 
     if (i===4) {
       assert.equal(packets.at(-1).color,packet.color);
       assert.equal(packets.at(-1).constants.ps.F[8],i);
+    }
+  }
+});
+
+test('independent skin roots recompute local camera, point lights and bones on the first pass',()=>{
+  const {scene,write,draw,packet,packets,rt}=fixture();
+  const data=0x23000,info=0x24000,parts=0x25000,root=0x26000,bones=0x27000;
+  const part=0x28000,order=0x29000,records=0x30000,bone=0x31000,other=0x32000;
+  const f=new Float32Array(rt.guest.buffer),values=new Float32Array(packet.constants.vs.F.buffer);
+  const pose=[1,0,0,0,1,0,0,0,1,0,0,0,1];
+  for (const [obj,instance,parent] of [[a,0x21000,root],[b,0x22000,other]]) {
+    write(obj+0x208,data);write(obj+0x20c,instance);
+    write(instance,0xa2499c);write(instance+8,info);write(instance+12,parts);
+    write(instance+16,parent);write(instance+20,bones);write(instance+28,1);
+    write(instance+36,3);write(instance+40,0x35000);
+  }
+  write(data,0xa3f038);write(data+44,0x40000001);
+  write(info+64,1);write(info+68,records);
+  write(parts,0xa417e8);write(parts+8,1);write(parts+12,part);
+  write(part,0xa417e4);write(part+4,order);write(part+32,1);write(bones,bone);
+  for (const p of [info+12,records,a+332,b+332,root+332,other+332,bone+332]) f.set(pose,p/4);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,
+         1,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0],(renderer+0x980)/4);
+  f[0xb523a0/4]=1;
+  write(light+256,0x33000);write(light+260,0x34000);
+  f[0x33000/4+92]=20;f[0x34000/4+92]=30;
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  const lights=[1,light,light+4];
+  for (let i=1;i<=6;i++) {
+    scene.present();
+    f[b/4+92]=i;f[bone/4+92]=i;
+    values.fill(0);
+    values[80]=i+10;
+    packet.constants.ps.F[48]=i+20;
+    assert.equal(draw(a,101,lights),false);
+    values.set([1,0,0,i,0,1,0,0,0,0,1,0,0,0,1,0],4);
+    values[52]=-1;values[68]=20-i;values[72]=30-i;values[100]=-i;
+    values.set([1,0,0,i,0,1,0,0,0,0,1,0],168);
+    if (i===5) f[0xb523a0/4]=0;
+    if (i===6) {
+      f[0xb523a0/4]=1;
+      write(0x22000+16,0);
+    }
+    assert.equal(draw(b,101,lights),i===4);
+    if (i===4) {
+      const {vs,ps}=packets.at(-1).constants,v=new Float32Array(vs.F.buffer);
+      assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,26,14,-4,4,24]);
     }
   }
 });

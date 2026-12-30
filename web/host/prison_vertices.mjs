@@ -53,7 +53,23 @@ export function prisonVertices({get,valid,mem}) {
       // The remap indexes tightly packed vectors with a uint16,
       // whereas the linear path can have a padded source stride.
       const base=src/4;
-      for (let i=0;i<n;i++,out+=advance) {
+      // The facial meshes use tightly packed float3 attributes, with a
+      // separate remap for skins. Keep both inner loops branch-free.
+      if (format===3 && map) {
+        for (let i=0;i<n;i++,out+=advance) {
+          const offset=base+u16[map/2+i]*3;
+          mem[out]=mem[offset];
+          mem[out+1]=mem[offset+1];
+          mem[out+2]=mem[offset+2];
+        }
+      } else if (format===3) {
+        const delta=stride/4;
+        for (let i=0,offset=base;i<n;i++,out+=advance,offset+=delta) {
+          mem[out]=mem[offset];
+          mem[out+1]=mem[offset+1];
+          mem[out+2]=mem[offset+2];
+        }
+      } else for (let i=0;i<n;i++,out+=advance) {
         const offset=base+(map?u16[map/2+i]*format:i*(stride/4));
         mem[out]=mem[offset];
         if (format>1) mem[out+1]=mem[offset+1];

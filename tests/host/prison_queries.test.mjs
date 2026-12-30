@@ -143,3 +143,26 @@ test('light list retains its cursor for unmatched frames and unsafe references',
     assert.equal(cpu[5],list);
   }
 });
+
+test('material lookup needs both base classes and a live property before skipping temporary references',()=>{
+  const {cpu,get,put,material}=fixture();
+  const property=0x16000;
+  cpu[6]=node;put(node,0xa59730);put(obj,0xa3e100);
+  put(sp,0x850796);put(sp+8,0x86a89e);put(sp+56,0x98edf8);put(sp+64,0x86abab);
+  for (const offset of [4,12,68]) put(sp+offset,obj);
+  put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);
+  put(obj+0x210,node);put(obj+0x200,property);put(property+24,0x12345678);
+  put(0xb51740,0xae7224);
+  material(cpu);
+  assert.equal(cpu[4],sp);
+  put(0xae7228,0xae6f24);
+  material(cpu);
+  assert.equal(cpu[4],sp);
+  put(property+4,3);put(0xae7228,0xae7224);
+  material(cpu);
+  assert.deepEqual([cpu[4],get(sp+68),get(property+4)],[sp,obj,3]);
+  put(0xae7228,0xae6f24);
+  material(cpu);
+  assert.deepEqual([cpu[4],cpu[8],cpu[3],cpu[6],cpu[7]],[sp+16,0x86a92d,0x12345678,obj,property]);
+  assert.deepEqual([get(sp+32),get(sp+68),get(property+4)],[property,property,3]);
+});

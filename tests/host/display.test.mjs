@@ -365,3 +365,31 @@ test('retained face uploads are snapshotted and merged before each programmable 
   assert.equal(target.retainVertices(bytes).offset,0);
   target.close();
 });
+
+test('stream appends coalesce only adjacent snapshots and publish before reuse or submission',async t=>{
+  const {target,device,events,program,draw}=await fixture(t);
+  const vb=program.vertices=await ready(()=>target.createBuffer(false,128));
+  const other=await ready(()=>target.createBuffer(false,128));
+  const writes=[],notices=[];
+  target.beforeMutation=(buffer,upload,at,bytes)=>{if (upload) notices.push([buffer,at,bytes[0]]);};
+  device.queue.writeBuffer=(buffer,at,data,start=0,length=data.length)=>{
+    if (buffer===vb.buffer || buffer===other.buffer)
+      writes.push([buffer,at,events.length,data.slice(start,start+length)]);
+  };
+  await draw();
+  const data=new Uint8Array(16).fill(1);
+  vb.upload(32,data,true);
+  vb.upload(48,data.fill(2),true);
+  assert.deepEqual(writes,[]);
+  vb.upload(80,data.fill(3),true);
+  assert.deepEqual(writes,[[vb.buffer,32,0,new Uint8Array(32).fill(1).fill(2,16)]]);
+  other.upload(0,data.fill(4),true);
+  assert.deepEqual(writes[1],[vb.buffer,80,0,new Uint8Array(16).fill(3)]);
+  other.upload(0,data.fill(5));
+  assert.deepEqual(writes.slice(2),[4,5].map(n=>[other.buffer,0,0,new Uint8Array(16).fill(n)]));
+  vb.upload(96,data.fill(6),true);
+  target.present();
+  assert.deepEqual(writes[4],[vb.buffer,96,0,data]);
+  assert.deepEqual(notices.map(([,at,n])=>[at,n]),[[32,1],[48,2],[80,3],[0,4],[0,5],[96,6]]);
+  vb.destroy();other.destroy();target.close();
+});

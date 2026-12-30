@@ -58,6 +58,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   // referenced by an unsubmitted render pass.
   const flush=(resource,upload=false,offset,bytes)=>{
     if (resource) api.beforeMutation?.(resource,upload,offset,bytes);
+    if (!resource || pending===resource) uploadStream();
     programs?.flush(resource);
     fixed?.flush(resource);
   };
@@ -66,6 +67,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     fixed?.flush();
   };
   function setMergePasses(on) {
+    uploadStream();
     fixed?.flush();
     programs?.setMergePasses(on);
     mergePasses=!!on;
@@ -202,10 +204,32 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   // Present submits every reader before the next frame can reuse offset 0.
   const vertexLimit=Math.min(1024*1024,device.limits.maxBufferSize);
   let retained,staging,used=0,uploaded=0;
+  // Consecutive NOOVERWRITE locks on the same stream are disjoint.
+  // Snapshot the guest bytes at Unlock. A wrap, a different buffer or
+  // a submission must publish the old range before any new readers.
+  const streamLimit=128*1024;
+  let pending,stream,start=0,end=0;
+  function uploadStream() {
+    if (!pending) return;
+    device.queue.writeBuffer(pending,start,stream,0,end-start);
+    pending=undefined;
+  }
+  function appendStream(buffer,offset,data) {
+    if (pending && (buffer!==pending || offset!==end || end-start+data.length>stream.length))
+      uploadStream();
+    if (!pending) {
+      stream??=new Uint8Array(streamLimit);
+      pending=buffer;
+      start=end=offset;
+    }
+    stream.set(data,end-start);
+    end+=data.length;
+  }
   // Retained vertices are consumed only by programmable draws. Coalesce
   // adjacent ranges right before their encoder is submitted, including
   // submissions triggered internally by a full uniform arena.
   function uploadVertices() {
+    uploadStream();
     if (uploaded===used) return;
     device.queue.writeBuffer(retained,uploaded,staging,uploaded,used-uploaded);
     uploaded=used;
@@ -299,6 +323,13 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
           }
           if (append) api.beforeMutation?.(buffer,true,offset,data);
           else flush(buffer,true,offset,data);
+          if (!indices && append && batch && programs && mergePasses && api.beforeMutation &&
+              data instanceof Uint8Array && data.length && data.length<=streamLimit &&
+              !((offset|data.length)&3) && offset>=0 && offset+data.length<=size) {
+            appendStream(buffer,offset,data);
+            return;
+          }
+          if (pending===buffer) uploadStream();
           device.queue.writeBuffer(buffer,offset,data);
           if (mirror) {
             previous??=new Uint32Array(size/4);
@@ -334,11 +365,13 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     return row.gpu;
   }
   function drawIndexed(packet,query) {
+    uploadStream();
     programs?.flush();
     fixed??=fixedRenderer(device,{batch:batch && fixedBatch});
     return fixed.draw(packet.depth===false?current:attachments(packet.color),packet,query);
   }
   function close() {
+    uploadStream();
     fixed?.close();
     programs?.close();
     retained?.destroy();

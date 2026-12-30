@@ -1,3 +1,4 @@
+import {prisonLists,listSlots,takeMarker,dropMarker} from './prison_lists.mjs';
 import {prisonStates} from './prison_states.mjs';
 import {prisonVertices} from './prison_vertices.mjs';
 import {prisonQueries} from './prison_queries.mjs';
@@ -10,11 +11,11 @@ import {prisonDraws} from './prison_draws.mjs';
 // is outside translated code, so even older players stop there before
 // executing the method. Never change the on-disk image or the Wasm.
 const table=0xa36bf0,method=0x6cdf80,marker=0x400160;
-const passMarker=0x400164,boundMarker=0x400168,poolMarker=0x40016c,worldMarker=0x400170;
+const passMarker=0x400164,boundMarker=0x400168,worldMarker=0x400170;
 const recycleMarker=0x400174;
 const supportMarker=0x400180,lightMarker=0x400184;
 const cullMarker=0x400188,stateMarker=0x40018c;
-const sortMarker=0x400190;
+const sortMarker=0x400190,materialMarker=0x400198;
 const prisonSlots=[
   [0xa5d748,0x9343f0,sortMarker],
   [0xa5d818,0x9343f0,sortMarker],
@@ -31,7 +32,8 @@ const prisonSlots=[
   [0xa3e830+0x74,0x706ab0,worldMarker],
   [0xa3af90+0x74,0x706ab0,worldMarker],
   [0xa37430+0x80,0x6df840,recycleMarker],
-  [0xa58594+4,0x4f1fe0,poolMarker]
+  [0xa59734,0x870df0,materialMarker],
+  ...listSlots
 ];
 const slots=[table+0x160,table+0x164];
 // Observed opaque, lighting and depth passes in the opening cell.
@@ -62,6 +64,7 @@ export function characterDraws(w,rt,target) {
     if (!result && owner===prison) hud.record(p,query);
     return result;
   };
+  const lists=prisonLists({get,valid,mem});
   const bounds=prisonBounds({mem,get,valid});
   const vertices=prisonVertices({mem,get,valid});
   const states=prisonStates({mem,get,valid});
@@ -266,9 +269,16 @@ export function characterDraws(w,rt,target) {
         cpu[8]=0x859af0;
         current=undefined;
         prison.skipEmpty(cpu);
-      } else if (stop.pc===poolMarker) {
+      } else if (stop.pc===takeMarker) {
         cpu[8]=0x4f1fe0;
-        prison.append(cpu);
+        if (get(cpu[1])===0xa58594) prison.append(cpu);
+        if (cpu[8]===0x4f1fe0) lists.resume(cpu,false);
+      } else if (stop.pc===dropMarker) {
+        cpu[8]=0x494390;
+        lists.resume(cpu,true);
+      } else if (stop.pc===materialMarker) {
+        cpu[8]=0x870df0;
+        queries.material(cpu);
       } else if (stop.pc===supportMarker) {
         if (!queries.support(cpu)) cpu[8]=0x808880;
       } else if (stop.pc===lightMarker) {
@@ -343,5 +353,5 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),hud:hud.hits()})};
+  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),hud:hud.hits()})};
 }

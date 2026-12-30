@@ -159,5 +159,35 @@ export function prisonQueries({mem,get,valid}) {
     cpu[4]=sp+8;
     return true;
   }
-  return {light,support,cull};
+  // 0x86a870 checks the same material hierarchy twice, then obtains
+  // the same property twice via 0x405060. Both temporary references
+  // are released before the first virtual call on the shader.
+  function material(cpu) {
+    const sp=cpu[4],mat=cpu[1];
+    if (!valid(sp,72) || get(sp)!==0x850796 || get(sp+8)!==0x86a89e ||
+        get(sp+56)!==0x98edf8 || get(sp+64)!==0x86abab ||
+        !valid(mat,8) || get(mat)!==0xa59730 || cpu[6]!==mat || cpu[3] ||
+        get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0) return;
+    const obj=get(sp+4);
+    if (obj!==get(sp+12) || obj!==get(sp+68) || !valid(obj,0x214) ||
+        (get(obj)!==0xa3e100 && get(obj)!==0xa3e830) || get(obj+0x210)!==mat) return;
+    const property=get(obj+0x200);
+    if (!valid(property,28) || !get(property+4) || get(property+4)>=0x7fffffff) return;
+    let first=false,second=false,type=0xb5173c;
+    for (let n=0;n<16 && valid(type,8);n++,type=get(type+4)) {
+      if (type===0xae7224) first=true;
+      if (type===0xae6f24) second=true;
+      if (first && second) {
+        mem[sp/4+8]=mem[sp/4+17]=property;
+        cpu[6]=obj;
+        cpu[7]=property;
+        cpu[3]=get(property+24);
+        cpu[0]=get(property+4);
+        cpu[4]=sp+16;
+        cpu[8]=0x86a92d;
+        return;
+      }
+    }
+  }
+  return {light,support,cull,material};
 }

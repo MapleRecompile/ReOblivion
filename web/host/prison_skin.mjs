@@ -63,16 +63,29 @@ export function prisonSkin({get,valid,mem}) {
   // D3DXMatrixInverse. A transpose loses precision even on nominally
   // rigid skeletons. Use the same pivots and float stores as D3DX.
   const m=new Float32Array(32),invert=matrixInverter(new DataView(m.buffer));
-  function light(w,at,out,k) {
+  function prepare(w) {
     for (let i=0;i<3;i++) {
       for (let j=0;j<3;j++) m[4*i+j]=w[i+3*j];
       m[12+i]=w[9+i]+f[0xae8004/4+i];
     }
     m[15]=1;
-    if (!invert(64,0,0)) return false;
+    return !!invert(64,0,0);
+  }
+  function position(at,out,k) {
     const x=f[at],y=f[at+1],z=f[at+2],h=x*m[19]+y*m[23]+z*m[27]+m[31];
     for (let i=0;i<3;i++) out[k+i]=(x*m[16+i]+y*m[20+i]+z*m[24+i]+m[28+i])/h;
     return Number.isFinite(out[k]+out[k+1]+out[k+2]);
   }
-  return {fill,transform,light};
+  function light(w,at,out,k) {
+    return prepare(w) && position(at,out,k);
+  }
+  // Directional light in the opening cell points along +X. TES4
+  // transforms its negative normal and normalizes the stored float3.
+  function sun(out,k) {
+    const x=m[16],y=m[17],z=m[18],scale=-1/Math.sqrt(x*x+y*y+z*z);
+    if (!Number.isFinite(scale)) return false;
+    out[k]=x*scale;out[k+1]=y*scale;out[k+2]=z*scale;
+    return true;
+  }
+  return {fill,transform,light,prepare,position,sun};
 }
