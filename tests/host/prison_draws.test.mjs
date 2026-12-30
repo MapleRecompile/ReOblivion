@@ -5,7 +5,7 @@ import {characterDraws} from '../../web/host/character_draws.mjs';
 const renderer=0x10000,list=0x11000,player=0x12000,cell=0x13000,sp=0x14000;
 const a=0x16000,b=0x17000,c=0x18000,light=0x19000;
 const slot=0xa36bf0+0x164,method=0x6cdf80,marker=0x400160;
-function fixture() {
+function fixture(retainVertices) {
   const guest=new Uint8Array(0xc00000),view=new DataView(guest.buffer);
   const cpu=new Uint32Array(guest.buffer,0,9);
   const write=(p,v)=>view.setUint32(p,v,true),get=p=>view.getUint32(p,true);
@@ -14,7 +14,7 @@ function fixture() {
   write(0xab3104,1024);write(0xab3108,768);write(0xad94e4,1);
   write(0xae8000,renderer);write(renderer,0xa36bf0);write(slot,method);write(slot-4,method);
   write(sp+16,0x8581b8);write(sp+40,0x85a21b);write(sp+104,0x85c40f);
-  const packets=[],target={drawProgrammable(p){packets.push(p);return 0;}};
+  const packets=[],target={retainVertices,drawProgrammable(p){packets.push(p);return 0;}};
   const rt={guest,view,receiveInput(){}};
   const scene=characterDraws({memory:guest,regs:()=>0},rt,target);
   const bank=()=>({F:new Uint8Array(4096),I:new Uint8Array(16),B:new Uint8Array(16)});
@@ -30,7 +30,7 @@ function fixture() {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({96:80,98:80,105:80,260:16,374:112,375:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({96:80,98:80,101:80,105:80,260:16,263:16,374:112,375:112})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -318,8 +318,12 @@ test('skinned shadows share only a matching live projection and retain their own
 });
 
 test('streamed face passes follow the current vertex range and reject changed data or a color input',()=>{
-  for (const mode of ['same','color','uv','indices']) {
-    const {scene,write,draw,packet,packets,target}=fixture();
+  for (const mode of ['same','color','uv','indices','retained','full','range']) {
+    const saved={buffer:{},offset:144},copies=[];
+    const {scene,write,draw,packet,packets,target}=fixture(mode==='same'?undefined:bytes=>{
+      copies.push(bytes.slice());
+      if (mode!=='full') return saved;
+    });
     const data=0x25000;
     write(a+0x208,data);write(data,0xa3e8d8);write(data+8,4);write(data+44,0x80000001);
     const {vertices,indices,vs}=packet;
@@ -329,6 +333,8 @@ test('streamed face passes follow the current vertex range and reject changed da
     function upload(base,later) {
       packet.base=base;
       const vb=new Uint8Array(4*72),ib=new Uint8Array(8);
+      vb[0]=Math.floor(base/4)%10;
+      if (mode==='range' && vb[0]===5) ib[0]=4;
       if (later) {
         vb[24]=1;
         if (mode==='uv') vb[40]=1;
@@ -339,16 +345,25 @@ test('streamed face passes follow the current vertex range and reject changed da
     }
     for (let i=1;i<=6;i++) {
       scene.present();
-      vs.result.reflection.floatRegionBytes=304;
+      const extra=mode==='retained' || mode==='full';
+      vs.result.reflection.floatRegionBytes=extra?400:304;
       upload(i*4,false);
-      assert.equal(draw(a,96,[1,2,3]),false);
+      assert.equal(extra?draw(a,146,[1,2]):draw(a,96,[1,2,3]),false);
       if (i===5) target.beforeMutation(vertices.buffer,true,i*4*72+4,new Uint8Array(4));
       if (i===6) target.beforeMutation(indices.buffer,true,0,new Uint8Array(8).fill(1));
       vs.result.reflection.floatRegionBytes=64;
       upload(i*4+40,true);
       const hit=draw(a,260);
-      assert.equal(hit,i===4 && mode==='same',mode+' frame '+i);
-      if (hit) assert.equal(packets.at(-1).base,i*4);
+      const retained=i===5 && mode==='retained';
+      assert.equal(hit,retained || (i===4 && (extra || mode==='same' || mode==='range')),mode+' frame '+i);
+      if (hit) {
+        const q=packets.at(-1);
+        assert.equal(q.base,retained?0:i*4);
+        assert.equal(q.offset,retained?144:0);
+        assert.equal(q.vertices,retained?saved:vertices);
+      }
+      if (mode==='range') assert.equal(copies.length,0);
+      if (i===6 && extra) assert.deepEqual(copies.map(b=>b[0]),[5]);
     }
   }
 });
@@ -534,4 +549,95 @@ test('constant sorting hooks restore only the prison slots they own',()=>{
   scene.present();
   assert.equal(get(slot),method);
   assert.equal(get(0xa5d818),0x420000);
+});
+
+test('interleaved NPC shadows reuse only this frame’s projection for the matching light',()=>{
+  const {scene,draw,packet,packets}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=384;
+  const lights=[light,light+4,light+8];
+  for (let frame=1;frame<=5;frame++) {
+    scene.present();
+    const maps=lights.map(()=>({}));
+    for (const [i,l] of lights.entries()) {
+      packet.clipPlanes=new Float32Array(24).fill(frame+i);
+      packet.images=[{image:{texture:maps[i]}}];
+      packet.constants.vs.F[128]=frame+i;
+      packet.constants.ps.F[96]=frame+10+i;
+      assert.equal(draw(a,374,[l]),false);
+    }
+    for (const i of [1,0,2]) {
+      assert.equal(draw(b,374,[lights[i]]),frame>=4);
+      if (frame<4) continue;
+      const p=packets.at(-1);
+      assert.equal(p.images[0].image.texture,maps[i]);
+      assert.deepEqual([p.clipPlanes[0],p.constants.vs.F[128],p.constants.ps.F[96]],
+        [frame+i,frame+i,frame+10+i]);
+    }
+  }
+  scene.present();
+  draw(a,374,[light]);
+  assert.equal(draw(b,374,[light+4]),false);
+});
+
+test('rigid shadow receivers recompute a validated projection for a moving light',()=>{
+  const {scene,draw,packet,packets,write,rt}=fixture();
+  const put=(p,data)=>new Float32Array(rt.guest.buffer,p,data.length).set(data);
+  const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],lamp=0x1a000;
+  put(renderer+0x980,[...identity,2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0]);
+  put(b+0x14c,[1,0,0,0,1,0,0,0,1,10,20,30,1]);
+  put(light+16,identity);
+  write(light+0x100,lamp);put(lamp+0x170,[15,26,37]);
+  packet.vs.result.reflection.floatRegionBytes=384;
+  packet.clipPlanes=new Float32Array(24);
+  packet.images=[{image:{texture:{}}}];
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,20,0,3,0,60,0,0,4,115,0,0,1,30]);
+  v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],32);
+  v.set([5,6,7,100],64);
+  for (let i=0;i<3;i++) {
+    scene.present();draw(a,374,[light]);
+    assert.equal(draw(b,374,[light]),false);
+  }
+  put(lamp+0x170,[11,22,33]);put(light+16+48,[2,3,4]);
+  v[67]=101;
+  scene.present();draw(a,374,[light]);
+  assert.equal(draw(b,374,[light]),true);
+  const values=new Float32Array(packets.at(-1).constants.vs.F.buffer);
+  assert.deepEqual([...values.slice(32,48)],[1,0,0,12,0,1,0,23,0,0,1,34,0,0,0,1]);
+  assert.deepEqual([...values.slice(64,68)],[1,2,3,101]);
+  rt.guest[light+0xf5]=1;
+  scene.present();draw(a,374,[light]);
+  assert.equal(draw(b,374,[light]),false);
+});
+
+test('unequal skin partitions keep their draw counts and current shadow bindings',()=>{
+  const {scene,write,draw,packet,packets}=fixture();
+  write(a+0x20c,0x31000);write(b+0x20c,0x32000);
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  packet.primitives=9;
+  const second={...packet,primitives:5,vertices:{buffer:{}},indices:{buffer:{}},
+    constants:structuredClone(packet.constants)};
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    packet.clipPlanes=second.clipPlanes=undefined;
+    packet.images=second.images=[];
+    packet.constants.vs.F[672]=i;
+    second.constants.vs.F[672]=i+10;
+    second.primitives=i===5?6:5;
+    draw(b,101,[1,light,2],second);
+    second.primitives=5;
+    assert.equal(draw(b,263,[],second),i===4);
+    packet.images=second.images=[{image:{texture:{}}}];
+    packet.clipPlanes=second.clipPlanes=new Float32Array(24).fill(i);
+    draw(a,375,[light]);
+    assert.equal(draw(b,375,[light],second),i===4);
+    if (i===4) {
+      const pair=packets.slice(-2);
+      assert.deepEqual(pair.map(p=>[p.primitives,p.constants.vs.F[672]]),[[9,i],[5,i+10]]);
+      for (const p of pair) {
+        assert.equal(p.images,packet.images);
+        assert.equal(p.clipPlanes,packet.clipPlanes);
+      }
+    }
+  }
 });

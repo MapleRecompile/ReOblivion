@@ -300,3 +300,38 @@ test('identical full index writes keep pending draws and still notify the tracke
   assert.equal(writes,6);
   target.close();
 });
+
+test('retained vertex ranges never wrap until Present submits their readers',async t=>{
+  const {target,device}=await fixture(t);
+  const writes=[];
+  device.queue.writeBuffer=(buffer,offset,data)=>writes.push([buffer,offset,data]);
+  const bytes=new Uint8Array(72);
+  assert.equal(target.retainVertices(bytes),undefined);
+  await new Promise(resolve=>setImmediate(resolve));
+  const a=target.retainVertices(bytes),b=target.retainVertices(bytes);
+  assert.equal(a.buffer,b.buffer);
+  assert.deepEqual(writes,[[a.buffer,0,bytes],[a.buffer,72,bytes]]);
+  assert.equal(target.retainVertices(new Uint8Array(65536)),undefined);
+  assert.equal(target.retainVertices(new Uint8Array(3)),undefined);
+  assert.equal(writes.length,2);
+  target.present();
+  assert.deepEqual(target.retainVertices(bytes),a);
+  target.close();
+});
+
+test('retained geometry falls back after an allocation failure',async t=>{
+  const {target,device}=await fixture(t);
+  let scopes=0,attempts=0;
+  device.popErrorScope=async()=>++scopes===2?{message:'out of memory'}:null;
+  const allocate=device.createBuffer;
+  device.createBuffer=desc=>{attempts++;return allocate(desc);};
+  device.queue.writeBuffer=()=>assert.fail('unexpected upload');
+  const data=new Uint8Array(72);
+  assert.equal(target.retainVertices(data),undefined);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(target.retainVertices(data),undefined);
+  target.present();
+  assert.equal(target.retainVertices(data),undefined);
+  assert.equal(attempts,1);
+  target.close();
+});

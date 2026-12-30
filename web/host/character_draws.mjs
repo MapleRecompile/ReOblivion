@@ -77,7 +77,8 @@ export function characterDraws(w,rt,target) {
     }
     if (!install) installed.clear();
   }
-  const prison=prisonDraws({get,valid,mem,rt,snapshot,track,draw:p=>original.call(target,p)});
+  const prison=prisonDraws({get,valid,mem,rt,snapshot,track,retain:target.retainVertices,
+    draw:p=>original.call(target,p)});
   function invalidate() {
     prison.clear();hud.clear();
     rows.length=groups.length=index=created=0;

@@ -197,10 +197,33 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     device.queue.submit([encoder.finish()]);
     return 0;
   }
+  // The game's streaming vertex buffer wraps several times per frame
+  // with multiple actors. Append verified copies in disjoint ranges.
+  // Present submits every reader before the next frame can reuse offset 0.
+  const vertexLimit=Math.min(512*1024,device.limits.maxBufferSize);
+  let retained,used=0;
+  function retainVertices(data) {
+    if (!data.length || data.length%4 || used+data.length>vertexLimit) return;
+    if (retained===undefined) {
+      const buffer=acquire('retained',()=>device.createBuffer({
+        size:vertexLimit,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST
+      }));
+      // This optional path cannot suspend a guest draw. Until the error
+      // scopes resolve, or on allocation failure, use its normal upload.
+      if (buffer?.pending) return;
+      retained=buffer;
+    }
+    if (!retained) return;
+    const offset=used;
+    device.queue.writeBuffer(retained,offset,data);
+    used+=data.length;
+    return {buffer:retained,offset};
+  }
   function present() {
     flush();
     const encoder=device.createCommandEncoder();
     if (current.msaa) resolve(encoder,current.resolved);
+    used=0;
     const screen=context.getCurrentTexture();
     if (correct) gamma.draw(encoder,current,screen);
     else encoder.copyTextureToTexture({texture:current.color},{texture:screen},
@@ -303,6 +326,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   function close() {
     fixed?.close();
     programs?.close();
+    retained?.destroy();
     for (const row of allocations.values()) if (row.done) row.gpu?.destroy();
     allocations.clear();
     release(current);
@@ -317,6 +341,6 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     fixed?.flush();
     programs??=programRenderer(device,{batch,mergePasses});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
-  },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
+  },retainVertices,flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
   return api;
 }
