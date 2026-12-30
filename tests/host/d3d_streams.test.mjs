@@ -83,3 +83,50 @@ test('every nonempty vertex slot mask packs distinct streams in ascending order'
     assert.deepEqual(streams.map(s=>s.vertices.slot),used);
   }
 });
+
+test('wide declarations check live semantics, unused duplicates and higher-index fallback',()=>{
+  const state=deviceState({},640,480),reads=[];
+  const target={drawProgrammable:packet=>packet.streams};
+  const buffers={binding(slot){
+    reads.push(slot);
+    return {offset:0,stride:20,buffer:{size:2048,gpu:{slot},format:101,ensure:()=>0}};
+  }};
+  const inputs=[0,6,7,3,5,1,2].map(usage=>({usage,usageIndex:0}));
+  const elements=inputs.map(({usage},i)=>[i%2?6:2,0,2,0,usage,0]);
+  elements.push([4,0,2,0,10,0],[7,0,2,0,10,0],[5,0,2,0,5,1]);
+  const program={elements,vs:{result:{reflection:{inputs}}},ps:{result:{reflection:{samplers:[]}}}};
+  function draw() {
+    reads.length=0;
+    return indexedDraw(target,buffers,null,state,0,true,null,[4,0,0,4,0,2],program);
+  }
+  const initial=draw();
+  assert.deepEqual(reads,[2,6,-1]);
+  elements[7][4]=0;
+  assert.match(draw().pending,/ambiguous/);
+  assert.deepEqual(reads,[]);
+  elements[7][4]=32; // Must not alias usage 0 through a masked bit shift.
+  elements[0][0]=8;
+  assert.match(draw().pending,/missing/);
+  assert.deepEqual(reads,[]);
+  elements[0][0]=3;
+  elements[0][4]=13;
+  assert.match(draw().pending,/missing/);
+  inputs[0].usage=13;
+  assert.deepEqual(draw().map(s=>s.slot),[2,3,6]);
+  inputs[4].usageIndex=1;
+  assert.deepEqual(draw().map(s=>s.slot),[2,3,5,6]);
+  inputs[4].usageIndex=2;
+  assert.match(draw().pending,/missing/);
+  elements[9][5]=2;
+  assert.deepEqual(draw().map(s=>s.slot),[2,3,5,6]);
+  inputs[4].usageIndex=0;
+  assert.deepEqual(draw().map(s=>s.slot),[2,3,6]);
+  // The same usage at index 1 must not collide with index 0.
+  inputs.push({usage:13,usageIndex:1});
+  elements.push([7,0,2,0,13,1]);
+  assert.deepEqual(draw().map(s=>s.slot),[2,3,6,7]);
+  elements.push([2,4,1,0,13,1]);
+  assert.match(draw().pending,/ambiguous/);
+  assert.deepEqual(reads,[]);
+  assert.deepEqual(initial.map(s=>s.slot),[2,6]);
+});

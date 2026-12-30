@@ -18,26 +18,55 @@ export function normalMatrix(m) {
   return n.every(Number.isFinite)?n:null;
 }
 
+// Use bits 0..13 and 16..29 for D3DDECLUSAGE with indices 0 and 1.
+// A wider signature then needs only one pass through the declaration.
+// Other indices and short signatures use the general matcher below.
+function primarySlots(elements,inputs) {
+  let needed=0;
+  for (let i=0;i<inputs.length;i++) {
+    const {usage,usageIndex}=inputs[i];
+    if ((usageIndex!==0 && usageIndex!==1) || !Number.isInteger(usage) || usage<0 || usage>13) return -1;
+    needed|=1<<(usage+16*usageIndex);
+  }
+  let found=0,mask=0;
+  for (let i=0;i<elements.length;i++) {
+    const e=elements[i],usage=e[4],index=e[5];
+    if ((index!==0 && index!==1) || !Number.isInteger(usage) || usage<0 || usage>13) continue;
+    const bit=1<<(usage+16*index);
+    if (!(needed&bit)) continue;
+    const slot=e[0];
+    if ((found&bit) || !Number.isInteger(slot) || slot<0 || slot>7) return 0;
+    mask|=1<<slot;
+    found|=bit;
+  }
+  return needed===found?mask:0;
+}
+
 // Only bind streams actually consumed by the vertex shader. D3D declarations
 // can describe additional semantics for other programs using the same mesh.
 function vertexBindings(program,buffers) {
   // The declaration and buffer providers both accept slots 0 through 7.
   // Resolve current semantics every time, then fetch unique slots in order.
   const {elements}=program,inputs=program.vs.result.reflection.inputs;
-  let mask=0,count=0;
-  for (let i=0;i<inputs.length;i++) {
-    const {usage,usageIndex}=inputs[i];
-    let slot=-1;
-    for (let j=0;j<elements.length;j++) {
-      const e=elements[j];
-      if (e[4]!==usage || e[5]!==usageIndex) continue;
-      if (slot!==-1 || !Number.isInteger(e[0]) || e[0]<0 || e[0]>7) return;
-      slot=e[0];
+  let mask=inputs.length>=5?primarySlots(elements,inputs):-1,count=0;
+  if (mask===-1) {
+    mask=0;
+    for (let i=0;i<inputs.length;i++) {
+      const {usage,usageIndex}=inputs[i];
+      let slot=-1;
+      for (let j=0;j<elements.length;j++) {
+        const e=elements[j];
+        if (e[4]!==usage || e[5]!==usageIndex) continue;
+        if (slot!==-1 || !Number.isInteger(e[0]) || e[0]<0 || e[0]>7) return;
+        slot=e[0];
+      }
+      if (slot===-1) return;
+      const bit=1<<slot;
+      if (!(mask&bit)) count++;
+      mask|=bit;
     }
-    if (slot===-1) return;
-    const bit=1<<slot;
-    if (!(mask&bit)) count++;
-    mask|=bit;
+  } else {
+    for (let bits=mask;bits;bits&=bits-1) count++;
   }
   // Allocate only the used slots. Visit and clear the lowest set bit
   // each time so sparse streams still bind in ascending D3D slot order.
