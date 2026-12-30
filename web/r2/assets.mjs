@@ -29,12 +29,20 @@ function undoDelta(planes, stride) {
   const words = (planes.length - 1) >>> 1;
   raw[0] = planes[0];
   if (!(planes.length & 1)) raw[raw.length - 1] = planes[raw.length - 1];
-  for (let i = 1; i <= words; i++) {
-    const pos = 2*i - 1, prior = pos - 2*stride;
-    let value = planes[i] | (planes[words + i] << 8);
-    if (prior >= 1) value += raw[prior] | (raw[prior + 1] << 8);
-    raw[pos] = value;
-    raw[pos + 1] = value >>> 8;
+  // Keep both predictors local. A stereo page can have one last word
+  // in the first lane, even when the byte length is even.
+  const out = new DataView(raw.buffer);
+  let i = 1, left = 0, right = 0;
+  if (stride === 2) {
+    for (; i < words; i += 2) {
+      left = (left + (planes[i] | (planes[words + i] << 8))) & 65535;
+      right = (right + (planes[i+1] | (planes[words + i+1] << 8))) & 65535;
+      out.setUint32(2*i - 1, left | (right << 16), true);
+    }
+  }
+  for (; i <= words; i++) {
+    left = (left + (planes[i] | (planes[words + i] << 8))) & 65535;
+    out.setUint16(2*i - 1, left, true);
   }
   return raw;
 }

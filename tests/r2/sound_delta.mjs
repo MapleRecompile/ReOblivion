@@ -19,9 +19,9 @@ from tools.image.inventory import collect
 from tools.image.source import open_source
 from tools.pack import assets
 
-def samples(length, step):
-    r = Random(34)
-    lanes = [2345, 35250][:step]
+def samples(length, step, seed=34):
+    r = Random(seed)
+    lanes = [1, 65534][:step]
     data = bytearray([221])
     for i in range((length-1)//2):
         lanes[i%step] = (lanes[i%step]+r.randrange(-8, 9)) % 65536
@@ -34,7 +34,8 @@ root=Path(sys.argv[1])
 (root/'Data').mkdir()
 (root/'Oblivion.exe').write_bytes(b'MZ')
 (root/'Data/Oblivion - Sounds.bsa').write_bytes(
-    samples(65536,1)+samples(65536,2)+samples(1983,1))
+    b''.join(samples(65536,2,i) for i in range(34,43)) if sys.argv[2]=='nine'
+    else samples(65536,1)+samples(65536,2)+samples(1983,1))
 with open_source(root,image=False) as source:
     lock=dict(files=collect(source))
     report=assets.run(source,lock,root/'out',delta=True)
@@ -42,12 +43,12 @@ with open_source(root,image=False) as source:
     print(json.dumps(dict(files=files,release=report)))
 `;
 
-async function fixture(t) {
+async function fixture(t,mode='mixed') {
   const dir=await mkdtemp(join(tmpdir(),'sound-pages-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  const {files,release}=JSON.parse(execFileSync('python3',['-B','-c',make,dir],{
+  const {files,release}=JSON.parse(execFileSync('python3',['-B','-c',make,dir,mode],{
     cwd:new URL('../../',import.meta.url),encoding:'utf8'}));
-  assert.deepEqual(release.codecs,{delta1:2,delta2:1});
+  assert.deepEqual(release.codecs,mode==='nine'?{delta2:9}:{delta1:2,delta2:1});
   return {dir:join(dir,'out'),files,release,raw:await readFile(join(dir,files[0].path))};
 }
 
@@ -85,6 +86,19 @@ test('Python sound pack decodes out of order across predictors, odd tail and OPF
     assert.equal(mount.stats().disk.restoredPages,warm?3:0);
     assert.equal(files.size,4);
   }
+});
+
+test('frame 1120 restores nine independent stereo pages with wrapping predictors',async t=>{
+  const f=await fixture(t,'nine');
+  const {mount,seen}=await reader(f);
+  // Same six reads as sound_deadline.mjs, rebased to the first touched page.
+  let pos=2259269-34*65536;
+  for (const n of [131072,131072,131072,131072,11776,512]) {
+    const got=await mount.readAt(f.files[0].path,pos,n,{priority:'blocking'});
+    assert.deepEqual(got,new Uint8Array(f.raw.subarray(pos,pos+n)));
+    pos+=n;
+  }
+  assert.equal(seen.reduce((a,b)=>a+b,0),f.release.assets.bytes);
 });
 
 test('sound packs reject wrong schema, count, truncated or corrupted decoder output',async t=>{
