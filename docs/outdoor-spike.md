@@ -1,0 +1,33 @@
+# 三页读取下的室外锁峰采样
+
+## 为什么按时间选窗口
+
+用[定位工具](../tools/perf/outdoor_spike.py)核对改动前仓库的 25 份 1080p、三页读取、120 秒室外记录。覆盖不同引擎、探针和页面缓存状态。选择每次转镜内锁操作次数最多的第一帧，帧号在 4,041 到 5,677 之间，结束时间却都在开始后 101.964 到 103.453 秒内。测得 53,324 到 115,935 次操作，耗时 129.601 到 226.700 ms。所有峰值帧显式等待均为零，仅两帧各收到一页 64 KiB 音乐。各版本的锁批处理方式可能不同，不根据次数折算 CPU。
+
+定位时核对四个窗口的全部锁计数、每帧耗时与收页记录。帧耗向上取整到微秒，从 90 秒检查点的原始时间开始累加得到峰值帧结束时间上界。每累加一帧再为下界减一微秒。历史记录中这一误差不足 1 ms。[原版角色更新阈值](path-clock.md)已另有探针证据，单凭时间重合不能证明此次所有开销都来自该分支。
+
+```sh
+.venv/bin/python -B - <<'PY'
+import json
+from tools.analyze.pe import REPORT
+from tools.perf.outdoor_spike import locate
+for path in sorted(REPORT.glob('*io3-120s-1920x1080-*.json')):
+    data = json.loads(path.read_bytes())
+    if 'pathTrial' not in data:
+        continue
+    bounds, frame = locate(data)
+    print(path.name, bounds, frame, data['pathTrial']['mostLocks']['locks'])
+PY
+```
+
+## 采样方法
+
+使用[七项带符号构建](outdoor-cpu.md)，保持相同限速、短视距、降低光照、合并绘制、锁缓存、后台寻路、异步音乐与定时提升。临时注入的代码只在室外 96–108 秒打开游戏 Worker 的 V8 采样。另在此时段挑选锁次数最高的帧，记录其 Present 时间。若与 120 秒全局峰值的帧号或计数不符，拒绝输出。
+
+复用[双时钟标记](spike-cpu.md)，在所有可行的偏移下取共同属于峰值帧的时段，再各去掉 1 ms。前后约 100 ms 不取样，对照各取 900 ms。只保留分组和前 30 个独占栈顶计数，原始时间线及隔离浏览器目录自动清理。样本数受调度、采样间隔和探针开销影响，不能直接乘以请求间隔得出耗时。此测试不用于稳定帧率验收。
+
+```sh
+.venv/bin/python -B -m tools.perf.compose_cold --combined-transform --output build/late-outdoor-named
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.outdoor_spike --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --interval 173 --build build/late-outdoor-named --output build/outdoor-spike.json
+.venv/bin/python -B -m unittest tests.test_outdoor_spike tests.test_outdoor_cpu tests.test_spike_cpu tests.test_slow_cpu
+```
