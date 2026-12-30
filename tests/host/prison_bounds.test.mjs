@@ -96,6 +96,11 @@ test('subtree updates merge rigid children in order and stop before any child ca
     assert.equal(f[obj/4+92],0);
     put(other+offset,0);
   }
+  put(other+0x184,bones);put(bones+8,skin);put(skin+12,records);
+  assert.equal(bounds.children(root,true),false);
+  put(skin+12,0);put(bones,bones);
+  assert.equal(bounds.children(root,true),false);
+  put(bones,0);
   assert.ok(bounds.children(root,true));
   assert.deepEqual([...f.slice(root/4+66,root/4+70)],[3,2,3,3]);
   assert.deepEqual([...f.slice(branch/4+66,branch/4+70)],[1,2,3,1]);
@@ -122,5 +127,23 @@ test('geometry updates require a known idle collision callback',()=>{
         assert.equal(mem[obj/4+83],allowed?0:123);
       }
     }
+  }
+});
+
+test('only detached bodies with the completed blend skip the secondary collision update',()=>{
+  const mem=new Uint32Array(0xc00000/4),f=new Float32Array(mem.buffer);
+  const get=p=>mem[p/4],put=(p,v)=>mem[p/4]=v;
+  const bounds=prisonBounds({mem,get,valid:(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength});
+  put(obj,0xa3af90);put(obj+0x190,data);
+  put(data,records);put(records+80,0x710940);put(data+12,9);
+  put(data+16,skin);put(skin+8,root);
+  f[0x9eb4e0/4]=f[data/4+5]=1;
+  assert.ok(bounds.world(obj));
+  for (const [p,v] of [[root+8,obj],[data+28,1],[data+20,0x3f7fffff],[data+12,65],
+      [records+80,0x718f90],[skin+8,3],[data+16,3]]) {
+    const saved=get(p);
+    put(p,v);
+    assert.equal(bounds.world(obj),false);
+    put(p,saved);
   }
 });

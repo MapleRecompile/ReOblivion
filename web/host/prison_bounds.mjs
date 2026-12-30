@@ -93,7 +93,29 @@ export function prisonBounds({mem,get,valid}) {
     const method=get(get(ptr)+80);
     if (method!==0x710940 && method!==0x718f90) return false;
     const flags=get(ptr+12),mode=get(0xb4878c);
-    return mode===3 || !(flags&65) || (mode===2 && !!(flags&64));
+    if (mode===3 || !(flags&65) || (mode===2 && (flags&64))) return true;
+    // 0x710970 checks whether the body is in a world (0x5f7740).
+    // A detached body with blend >= 1 and mode != 1 returns without
+    // calling the physics update at vtable + 0x64.
+    if (method!==0x710940 || (flags&64) || !valid(ptr,32) || get(ptr+28)===1 ||
+        get(0x9eb4e0)!==0x3f800000 || !(f[ptr/4+5]>=1)) return false;
+    const body=get(ptr+16);
+    if (!body) return true;
+    if (!valid(body,12)) return false;
+    const entity=get(body+8);
+    return !entity || (valid(entity,12) && !get(entity+8));
+  }
+  // 0x475580 only updates properties with a nonempty controller list.
+  function controlled(obj) {
+    if (get(obj+12)) return true;
+    let link=get(obj+0x184);
+    for (let i=0;link;i++) {
+      if (i>=16 || !valid(link,12)) return true;
+      const property=get(link+8);
+      if (!valid(property,16) || get(property+12)) return true;
+      link=get(link);
+    }
+    return false;
   }
   function world(obj) {
     if (!valid(obj,0x194) || !idle(get(obj+0x190))) return false;
@@ -119,7 +141,7 @@ export function prisonBounds({mem,get,valid}) {
       const child=get(children+4*i);
       if (!child) continue;
       if (!valid(child,0x210) || get(child+0x104)!==obj || !idle(get(child+0x190)) ||
-          (controllers && (get(child+12) || get(child+0x184)))) return false;
+          (controllers && controlled(child))) return false;
       const vt=get(child);
       if (vt===0xa3af90) {
         if (get(vt+0x60)!==0x7008c0 || (get(vt+0x74)!==0x400170 && get(vt+0x74)!==0x706ab0) ||

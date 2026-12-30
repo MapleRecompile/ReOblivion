@@ -519,3 +519,19 @@ test('a pooled pass releases one stage only with a safe texture reference and tw
     assert.deepEqual([rt.guest[stage+91],rt.guest[desc+180],rt.guest[desc+181],rt.guest[pass+93]],[1,0,1,1]);
   }
 });
+
+test('constant sorting hooks restore only the prison slots they own',()=>{
+  const {scene,write,get,cpu}=fixture();
+  const slot=0xa5d748,method=0x9343f0;
+  write(slot,method);write(0xa5d818,method);write(0xa5e1a8,0x410000);
+  scene.present();
+  assert.equal(get(slot),0x400190);
+  assert.equal(get(0xa5e1a8),0x410000);
+  cpu[1]=a;cpu[4]=sp;cpu[8]=get(slot);
+  assert.ok(scene.resume({reason:'unmapped',pc:cpu[8]}));
+  assert.deepEqual([cpu[4],cpu[8]],[sp,method]);
+  write(0xa5d818,0x420000);write(cell+12,0);
+  scene.present();
+  assert.equal(get(slot),method);
+  assert.equal(get(0xa5d818),0x420000);
+});

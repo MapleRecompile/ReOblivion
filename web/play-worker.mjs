@@ -171,7 +171,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     if (!code) {scene?.present();metrics.present(performance.now(),source.receivedBytes());swapped=true;}
     return code;
   };
-  const polls=batchPoll===true?(await import('./play-poll.mjs')).batchPoll(rt):null;
+  const batcher=batchPoll===true || scene?(await import('./play-poll.mjs')).batchPoll(rt):null;
+  let polls=batchPoll===true?batcher:null,openingCell=false;
   if (!panel.advance) status('Starting the game…');
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
@@ -199,6 +200,14 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
     }
     if (swapped) {
+      // Present has drained the encoder and counted the final poll.
+      // Switch both policies only between frames and restore the
+      // launch configuration when leaving the opening cell.
+      if (scene && openingCell!==scene.active()) {
+        openingCell=scene.active();
+        if (mergePasses!==true) target.setMergePasses(openingCell);
+        if (batchPoll!==true) polls=openingCell?batcher:null;
+      }
       if (panel.advance) {
         const result=panel.advance(rt);
         if (result) {

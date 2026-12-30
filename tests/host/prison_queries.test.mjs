@@ -106,3 +106,40 @@ test('camera skips hidden and rejected siblings, leaving visible callbacks and t
   f[(obj+0x108)/4]=NaN;
   assert.equal(cull(cpu),false);
 });
+
+test('light list advances across misses, updating masks but stopping before a visible light',()=>{
+  const {cpu,put,f,get,light}=lighting(0x864af7);
+  cpu[5]=list;
+  put(sp+60,0x98e848);put(sp+72,obj);put(sp+76,node);
+  put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);put(0x9fef58,0x400184);
+  put(node+4,2);
+  put(list,list+12);put(list+8,parent);
+  put(parent+0x100,node);put(parent+0x14c,1);put(parent+0x1b0,3);
+  f.set([1,0,0,0,0,1,0,0],(parent+0x150)/4);
+  // The first point light misses. The next frustum rejects, then
+  // another frustum intersects and needs the normal callback.
+  const visible=owner+0x400;
+  put(list+20,visible);put(visible+0x100,node);put(visible+0x14c,1);put(visible+0x1b0,1);
+  f.set([0,1,0,0],(visible+0x150)/4);
+  assert.ok(light(cpu));
+  assert.equal(cpu[0],0);
+  assert.equal(cpu[5],list+12);
+  assert.equal(get(parent+0x1b0),1);
+  assert.equal(get(visible+0x1b0),1);
+  assert.equal(get(node+4),2);
+});
+
+test('light list retains its cursor for unmatched frames and unsafe references',()=>{
+  for (const [p,v] of [[sp+60,0],[sp+64,1],[sp+76,0],[node+4,1],
+      [0x9eb078,0],[0x9fef58,0],[list,list],[parent+0x100,0]]) {
+    const {cpu,put,light}=lighting(0x864af7);
+    cpu[5]=list;
+    put(sp+60,0x98e848);put(sp+72,obj);put(sp+76,node);
+    put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);put(0x9fef58,0x400184);
+    put(node+4,2);put(list+8,parent);put(parent+0x100,node);
+    put(p,v);
+    assert.ok(light(cpu));
+    assert.equal(cpu[0],0);
+    assert.equal(cpu[5],list);
+  }
+});

@@ -72,3 +72,41 @@ test('transform restore checks the active descriptor and skips only identical st
     assert.deepEqual([cpu[6],cpu[8]],flag?[0,0x6c4584]:[7,0x6c45de]);
   }
 });
+
+function constants() {
+  const mem=new Uint32Array(0xc00000/4),cpu=new Uint32Array(9);
+  const put=(p,v)=>mem[p/4]=v,get=p=>mem[p/4];
+  const valid=(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength;
+  const {sortConstants}=prisonStates({get,valid,mem});
+  put(manager,0xa5d700);put(manager+16,list);put(manager+20,0x50008);put(manager+24,0x10005);
+  put(sp,0x859bc4);put(0xb53d1c,1);put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);
+  const entries=[0,1,2,3,4].map(i=>desc+i*64);
+  entries.forEach((p,i)=>{
+    put(list+4*i,p);put(p+4,1+i);put(p+8,i===2 || i===4?1:0);
+  });
+  cpu[1]=manager;cpu[4]=sp;cpu[8]=0x400190;
+  return {get,put,entries,cpu,order:()=>Array.from(mem.slice(list/4,list/4+5)),run:()=>sortConstants(cpu)};
+}
+
+test('shader constants swap with the first unflagged slot and preserve all references',()=>{
+  const {cpu,get,entries,order,run}=constants();
+  const [a,b,c,d,e]=entries;
+  assert.ok(run());
+  assert.deepEqual(order(),[c,e,a,d,b]);
+  assert.deepEqual(entries.map(p=>get(p+4)),[1,2,3,4,5]);
+  assert.deepEqual([cpu[4],cpu[8]],[sp+4,0x859bc4]);
+});
+
+test('shader map guards finish before any assignment, even on a bad final entry',()=>{
+  const {put,get,cpu,run,order}=constants();
+  for (const [p,value] of [[manager,0],[manager+24,4],[sp,0x859bc5],[0xb53d1c,0],
+      [0xb53d18,1],[0x9eb078,0],[list+16,0],[list+16,list],[desc+260,0],[desc+264,2]]) {
+    const saved=get(p);
+    put(p,value);
+    const before=order();
+    assert.equal(run(),false);
+    assert.deepEqual(order(),before);
+    assert.deepEqual([cpu[4],cpu[8]],[sp,0x400190]);
+    put(p,saved);
+  }
+});

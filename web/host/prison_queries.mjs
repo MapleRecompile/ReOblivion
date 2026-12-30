@@ -77,6 +77,30 @@ export function prisonQueries({mem,get,valid}) {
     }
     mem[sp/4+10]=i;
   }
+  // 0x864ac7 walks the lights for one object. An out-of-range
+  // light acquires and immediately releases the same reference.
+  // Advance EBP over consecutive misses, retaining the current
+  // reference for the guest's cleanup. Stop before a callback.
+  function rejectedLights(cpu,sp,obj,start) {
+    if (!valid(sp,80) || get(sp+60)!==0x98e848 || get(sp+64) ||
+        get(sp+72)!==obj || get(sp+76)!==cpu[1] || get(cpu[1]+4)<=1 ||
+        get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0 ||
+        get(0x9fef58)!==0x400184) return;
+    let link=cpu[5];
+    for (let i=0;i<64 && valid(link,12);i++) {
+      const owner=get(link+8),next=get(link);
+      if (!valid(owner,0x1b4) || next===link || (next && !valid(next,12))) break;
+      const node=get(owner+0x100);
+      if (!valid(node,0x2a0) || get(node)!==0x9fef54 ||
+          !get(node+4) || get(node+4)>=0x7fffffff) break;
+      if (get(owner+0x14c)) {
+        const mask=get(owner+0x1b0);
+        if (planes(owner,start,mask,false)!==0) break;
+        planes(owner,start,mask,true);
+      } else if (point(node,start)!==0) break;
+      cpu[5]=link=next;
+    }
+  }
   // At the type query, 0x868150 has saved ESI and EBX. Its two
   // callers consume only AL. Keep their cleanup and refcounts intact.
   function light(cpu) {
@@ -92,6 +116,7 @@ export function prisonQueries({mem,get,valid}) {
     const inside=frustum?planes(owner,start,mask,true):point(node,start);
     if (inside<0) return false;
     if (!inside && frustum && ret===0x86aabd) siblings(sp,owner,obj,mask);
+    if (!inside && ret===0x864af7) rejectedLights(cpu,sp,obj,start);
     cpu[0]=inside;
     cpu[6]=get(sp+4);
     cpu[3]=get(sp+8);

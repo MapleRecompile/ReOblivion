@@ -14,7 +14,11 @@ const passMarker=0x400164,boundMarker=0x400168,poolMarker=0x40016c,worldMarker=0
 const recycleMarker=0x400174;
 const supportMarker=0x400180,lightMarker=0x400184;
 const cullMarker=0x400188,stateMarker=0x40018c;
+const sortMarker=0x400190;
 const prisonSlots=[
+  [0xa5d748,0x9343f0,sortMarker],
+  [0xa5d818,0x9343f0,sortMarker],
+  [0xa5e1a8,0x9343f0,sortMarker],
   [0xa3b670,0x7088c0,cullMarker],
   [0xa38798,0x6dff70,stateMarker],
   [0xa48530,0x808880,supportMarker],
@@ -272,6 +276,8 @@ export function characterDraws(w,rt,target) {
         if (!queries.cull(cpu)) cpu[8]=0x7088c0;
       } else if (stop.pc===stateMarker) {
         if (!states.stageState(cpu)) cpu[8]=0x6dff70;
+      } else if (stop.pc===sortMarker) {
+        if (!states.sortConstants(cpu)) cpu[8]=0x9343f0;
       } else return vertices.resume(cpu);
       return true;
     }

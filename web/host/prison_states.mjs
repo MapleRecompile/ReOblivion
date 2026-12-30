@@ -116,5 +116,42 @@ export function prisonStates({get,valid,mem}) {
     cpu[8]=ret;
     return true;
   }
-  return {stageState};
+  // 0x9343f0 moves flagged shader constants to the front by swapping
+  // each one with the first unflagged slot. It does not preserve the
+  // order of the displaced entries. Both sides are held by the array
+  // throughout, and the temporary references cancel within the call.
+  const callers=new Set([0x859bc4,0x859bcc,0x859bd8,0x859c03,0x859c0b,
+    0x87a1e4,0x85a058,0x85a424,0x85a42c,0x89ed4e,0x89ed56,0x89f4d9,0x89f4e1]);
+  function sortConstants(cpu) {
+    const sp=cpu[4],map=cpu[1];
+    if (!valid(sp,4) || !callers.has(get(sp)) || !valid(map,28)) return false;
+    const table=get(map);
+    if (table!==0xa5d700 && table!==0xa5d7d0 && table!==0xa5e160) return false;
+    const list=get(map+16),n=words[map/2+11];
+    // Only dense, initialized maps. Preflight every entry before
+    // mutating the first slot. A null, lazy initialization or final
+    // release needs the full assignment operator at 0x9342b0.
+    if (n<2 || n>256 || n>words[map/2+10] || n!==words[map/2+12] ||
+        !valid(list,n*4) || !(get(0xb53d1c)&1) || get(0xb53d18) ||
+        get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0) return false;
+    const start=list/4,end=start+n;
+    let hole=end;
+    for (let i=start;i<end;i++) {
+      const entry=mem[i];
+      if (!valid(entry,12) || (entry<list+n*4 && entry+12>list) ||
+          !get(entry+4) || get(entry+4)>0x7ffffffd || bytes[entry+8]>1) return false;
+      if (hole===end && !bytes[entry+8]) hole=i;
+    }
+    for (let i=hole+1;i<end;i++) {
+      const entry=mem[i];
+      if (bytes[entry+8]) {
+        mem[i]=mem[hole];
+        mem[hole++]=entry;
+      }
+    }
+    cpu[8]=get(sp);
+    cpu[4]=sp+4;
+    return true;
+  }
+  return {stageState,sortConstants};
 }
