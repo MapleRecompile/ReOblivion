@@ -53,14 +53,16 @@ async function mountPacks(directory) {
 const packs=process.env.REOBLIVION_PACKS===undefined?null:await mountPacks(process.env.REOBLIVION_PACKS);
 if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
+const sharedMusic=process.env.REOBLIVION_PLAY_SHARED_MUSIC==='1';
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
   reducedLighting:process.env.REOBLIVION_PLAY_REDUCED_LIGHTING==='1'||undefined,
   backgroundPathing:process.env.REOBLIVION_PLAY_BACKGROUND_PATHING==='1'||undefined,
   reducedGraphics:process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1'||undefined,
   shortDistance:(process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1' &&
                  process.env.REOBLIVION_PLAY_SHORT_DISTANCE==='1')||undefined,
-  musicResume:process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1'||undefined,
-  musicTimer:(process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1' &&
+  sharedMusic:sharedMusic||undefined,
+  musicResume:sharedMusic||process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1'||undefined,
+  musicTimer:sharedMusic||(process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1' &&
               process.env.REOBLIVION_PLAY_MUSIC_TIMER==='1')||undefined,
   asyncMusicStart:process.env.REOBLIVION_PLAY_ASYNC_MUSIC==='1'||undefined,
   mergePasses:process.env.REOBLIVION_PLAY_MERGE_PASSES==='1'||undefined,
@@ -78,6 +80,10 @@ const server=createServer(async(req,res)=>{
   const error=code=>{res.writeHead(code);res.end();};
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  if (sharedMusic) {
+    res.setHeader('Cross-Origin-Opener-Policy','same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy','require-corp');
+  }
   res.setHeader('X-Content-Type-Options','nosniff');
   try {
     if (req.headers.host!==host || (req.headers.origin && req.headers.origin!=='http://'+host)) return error(403);

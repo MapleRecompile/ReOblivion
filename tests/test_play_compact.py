@@ -435,12 +435,13 @@ class CompactPlayer(unittest.TestCase):
         music='REOBLIVION_PLAY_ASYNC_MUSIC'
         resume='REOBLIVION_PLAY_MUSIC_RESUME'
         timer='REOBLIVION_PLAY_MUSIC_TIMER'
+        shared='REOBLIVION_PLAY_SHARED_MUSIC'
         reduced='REOBLIVION_PLAY_REDUCED_GRAPHICS'
         short='REOBLIVION_PLAY_SHORT_DISTANCE'
         light='REOBLIVION_PLAY_REDUCED_LIGHTING'
         paths='REOBLIVION_PLAY_BACKGROUND_PATHING'
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
-                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',timer:'1',reduced:'0',short:'0',paths:'1',light:'1'}),patch.object(player,'measured') as measured, \
+                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',timer:'1',shared:'1',reduced:'0',short:'0',paths:'1',light:'1'}),patch.object(player,'measured') as measured, \
                 patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
                 patch.object(player,'private_scripts',side_effect=['helper',ValueError('bad helper')]) as scripts:
             (Path(tmp)/'build').mkdir()
@@ -448,6 +449,8 @@ class CompactPlayer(unittest.TestCase):
                                           (['--async-music'],player.COMPACT,None),
                                           (['--music-resume'],player.COMPACT,None),
                                           (['--music-timer'],player.COMPACT,None),
+                                          (['--shared-music'],player.COMPACT,None),
+                                          (['--shared-music','--music-timer','--async-music'],player.COMPACT,None),
                                           (['--music-resume','--music-timer'],player.COMPACT,None),
                                           (['--reduced-graphics'],player.COMPACT,None),
                                           (['--short-distance'],player.COMPACT,None),
@@ -465,8 +468,9 @@ class CompactPlayer(unittest.TestCase):
                     self.assertEqual(env.get(short),'1' if '--short-distance' in options else None)
                     self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options or '--short-distance' in options else None)
                     self.assertEqual((player.os.environ[reduced],player.os.environ[short]),('0','0'))
-                    self.assertEqual(env.get(timer),'1' if '--music-timer' in options else None)
-                    self.assertEqual(env.get(resume),'1' if {'--music-timer','--music-resume'} & set(options) else None)
+                    self.assertEqual(env.get(shared),'1' if '--shared-music' in options else None)
+                    self.assertEqual(env.get(timer),'1' if {'--shared-music','--music-timer'} & set(options) else None)
+                    self.assertEqual(env.get(resume),'1' if {'--shared-music','--music-timer','--music-resume'} & set(options) else None)
                     if '--async-music' in options:
                         self.assertEqual(env[music],'1')
                     else:

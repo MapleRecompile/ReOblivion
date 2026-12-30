@@ -77,6 +77,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
                             help='start music asynchronously during play')
+        parser.add_argument('--shared-music',action='store_true',
+                            help='enable isolated shared music pages (implies --music-timer and --music-resume)')
         parser.add_argument('--music-timer',action='store_true',
                             help='allow early wakeups on buffered refills (implies --music-resume)')
         parser.add_argument('--music-resume',action='store_true',
@@ -270,7 +272,7 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,
+               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,shared_music=False,lean_engine=False,cold_spike=False,
                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
                store_pair=False,list_miss=False,object_chain=False,reduced_graphics=False,short_distance=False,
                background_pathing=False,reduced_lighting=False):
@@ -383,6 +385,10 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
+        env.pop('REOBLIVION_PLAY_SHARED_MUSIC',None)
+        if shared_music:
+            env['REOBLIVION_PLAY_SHARED_MUSIC']='1'
+            music_timer=True
         env.pop('REOBLIVION_PLAY_MUSIC_RESUME',None)
         env.pop('REOBLIVION_PLAY_MUSIC_TIMER',None)
         if music_timer:
@@ -425,7 +431,8 @@ def main():
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
-                    music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
+                    music_resume=args.music_resume,music_timer=args.music_timer,shared_music=args.shared_music,
+                    lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
                     reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,

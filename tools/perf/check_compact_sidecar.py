@@ -132,7 +132,14 @@ test('compact worker submission order',async t=>{
 """
 
 
-def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,music_timer=False,reduced_graphics=False,short_distance=False,
+def check_isolation(response,path,shared_music):
+    for name,value in (('Cross-Origin-Opener-Policy','same-origin'),
+                       ('Cross-Origin-Embedder-Policy','require-corp')):
+        require(response.getheader(name)==(value if shared_music else None),
+                'unexpected '+name+' on '+path)
+
+
+def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,reduced_graphics=False,short_distance=False,
                    background_pathing=False,reduced_lighting=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
@@ -149,6 +156,9 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
             'wrong render pass policy')
     require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
             'wrong music start policy')
+    require(profile.get('sharedMusic') is True if shared_music else 'sharedMusic' not in profile,
+            'wrong shared music policy')
+    music_timer=music_timer or shared_music
     require(profile.get('musicTimer') is True if music_timer else 'musicTimer' not in profile,
             'wrong music timer policy')
     music_resume=music_resume or music_timer
@@ -160,6 +170,11 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
             require(get('/'+path)==(ROOT/path).read_bytes(),'changed music helper '+path)
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
+    if shared_music:
+        require(b'config.sharedMusic===true' in worker and b'helper.musicFrameTurns()' in worker,
+                'missing shared music worker integration')
+        for path in ('web/worker-assets.mjs','web/page-worker.mjs'):
+            require(get('/'+path)==(ROOT/path).read_bytes(),'changed shared music helper '+path)
     if reduced_graphics or background_pathing or reduced_lighting:
         path='web/vfs/profile.mjs'
         require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
@@ -202,7 +217,7 @@ def check_scripts(get,host,bundle,lock_cache):
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
-          music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
+          music_resume=False,music_timer=False,shared_music=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
           store_pair=False,list_miss=False,object_chain=False,reduced_graphics=False,short_distance=False,
           background_pathing=False,reduced_lighting=False,check_stream=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
@@ -262,7 +277,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--merge-passes')
     if async_music:
         cmd.append('--async-music')
-    if music_timer:
+    if shared_music:
+        cmd.append('--shared-music')
+    elif music_timer:
         cmd.append('--music-timer')
     elif music_resume:
         cmd.append('--music-resume')
@@ -302,6 +319,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                     client.request('GET', path)
                     response = client.getresponse()
                     require(response.status == 200, 'unexpected HTTP result on ' + path)
+                    check_isolation(response,path,shared_music)
                     if path == '/game.wasm':
                         digest = hashlib.sha256()
                         while chunk := response.read(1048576):
@@ -320,6 +338,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
             require(('stateBatch(true);' in bundle['runtime'])==states,'wrong state policy')
             require(('inlineMathBatch(true);' in bundle['runtime'])==inline,'wrong inline math policy')
             require(('w.plane_select(1);' in bundle['runtime'])==planes,'wrong plane policy')
+            get('/')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             if check_stream:
                 require(audio_url, 'missing matched audio URL')
@@ -333,7 +352,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
-                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
+                check_graphics(get,host,merge_passes,shared_music=shared_music,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
                                reduced_graphics=reduced_graphics,short_distance=short_distance,
                                background_pathing=background_pathing,reduced_lighting=reduced_lighting)
                 check_scripts(get,host,bundle,lock_cache)
@@ -402,6 +421,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['mergePasses']=True
     if async_music:
         result['asyncMusicStart']=True
+    if shared_music:
+        result['sharedMusic']=True
+        music_timer=True
     if music_timer:
         result['musicTimer']=True
     if music_resume or music_timer:
@@ -422,7 +444,8 @@ def main():
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
-                           music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
+                           music_resume=args.music_resume,music_timer=args.music_timer,shared_music=args.shared_music,
+                           lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                            bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
                            reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,

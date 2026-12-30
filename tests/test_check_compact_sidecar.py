@@ -2,13 +2,13 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,music_timer=False,reduced_graphics=False,short_distance=False,
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,reduced_graphics=False,short_distance=False,
                   background_pathing=False,reduced_lighting=False):
         def get(path):
             if path=='/profile':
@@ -19,7 +19,7 @@ class CompactGraphics(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
-            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
+            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,music_timer=music_timer,shared_music=shared_music,
                                  reduced_graphics=reduced_graphics,short_distance=short_distance,
                                  background_pathing=background_pathing,reduced_lighting=reduced_lighting)
 
@@ -90,6 +90,44 @@ class CompactGraphics(unittest.TestCase):
             self.run_probe(False,dict(profile,musicTimer=1),music_timer=True)
         with self.assertRaisesRegex(ValueError,'music resume policy'):
             self.run_probe(False,{'musicTimer':True},music_timer=True)
+
+    def test_shared_music_verifies_page_and_worker_isolation(self):
+        policies={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
+        for path in ('/','/web/play-worker.mjs','/web/page-worker.mjs'):
+            for enabled in (True,False):
+                response=Mock()
+                response.getheader.side_effect=(policies if enabled else {}).get
+                probe.check_isolation(response,path,enabled)
+                with self.assertRaisesRegex(ValueError,'Cross-Origin'):
+                    probe.check_isolation(response,path,not enabled)
+            for name in policies:
+                response.getheader.side_effect={**policies,name:'unsafe-none'}.get
+                with self.assertRaisesRegex(ValueError,name):
+                    probe.check_isolation(response,path,True)
+
+    def test_shared_music_requires_timer_resume_and_matching_helpers(self):
+        profile=dict(sharedMusic=True,musicTimer=True,musicResume=True)
+        self.run_probe(False,profile,shared_music=True)
+        for key in profile:
+            with self.assertRaisesRegex(ValueError,'policy'):
+                self.run_probe(False,{**profile,key:1},shared_music=True)
+        with self.assertRaisesRegex(ValueError,'shared music policy'):
+            self.run_probe(False,profile,music_timer=True)
+        for path in ('/web/worker-assets.mjs','/web/page-worker.mjs','/web/host/music_resume.mjs',
+                     '/web/play-worker.mjs'):
+            with self.assertRaisesRegex(ValueError,'changed'):
+                self.run_probe(False,profile,path,shared_music=True)
+
+    def test_shared_music_cli_forwards_only_on_request(self):
+        for extra in ([],['--music-timer'],['--shared-music']):
+            with patch('sys.argv',['probe','--lock-cache',*extra]),patch.object(probe.socket,'socket') as sock, \
+                    patch.object(probe.subprocess,'Popen',side_effect=RuntimeError('mock launch')) as launch:
+                sock.return_value.__enter__.return_value.getsockname.return_value=('127.0.0.1',1234)
+                with self.assertRaisesRegex(RuntimeError,'mock launch'):
+                    probe.main()
+                command=launch.call_args.args[0]
+                self.assertEqual(command.count('--shared-music'),extra.count('--shared-music'))
+                self.assertEqual(command.count('--music-timer'),extra.count('--music-timer'))
 
     def test_music_resume_requires_verified_modules_and_explicit_enable(self):
         self.run_probe(False,{'musicResume':True},music_resume=True)
