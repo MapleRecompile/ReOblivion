@@ -99,3 +99,30 @@ class PackTests(unittest.TestCase):
         digest = assets.put(self.output, 'catalog', '.json', json.dumps(catalog).encode())
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             assets.Reader(self.output, digest)
+
+    def test_compact_sound_planes(self):
+        rng = random.Random(12)
+        def samples(length, stride):
+            data = bytearray([0])
+            lanes = [65530, 20]
+            for i in range((length-1)//2):
+                lane = i % stride
+                lanes[lane] = (lanes[lane]+rng.randrange(-48, 49)) & 65535
+                data.extend(lanes[lane].to_bytes(2, 'little'))
+            return bytes(data).ljust(length, b'!')
+
+        for raw in [samples(65536, 1), samples(65535, 2), samples(4097, 1),
+                    rng.randbytes(65536), bytes(65536), b'x']:
+            codec, legacy = assets.encode_sound(raw)
+            mode, wire = assets.encode_sound(raw, compact=True)
+            self.assertEqual(codec, mode)
+            self.assertLessEqual(len(wire), len(legacy))
+            self.assertEqual(assets.decode(wire, mode, len(raw)), raw)
+            if mode in (2, 3):
+                self.assertEqual(assets.zstd.get_frame_info(wire).decompressed_size, len(raw))
+                with self.assertRaisesRegex(ValueError, 'Zstd'):
+                    assets.decode(wire + wire, mode, len(raw))
+            if len(raw) >= 65535 and mode in (2, 3):
+                self.assertLess(len(wire), len(legacy))
+            if len(wire) == len(legacy):
+                self.assertEqual(wire, legacy)

@@ -45,13 +45,25 @@ def encode(data, *, level=1):
 CODECS = ('raw', 'zstd', 'delta1', 'delta2')
 
 
-def encode_sound(data):
+def encode_sound(data, *, compact=False):
     """Keep the legacy frame unless a reversible predictor beats it."""
     best = encode(data)
     for stride in (1, 2):
         payload = zstd.compress(sound_delta.encode(data, stride), level=1)
         if len(payload) < len(best[1]):
             best = (stride + 1, payload)
+    # The low and high planes have very different symbol distributions.
+    # Flush one block at their boundary, but keep one ordinary Zstd frame
+    # with a declared size, and retain the original bytes on a tie.
+    if compact and best[0] >= 2:
+        planes = sound_delta.encode(data, best[0] - 1)
+        boundary = 1 + (len(planes) - 1) // 2
+        compressor = zstd.ZstdCompressor(level=15)
+        compressor.set_pledged_input_size(len(planes))
+        candidate = (compressor.compress(planes[:boundary], compressor.FLUSH_BLOCK) +
+                     compressor.compress(planes[boundary:], compressor.FLUSH_FRAME))
+        if len(candidate) < len(best[1]):
+            return best[0], candidate
     return best
 
 
@@ -101,7 +113,7 @@ def scan(source, lock):
     return files, unique
 
 
-def write_objects(source, unique, root, *, delta=False):
+def write_objects(source, unique, root, *, delta=False, compact=False):
     records = {}
     codecs = Counter()
     for number, label in enumerate(GROUPS):
@@ -122,8 +134,8 @@ def write_objects(source, unique, root, *, delta=False):
             data = source.read_at(name, pos, PAGE)
             if hashlib.sha256(data).digest() != key:
                 raise ValueError(f'Changed input {name} at {pos}')
-            transform = delta and label == 'sounds' and name.casefold() == 'data/oblivion - sounds.bsa'
-            codec, stored = encode_sound(data) if transform else encode(data)
+            transform = (delta or compact) and label == 'sounds' and name.casefold() == 'data/oblivion - sounds.bsa'
+            codec, stored = encode_sound(data, compact=compact) if transform else encode(data)
             codecs[CODECS[codec]] += 1
             if len(blob) + len(stored) > OBJECT:
                 flush()
@@ -133,11 +145,11 @@ def write_objects(source, unique, root, *, delta=False):
     return records, codecs
 
 
-def build(source, lock, root, *, delta=False):
+def build(source, lock, root, *, delta=False, compact=False):
     files, unique = scan(source, lock)
     root.mkdir(parents=True, exist_ok=False)
-    records, codecs = write_objects(source, unique, root, delta=delta)
-    catalog = dict(schema=2 if delta else 1, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
+    records, codecs = write_objects(source, unique, root, delta=delta, compact=compact)
+    catalog = dict(schema=2 if delta or compact else 1, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
     for item, pages in files:
         indexes = []
         for i in range(0, len(pages), PAGES):
@@ -154,7 +166,7 @@ def build(source, lock, root, *, delta=False):
                    pages=sum(len(p) for _, p in files), uniquePages=len(unique),
                    sourceBytes=sum(item['bytes'] for item, _ in files),
                    zstd=zstd.zstd_version, pageBytes=PAGE, indexPages=PAGES)
-    if delta:
+    if delta or compact:
         summary['schema'] = 2
     for label, pattern in [('index', 'index/*.bin'), ('assets', 'assets/*/*.pack')]:
         sizes = [p.stat().st_size for p in root.glob(pattern)]
@@ -279,8 +291,8 @@ def verify(source, lock, root, digest):
         checked(path, path.stem, path.stat().st_size)
 
 
-def run(source, lock, root, *, delta=False):
-    report = build(source, lock, root, delta=delta)
+def run(source, lock, root, *, delta=False, compact=False):
+    report = build(source, lock, root, delta=delta, compact=compact)
     verify(source, lock, root, report['catalog'])
     return report
 
@@ -293,9 +305,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--output', type=Path)
     mode.add_argument('--check', action='store_true')
-    parser.add_argument('--sound-delta', action='store_true',
+    sounds = parser.add_mutually_exclusive_group()
+    sounds.add_argument('--sound-compact', action='store_true',
+                        help='try separate Zstd blocks for schema 2 sound delta planes')
+    sounds.add_argument('--sound-delta', action='store_true',
                         help='emit a schema 2 catalog with independent lossless sound page predictors')
     args = parser.parse_args()
+    options = dict(delta=args.sound_delta, compact=args.sound_compact)
     lock = json.loads((ROOT / 'profiles' / PROFILE / 'inputs.lock.json').read_bytes())
     if lock['profile'] != PROFILE or lock['schema'] != 1:
         parser.error('Profile mismatch')
@@ -304,12 +320,12 @@ def main():
             base = ROOT / 'build'
             base.mkdir(exist_ok=True)
             with tempfile.TemporaryDirectory(dir=base) as tmp:
-                report = run(source, lock, Path(tmp) / 'first', delta=args.sound_delta)
-                if run(source, lock, Path(tmp) / 'second', delta=args.sound_delta) != report:
+                report = run(source, lock, Path(tmp) / 'first', **options)
+                if run(source, lock, Path(tmp) / 'second', **options) != report:
                     raise ValueError('Non-reproducible packs')
                 report['verifiedBuilds'] = 2
         else:
-            report = run(source, lock, args.output, delta=args.sound_delta)
+            report = run(source, lock, args.output, **options)
             report['verifiedBuilds'] = 1
     print(json.dumps(report, sort_keys=True, indent=2))
 

@@ -92,9 +92,12 @@ def validate(body,sizes,release,pace,warm,io_window=False,metadata=None):
 
 def pack_routes(routes,ranges,directory,metadata):
     from tools.pack.assets import GROUPS
-    release=json.loads((REPORT/'packs.json').read_bytes())
-    if not (directory/'catalog'/(release['catalog']+'.json')).exists():
-        release=json.loads((REPORT/'packs-sound.json').read_bytes())
+    for name in ('packs.json', 'packs-sound.json', 'packs-sound-compact.json'):
+        release=json.loads((REPORT/name).read_bytes())
+        if (directory/'catalog'/(release['catalog']+'.json')).exists():
+            break
+    else:
+        raise ValueError('missing verified N0 catalog')
     profile=json.loads(routes['/profile'][1]())
     metadata['catalogBytes']=release['catalogBytes']
     profile['packed']={k:release[k] for k in ('catalog','catalogBytes')}

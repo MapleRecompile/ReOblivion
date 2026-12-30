@@ -173,3 +173,18 @@ REOBLIVION_DELTA_PACKS=build/packs-sound node --test tests/r2/sound_delta.mjs te
 | 兼容，进程二 | 11.37 | 7.98 | 3.32 | 16 / 16 |
 
 这里测量的是资源包读取器的内存命中。游戏 Worker 有独立的页面缓存，因此不能把上述节省乘以全部游戏读页次数，也不能据此推算网络等待或帧率。
+
+### 音效差分的两个压缩块
+
+使用 `--sound-compact` 生成另一份版本 2 目录。页大小、编码编号和浏览器协议相同。打包器只对原来选中差分的页尝试第二次压缩。低位和高位字节分布差异大，在两段之间结束一个 Zstd 块，并使用级别 15。两块仍放入一个带原始长度的帧，一次 Range 即可取整页。只有更短时才替换，平局保留旧字节。代价是打包耗时增加。默认打包和 `--sound-delta` 不变。
+
+[新构建](../reports/tes4-1.0.228-cb6aa2fb/packs-sound-compact.json)逐字节复核了 65 个文件，资源对象总量为 4,390,114,188 B，比[原有差分包](../reports/tes4-1.0.228-cb6aa2fb/packs-sound.json)少 19,290,706 B，少一个对象。仍为 3,306 个单通道预测页和 1,661 个双通道预测页。Node 通过试玩器 Range 接口重读完整 Sounds.bsa，归档摘要与输入锁一致。Chrome 159 的合成跨页样本使用试玩器同一套校验过的 Wasm 解码器，冷读目录、索引和两个音效页共 65,333 B，重复读没有新增传输。这些测试没有播放音频。
+
+```sh
+.venv/bin/python -B -m tools.pack.assets --image ../retro-gaming-site/game/oblivion.img --sound-compact --output build/turn-sound-compact
+export PATH="$PWD/.venv/bin:$PATH"
+REOBLIVION_COMPACT_PACKS="$PWD/build/turn-sound-compact" node --test tests/r2/sound_delta.mjs
+node tools/pack/browser_assets.mjs --sound-compact
+```
+
+将 `REOBLIVION_PACKS` 指向该目录即可配合[本机试玩命令](list-miss.md#本机试玩)使用。每次只挂载一个版本。

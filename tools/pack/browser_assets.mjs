@@ -5,12 +5,15 @@ import {once} from 'node:events';
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createHash, randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {decoder} from '../play_engine.mjs';
 
 const root = new URL('../../', import.meta.url);
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const compact = process.argv.includes('--sound-compact');
 const pack = JSON.parse(execFileSync('python3', ['-B','-c', `
-import base64,json,tempfile
+import base64,json,tempfile,sys,random
 from pathlib import Path
 from tools.image.inventory import collect
 from tools.image.source import open_source
@@ -19,13 +22,29 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     (root/'Data').mkdir()
     (root/'Oblivion.exe').write_bytes(b'MZ')
-    (root/'Data/demo.esm').write_bytes(b'A'*65536 + b'B'*65536 + b'end')
+    compact = sys.argv[1] == 'compact'
+    if compact:
+        rng = random.Random(10)
+        def page(start, end):
+            data = bytearray([start])
+            sample = 65000
+            for _ in range(32767):
+                sample = (sample + rng.randrange(-48,49)) & 65535
+                data.extend(sample.to_bytes(2,'little'))
+            data.append(end)
+            raw = bytes(data)
+            codec, wire = assets.encode_sound(raw, compact=True)
+            assert codec == 2 and len(wire) < len(assets.encode_sound(raw)[1])
+            return raw
+        (root/'Data/Oblivion - Sounds.bsa').write_bytes(page(0,65) + page(66,0))
+    else:
+        (root/'Data/demo.esm').write_bytes(b'A'*65536 + b'B'*65536 + b'end')
     out = root/'pack'
     with open_source(root, image=False) as source:
-        summary = assets.run(source, dict(files=collect(source)), out)
+        summary = assets.run(source, dict(files=collect(source)), out, compact=compact)
     print(json.dumps(dict(summary=summary, blobs={p.relative_to(out).as_posix():
         base64.b64encode(p.read_bytes()).decode() for p in out.rglob('*') if p.is_file()})))
-`], {cwd:root,encoding:'utf8'}));
+`,compact?'compact':'default'], {cwd:root,encoding:'utf8'}));
 
 async function browser(summary) {
   const {openAssets} = await import('/assets.mjs');
@@ -45,7 +64,7 @@ async function browser(summary) {
     if (kind === 'arrival') arrived += n;
   }}});
   for (let i=0;i<2;i++) {
-    const result = await reader.readAt('Data/demo.esm',65535,2);
+    const result = await reader.readAt(summary.schema===2?'Data/Oblivion - Sounds.bsa':'Data/demo.esm',65535,2);
     if (String(result) !== '65,66') throw Error('bad content');
     if (!i) {
       var coldRequested = requested, coldArrived = arrived;
@@ -63,17 +82,9 @@ const files = new Map();
 for (const name of ['assets','pacing','transport','zstd'])
   files.set('/'+name+'.mjs',readFileSync(new URL('web/r2/'+name+'.mjs',root)));
 for (const [name,bytes] of Object.entries(pack.blobs)) files.set('/'+name,Buffer.from(bytes,'base64'));
-const vendor = {
-  'zstd.mjs':'3aa8e8b3dc2f359ba973d02e18f874b1cb647c78aad553a21143ade68bc86138',
-  'zstd.wasm':'f0d53cab811262b0bdfef3e3633e5674393a3338440ba75ae846c7e27af6e004'
-};
-for (const [name,hash] of Object.entries(vendor)) {
-  try {
-    const bytes = readFileSync(new URL('../retro-gaming-site/remaple/client/'+name,root));
-    if (createHash('sha256').update(bytes).digest('hex') === hash)
-      files.set('/vendor/'+name,bytes);
-  } catch { /* Native decoders do not require the optional local module. */ }
-}
+try {
+  for (const [url,bytes] of await decoder(fileURLToPath(root))) files.set(url,bytes);
+} catch { /* Native decoders do not require the optional local module. */ }
 files.set(token,Buffer.from('<script type=module>('+browser.toString()+')('+JSON.stringify(pack.summary)+
   ').catch(e=>({error:String(e)})).then(data=>fetch(location.pathname,{method:"POST",body:JSON.stringify(data)}))</script>'));
 files.set('/wrong.pack',Buffer.from('xx'));
@@ -122,6 +133,7 @@ try {
       result.hotRequested || result.hotArrived || result.coldRequested !== result.coldArrived ||
       result.coldArrived !== assets.reduce((n,r)=>n+r.bytes,0) ||
       assets.length !== 3 || assets[2].status !== 206 ||
+      (compact && assets[2].bytes !== pack.summary.assets.bytes) ||
       requests.filter(r=>r.url==='/wrong.pack').length !== 1) throw Error('N1 browser check failed');
 } finally {
   clearTimeout(timer);

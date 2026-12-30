@@ -13,7 +13,7 @@ const vendors=[
   ['zstd.wasm','f0d53cab811262b0bdfef3e3633e5674393a3338440ba75ae846c7e27af6e004']
 ];
 
-async function decoder(root) {
+export async function decoder(root) {
   const paths=process.env.REOBLIVION_ZSTD_DIR?[process.env.REOBLIVION_ZSTD_DIR]:[
     join(root,'../retro-gaming-site/remaple/client'),join(root,'../Battlefield2_Recompile/build/m1/site/client')];
   for (const dir of paths) {

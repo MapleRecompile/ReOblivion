@@ -38,7 +38,7 @@ root=Path(sys.argv[1])
     else samples(65536,1)+samples(65536,2)+samples(1983,1))
 with open_source(root,image=False) as source:
     lock=dict(files=collect(source))
-    report=assets.run(source,lock,root/'out',delta=True)
+    report=assets.run(source,lock,root/'out',delta=True,compact=sys.argv[2]=='compact')
     files=[f for f in lock['files'].values() if f['role']=='playerAssets']
     print(json.dumps(dict(files=files,release=report)))
 `;
@@ -112,15 +112,27 @@ test('sound packs reject wrong schema, count, truncated or corrupted decoder out
   }
 });
 
-test('locked scene archive streams through Node and the browser decoder', {
-  skip:!process.env.REOBLIVION_DELTA_PACKS
+test('compact planes retain the same decoder and page boundaries',async t=>{
+  const plain=await fixture(t),compact=await fixture(t,'compact');
+  assert.ok(compact.release.assets.bytes < plain.release.assets.bytes);
+  assert.deepEqual(compact.raw,plain.raw);
+  const {mount}=await reader(compact);
+  const {path,bytes}=compact.files[0];
+  for (const [pos,n] of [[65530,12],[2*65536,bytes-2*65536],[0,bytes]])
+    assert.deepEqual(await mount.readAt(path,pos,n),new Uint8Array(plain.raw.subarray(pos,pos+n)));
+});
+
+for (const [manifest,dir] of [['packs-sound',process.env.REOBLIVION_DELTA_PACKS],
+                              ['packs-sound-compact',process.env.REOBLIVION_COMPACT_PACKS]])
+test(manifest+' locked scene archive streams through Node and the browser decoder', {
+  skip:!dir
 }, async()=>{
   const profile='tes4-1.0.228-cb6aa2fb';
   const load=async name=>JSON.parse(await readFile(new URL('../../'+name,import.meta.url)));
-  const release=await load('reports/'+profile+'/packs-sound.json');
+  const release=await load('reports/'+profile+'/'+manifest+'.json');
   const files=Object.values((await load('profiles/'+profile+'/inputs.lock.json')).files)
     .filter(f=>f.role==='playerAssets');
-  const {mount}=await reader({files,release,dir:process.env.REOBLIVION_DELTA_PACKS});
+  const {mount}=await reader({files,release,dir});
   const {path,bytes,sha256}=files.find(f=>f.path==='Data/Oblivion - Sounds.bsa');
   const digest=createHash('sha256');
   for (let pos=0;pos<bytes;pos+=1048576)
