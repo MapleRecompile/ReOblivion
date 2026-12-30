@@ -540,7 +540,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     // Slot and aligned stride give a digit in [1,4096]. Up to four
     // 13-bit digits fit exactly in a Number. Keep longer signatures as text.
     let last=-1,key=streams.length<=4?0:'';
-    for (const stream of streams) {
+    for (let i=0;i<streams.length;i++) {
+      const stream=streams[i];
       if (!stream) return;
       const {slot,stride,offset,vertices}=stream;
       if (!Number.isInteger(slot) || slot<=last || slot>=8 || !vertices?.buffer ||
@@ -706,7 +707,6 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       // The open pass already tracks its current buffers. Keep every old
       // binding until flush, even when a wrapper changes in place.
       if (open.vertex!==primary.vertices.buffer) registerResource(primary.vertices.buffer);
-      if (streams) for (let i=1;i<streams.length;i++) registerResource(streams[i].vertices.buffer);
       if (open.index!==packet.indices.buffer) registerResource(packet.indices.buffer);
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
         pass.setBindGroup(0,row.group,offsets,0,2);
@@ -733,9 +733,15 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       const extra=open.extra??=[];
       for (let i=1;i<streams.length;i++) {
         const {vertices:{buffer},offset}=streams[i];
-        if (extra[i]?.buffer===buffer && extra[i].offset===offset) continue;
+        // Like slot zero, a bound buffer is already tracked until flush.
+        // Snapshot the raw handle even when the guest mutates a wrapper.
+        const bound=extra[i]??={buffer:null,offset:-1};
+        if (bound.buffer!==buffer) {
+          if (batch) registerResource(buffer);
+        } else if (bound.offset===offset) continue;
         pass.setVertexBuffer(i,buffer,offset);
-        extra[i]={buffer,offset};
+        bound.buffer=buffer;
+        bound.offset=offset;
       }
     }
     if (open.index!==packet.indices.buffer || open.indexSize!==indexSize) {

@@ -872,6 +872,37 @@ test('sparse input streams use compact WebGPU slots and snapshot all strides',as
   renderer.close();
 });
 
+test('secondary streams retain replaced buffers across merged passes until submission',async t=>{
+  const {renderer,packet,draw,bindings}=setup(t,{batch:true,mergePasses:true});
+  const first={name:'first'},second={name:'second'};
+  packet.vs.result.reflection.inputs.push({usage:5,usageIndex:0,location:1});
+  packet.elements.push([5,0,1,0,5,0]);
+  packet.streams=[
+    {slot:0,stride:12,offset:0,vertices:{buffer:{}}},
+    {slot:5,stride:8,offset:0,vertices:{buffer:first}}
+  ];
+  const uv=packet.streams[1];
+  for (let i=0;i<40;i++) await draw();
+  uv.offset=8;
+  await draw();
+  uv.vertices.buffer=second;
+  await draw();
+  renderer.endPass();
+  await draw();
+  assert.deepEqual(bindings.vertices.filter(([slot])=>slot===1),
+    [[1,first,0],[1,first,8],[1,second,8],[1,second,8]]);
+  renderer.flush({});
+  assert.equal(renderer.stats().submissions,0);
+  renderer.flush(first);
+  assert.equal(renderer.stats().submissions,1);
+  await draw();
+  renderer.flush(first);
+  assert.equal(renderer.stats().submissions,1);
+  renderer.flush(second);
+  assert.equal(renderer.stats().submissions,2);
+  renderer.close();
+});
+
 test('four to eight streams retain every stride bit, including the last slot',async t=>{
   const {renderer,packet,draw,bindings,layouts}=setup(t,{batch:true});
   for (const count of [4,5,8]) {
