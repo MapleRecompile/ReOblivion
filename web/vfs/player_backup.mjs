@@ -43,5 +43,5 @@ export async function prepareRestore(file,storage) {
   while (used.has('restored '+number+'.ess')) number++;
   const leaf='Restored '+number+'.ess';
   const insert=await planInsert(playerSaves,{leaf,modifiedMs:Date.now(),size:bytes.length,sha256},storage);
-  return {leaf,commit:()=>insert(bytes)};
+  return {leaf,size:bytes.length,commit:()=>insert(bytes)};
 }

@@ -53,7 +53,7 @@ function fail(message) {
   audio.close();music.close();worker.terminate();
 }
 worker.onerror=e=>fail(e.message||'Failed to load the game worker');
-let previous=0;
+let previous=0,loadingSave=false;
 worker.onmessage=({data})=>{
   if (data.error) return fail(data.error+' '+(data.stack??''));
   try {
@@ -71,6 +71,11 @@ worker.onmessage=({data})=>{
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
+  if (data.loaded || data.loadError) {
+    loadingSave=false;
+    loading.hidden=true;
+    if (data.loadError) $('#error').textContent=data.loadError;
+  }
   if (data.savedAt) $('#saved-at').textContent=' · Saved at '+new Date(data.savedAt).toLocaleTimeString();
   if (data.playerSaveContext && location.search!=='?mods=1') {
     const button=$('#saves');
@@ -133,7 +138,7 @@ worker.onmessage=({data})=>{
     if (data.last10sFps!=null) status.title+='\nLast 10 s · '+data.last10sFps+
       ' FPS · Lowest 10 s average '+data.worst10sFps+' FPS (including loading)';
     if (data.frames) {
-      loading.hidden=true;
+      loading.hidden=!loadingSave;
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';
       const rate=data.networkBytesPerSecond===undefined?'Read '+mib(data.bytesPerSecond):
         'Download '+mib(data.networkBytesPerSecond);
@@ -149,7 +154,18 @@ function showManager(show) {
 function launch(mods) {
   resumeAudio();
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine,usePacks:!!engine?.[3]},[offscreen]);
+  let selection;
+  if (mods===undefined) {
+    try {
+      const saved=sessionStorage.getItem('ReOblivion-load');
+      if (saved) {
+        sessionStorage.removeItem('ReOblivion-load');
+        selection=JSON.parse(saved);
+        loadingSave=!!selection;
+      }
+    } catch { /* The regular game can start without session storage. */ }
+  }
+  worker.postMessage({canvas:offscreen,selection,mods,pace,ioWorker,ioWindow,engine:!!engine,usePacks:!!engine?.[3]},[offscreen]);
   document.title='ReOblivion';
   showManager(false);
 }

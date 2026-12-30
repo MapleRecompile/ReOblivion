@@ -91,9 +91,27 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext,globalThis.indexedDB,savedAt=>postMessage({savedAt}));
-  if (!lock) postMessage({playerSaveContext:saveContext});
+
   let settings;
   try {
+    if (!lock) {
+      saveDialog.change=async({deleteSave,importSave})=>{
+        if (deleteSave) return db.deleteSave(deleteSave);
+        const {prepareRestore}=await import('./vfs/player_backup.mjs');
+        return db.importSave(await prepareRestore(importSave));
+      };
+      if (saveDialog.selection) {
+        try {
+          const {selectPlayerSave}=await import('./host/player_load.mjs');
+          saveDialog.advance=await selectPlayerSave(db.saves,saveContext,saveDialog.selection);
+          status('Loading selected save…');
+        } catch (error) {
+          postMessage({loadError:error.message});
+        }
+      }
+      if (!saveDialog.advance) postMessage({playerSaveContext:saveContext});
+      saveDialog.context=saveContext;
+    }
     // The verified fingerprint includes game profile, save namespace, package
     // contents and order. Never share personal INI changes across mod sets.
     settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
@@ -152,7 +170,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     return code;
   };
   const polls=batchPoll===true?(await import('./play-poll.mjs')).batchPoll(rt):null;
-  status('Starting the game…');
+  if (!panel.advance) status('Starting the game…');
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
     if (polls) i+=polls.count-1;
@@ -179,6 +197,14 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
     }
     if (swapped) {
+      if (panel.advance) {
+        const result=panel.advance(rt);
+        if (result) {
+          panel.advance=undefined;
+          postMessage({playerSaveContext:panel.context,loaded:result==='loaded',
+            loadError:result==='timeout'?'Could not load this save automatically. Try again.':undefined});
+        }
+      }
       const saving=checkOptions();
       if (saving) {
         try {await saving;}
@@ -218,10 +244,17 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
 }
 
 self.onmessage=({data})=>{
+  if (data.canvas && data.mods===undefined) saveDialog.selection=data.selection;
   if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow,data.engine,data.usePacks))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
-  else if (data.input) runtime?.receiveInput(data.input);
-  else if (data.savePanel!==undefined) {
+  else if (data.input) {
+    if (!saveDialog.advance) runtime?.receiveInput(data.input);
+  } else if (data.deleteSave || data.importSave) {
+    if (saveDialog.id!==data.id || !saveDialog.resume || !saveDialog.change)
+      return data.reply.postMessage({error:'Reopen Saves and try again.'});
+    saveDialog.change(data).then(leaf=>data.reply.postMessage({leaf}),
+      error=>data.reply.postMessage({error:error.message}));
+  } else if (data.savePanel!==undefined) {
     saveDialog.id=data.savePanel;
     saveDialog.resume?.();
     saveDialog.resume=undefined;

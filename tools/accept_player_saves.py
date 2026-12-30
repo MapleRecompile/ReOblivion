@@ -24,18 +24,16 @@ def check(image,chrome):
         driver='/web/play-worker.mjs'
         code=routes[driver][1]().decode()
         code="import {observeContinue} from '/tests/host/player_continue.mjs';\n"+code
-        code=code.replace('const rt=runtime=createRuntime(w,',
-            'const trial=observeContinue(w,layout,profile.saves,target); const rt=runtime=createRuntime(trial?.driver??w,')
-        code=code.replace("status('Starting the game…');","trial?.attach(rt); status('Starting the game…');")
-        code=code.replace('if (polls) i+=','trial?.check(); if (polls) i+=')
+        code=code.replace('const present=target.present;',
+            'if (panel.advance) observeContinue(profile.saves,target,rt.view); const present=target.present;')
         routes[driver]=('text/javascript',code.encode)
         player=routes['/web/play.mjs'][1]()+b"""
 worker.addEventListener('message',({data})=>{
-  if (data.restoredBytes) document.body.dataset.restored=data.restoredBytes;
+  if (data.restoredHash) document.body.dataset.restored=data.restoredHash;
 });"""
         routes['/web/play.mjs']=('text/javascript',lambda:player)
         check_browser(None,chrome,routes=routes,expected='restored',timeout=200)
-    print('Chrome verified backup, cancel, restore, reload, original saves and Continue')
+    print('Chrome verified save rows, export, import, delete, reload and automatic Continue')
 
 
 if __name__=='__main__':

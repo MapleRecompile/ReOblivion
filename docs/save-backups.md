@@ -4,11 +4,16 @@
 
 点击游戏画面后按 **F5** 快存（Mac 可试 **Fn + F5**）。页面下方的 **Saved at** 表示这次存档已写入浏览器。下次用同一个浏览器和地址打开游戏，在主菜单选择 **Continue**。
 
-- 按 Esc 释放鼠标，点页面顶部 **Saves** 暂停游戏。在要保留的存档旁点 **Download backup**。展开 **Previous saves** 可下载上一代。每份备份只有一个 `.reoblivion` 文件，允许改名。
-- 点 **Restore from file…** 选择自己的备份。确认 **Restore & restart** 后，页面在新位置创建副本并重启游戏。已有存档保持不变，尚未保存的进度会丢失。回到主菜单选 **Continue**。
-- 普通页沿用原来的浏览器存档，与 Mod 管理器的配置分开。普通页只接受自己的单文件备份，Mod 管理器仍使用 ESS 和 JSON 两个文件。两种备份均只检查完整性与兼容信息，无法验证作者。
+按 Esc 释放鼠标，点页面顶部 **Saves** 暂停游戏，查看当前浏览器保留的全部存档。当前和上一代存档按保存时间从新到旧排列。点击 **Close** 或按 Esc 返回游戏。普通页和 Mod 管理器的存档空间相互独立。
 
-在本机已有闸门测试存档和构建时，运行 `.venv/bin/python -m tools.accept_player_saves --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`。测试在独立的 Chrome 配置中核对下载、取消、恢复、重启和原版 Continue 对恢复副本的完整读取。
+鼠标移到某一行，或用 Tab 键聚焦操作按钮。触屏设备直接显示按钮。
+
+- **Load** 确认后重启页面，自动读取选中的那一代。尚未保存的进度会丢失。选择只在本次启动生效，不新增存档，也不改写原文件的保存时间。
+- **Delete** 确认后仅删除选中的那一代，操作无法撤销。如果还有另一代，它将保留并作为当前档继续轮换。
+- **Export** 下载一个 `.reoblivion` 文件，包含选中存档的原始 ESS 和校验信息。文件允许改名。
+- 点击 **Close** 左边的 **Import**，选择自己导出的 `.reoblivion` 文件。校验通过后会添加为 **Restored 1** 等新存档。重复导入会自动编号，不会覆盖已有存档，也不会中断当前游戏。要进入导入的进度，请在该行选择 **Load**。Mod 管理器的 ESS 和 JSON 文件仍由管理器单独处理。
+
+在本机已有闸门测试存档和构建时，运行 `.venv/bin/python -m tools.accept_player_saves --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`。测试在独立的 Chrome 配置中检查两代存档的显示和排序，验证历史存档的导出、损坏文件拒绝、重复导入和删除，核对重启后原版 Continue 读取的字节与导出前一致，并检查游戏 HUD。
 
 ## 从 Mod 管理器导出存档
 

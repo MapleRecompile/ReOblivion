@@ -59,7 +59,35 @@ export async function restoreSaves(storage,context) {
     current.set(key,latest);
   }
   const saves=saveVolume({initial,commit});
-  return {saves,recovered:[...recovered],revisions:()=>[...current.values()].map(r=>r.revision)};
+  async function importSave(plan) {
+    const key=plan.leaf.toLowerCase();
+    if (current.has(key)) throw Error('Save changed. Reopen Saves and try again.');
+    const publish=saves.planSlotChange(key,plan.size,true);
+    const latest=await plan.commit();
+    publish(latest);
+    current.set(key,latest);
+    return latest.leaf;
+  }
+  async function deleteSave({key,part,checksum:expected}) {
+    const stale=()=>Error('Save changed. Reopen Saves and try again.');
+    if (!current.has(key) || recovered.has(key) || !['latest','previous'].includes(part)) throw stale();
+    const row=await storage.get(key);
+    if (!row || row.key!==key || row.latest?.checksum!==current.get(key).checksum ||
+        !expected || row[part]?.checksum!==expected ||
+        !await verify(row.latest,key,context,row.revision) ||
+        ((row.previous || row.revision>1) && !await verify(row.previous,key,context,row.revision-1)))
+      throw stale();
+    const survivor=part==='latest'?row.previous:row.latest;
+    // A single surviving ESS starts its own rotation without a phantom BAK.
+    const latest=survivor && {...survivor,revision:1,backupLeaf:undefined};
+    if (latest) latest.checksum=await checksum(latest);
+    const publish=saves.planSlotChange(key,latest?.size??0);
+    await storage.replace({key,revision:1,latest},row);
+    publish(latest);
+    if (latest) current.set(key,latest);
+    else current.delete(key);
+  }
+  return {saves,importSave,deleteSave,recovered:[...recovered],revisions:()=>[...current.values()].map(r=>r.revision)};
 }
 
 // Pass the returned saves object through createRuntime's profile. Keep
@@ -74,31 +102,35 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB,onS
     request.onsuccess=()=>resolve(request.result);
   });
   db.onversionchange=()=>db.close();
-  function transaction(row) {
+  function transaction(row,expected,readKey) {
     return new Promise((resolve,reject)=>{
       const tx=row?db.transaction('slots','readwrite',{durability:'strict'}):db.transaction('slots');
       const slots=tx.objectStore('slots');
-      const request=row?slots.get(row.key):slots.getAll();
+      const request=row?slots.get(row.key):readKey?slots.get(readKey):slots.getAll();
       let failure;
       tx.onabort=()=>reject(failure??tx.error??Error('save transaction aborted'));
       tx.oncomplete=()=>{
         resolve(row?undefined:request.result);
-        if (row) onSaved?.(row.latest.modifiedMs);
+        if (row && !expected) onSaved?.(row.latest.modifiedMs);
       };
       if (row) request.onsuccess=()=>{
         const old=request.result;
-        if ((old===undefined?0:old.revision)!==row.revision-1 ||
-            old?.latest?.checksum!==row.previous?.checksum) {
+        const stale=expected?
+          old?.revision!==expected.revision || old.latest?.checksum!==expected.latest.checksum ||
+            old.previous?.checksum!==expected.previous?.checksum :
+          (old===undefined?0:old.revision)!==row.revision-1 || old?.latest?.checksum!==row.previous?.checksum;
+        if (stale) {
           failure=Object.assign(Error('stale save generation'),{name:'SaveConflict'});
           tx.abort();
           return;
         }
-        slots.put(row);
+        if (row.latest) slots.put(row);
+        else slots.delete(row.key);
       };
     });
   }
   try {
-    const state=await restoreSaves({load:()=>transaction(),replace:transaction},context);
+    const state=await restoreSaves({load:()=>transaction(),get:key=>transaction(null,null,key),replace:transaction},context);
     return {...state,close:()=>db.close()};
   } catch (error) {db.close();throw error;}
 }

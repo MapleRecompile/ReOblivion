@@ -1,109 +1,123 @@
-import {listSaveExports,playerSaves} from './vfs/save_export.mjs';
-import {downloadBackup,prepareRestore} from './vfs/player_backup.mjs';
+import {listSaveExports,playerSaves,readSaveExport} from './vfs/save_export.mjs';
+import {downloadBackup} from './vfs/player_backup.mjs';
 
 const $=selector=>document.querySelector(selector);
 const label=entry=>entry.key==='quicksave.ess'?'Quick save':entry.key==='autosave.ess'?'Autosave':
   (entry.leaf??entry.key).replace(/\.ess$/i,'');
 
-export function openSaves(worker,context,restart=()=>location.reload()) {
+function row(entry,act) {
+  const item=document.createElement('li'),name=document.createElement('span'),date=document.createElement('small');
+  item.className='save-row';
+  name.textContent=label(entry);
+  date.textContent=entry.invalid?'Damaged save':new Date(entry.modifiedMs).toLocaleString();
+  name.append(date);
+  item.append(name);
+  if (entry.invalid) return item;
+  const actions=document.createElement('span');
+  actions.className='save-actions';
+  const description=label(entry)+' · '+date.textContent;
+  for (const text of ['Load','Delete','Export']) {
+    const button=document.createElement('button');
+    button.textContent=text;
+    button.dataset.action=text.toLowerCase();
+    button.setAttribute('aria-label',text+' '+description);
+    button.onclick=()=>act(button.dataset.action,entry,description);
+    actions.append(button);
+  }
+  item.append(actions);
+  return item;
+}
+
+function updateSave(worker,id,change) {
+  return new Promise((resolve,reject)=>{
+    const {port1,port2}=new MessageChannel();
+    port1.onmessage=({data})=>{
+      port1.close();
+      if (data.error) reject(Error(data.error));
+      else resolve(data.leaf);
+    };
+    worker.postMessage({...change,id,reply:port2},[port2]);
+  });
+}
+
+export function openSaves(worker,context) {
   if (context!==playerSaves.saveContext) throw Error('This game uses a different set of saves.');
-  const dialog=$('#save-panel'),close=$('#save-close'),message=$('#save-message');
-  const browse=$('#save-browse'),list=$('#save-list'),pick=$('#restore-pick'),file=$('#restore-file');
-  const review=$('#save-review'),confirm=$('#restore-confirm'),cancel=$('#restore-cancel');
+  const dialog=$('#save-panel'),message=$('#save-message'),list=$('#save-list');
+  const pick=$('#save-import'),file=$('#save-file');
   const id=Number(dialog.dataset.session??0)+1;
   dialog.dataset.session=id;
-  let plan;
-  function reset() {
-    plan=undefined;
-    review.hidden=true;
-    browse.hidden=false;
-    file.value='';
-    message.textContent='';
-  }
-  function busy(value) {
-    for (const button of dialog.querySelectorAll('button')) button.disabled=value;
-  }
-  async function run(text,work) {
-    busy(true);
-    message.textContent=text;
-    try {await work();}
-    catch (error) {
-      reset();
-      message.textContent=error.name==='QuotaExceededError'?'Your browser is out of space.':error.message;
-    } finally {busy(false);}
-  }
-  function row(entry) {
-    const item=document.createElement('div'),name=document.createElement('span');
-    item.className='save-row';
-    item.append(name);
-    name.textContent=label(entry);
-    if (entry.invalid) {
-      name.append(' · Damaged save');
-      return item;
-    }
-    const date=document.createElement('small'),button=document.createElement('button');
-    date.textContent=new Date(entry.modifiedMs).toLocaleString();
-    name.append(date);
-    button.textContent='Download backup';
-    button.onclick=()=>run('Preparing backup…',async()=>{
-      const backup=await downloadBackup(entry);
-      const a=document.createElement('a');
-      a.href=URL.createObjectURL(backup);
-      a.download=backup.name;
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      message.textContent='Keep this file to restore your progress later.';
-    });
-    item.append(button);
-    return item;
-  }
-  async function showList() {
+  const active=()=>dialog.open && Number(dialog.dataset.session)===id;
+  let busy=false;
+  async function refresh() {
     const entries=await listSaveExports(playerSaves);
+    if (!active()) return;
     entries.sort((a,b)=>(b.modifiedMs??0)-(a.modifiedMs??0));
-    const latest=entries.filter(e=>e.part==='latest'),older=entries.filter(e=>e.part==='previous');
-    list.replaceChildren(...latest.map(row));
-    if (!entries.length) list.textContent='No saves yet. Start a new game and press F5 after creating your character.';
-    if (older.length) {
-      const details=document.createElement('details'),summary=document.createElement('summary');
-      summary.textContent='Previous saves';
-      details.append(summary,...older.map(row));
-      list.append(details);
-    }
-    message.textContent='';
+    list.replaceChildren(...entries.map(entry=>row(entry,act)));
+    message.textContent=entries.length?'':'No saves yet.';
   }
+  async function act(action,entry,description) {
+    if (busy || !active()) return;
+    if (action==='delete' && !confirm('Delete '+description+'? This cannot be undone.')) return;
+    if (action==='load' && !confirm('Load '+description+'? The game will restart and unsaved progress will be lost.')) return;
+    busy=true;
+    for (const button of dialog.querySelectorAll('button')) button.disabled=true;
+    try {
+      if (action==='import') {
+        message.textContent='Checking save…';
+        const leaf=await updateSave(worker,id,{importSave:entry});
+        await refresh();
+        message.textContent='Imported '+label({leaf})+'.';
+        dialog.scrollTop=0;
+      } else if (action==='delete') {
+        message.textContent='Deleting…';
+        await updateSave(worker,id,{deleteSave:entry});
+        $('#saved-at').textContent='';
+        await refresh();
+      } else if (action==='load') {
+        message.textContent='Loading save…';
+        await readSaveExport(playerSaves,entry);
+        const {key,part,checksum}=entry;
+        sessionStorage.setItem('ReOblivion-load',JSON.stringify({key,part,checksum}));
+        location.reload();
+      } else {
+        message.textContent='Exporting…';
+        const backup=await downloadBackup(entry);
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(backup);
+        a.download=backup.name;
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+        message.textContent='';
+      }
+    } catch (error) {
+      message.textContent=error.message;
+    } finally {
+      busy=false;
+      for (const button of dialog.querySelectorAll('button')) button.disabled=false;
+    }
+  }
+  async function paused({data}) {
+    if (data.savePanel!==id || !active()) return;
+    worker.removeEventListener('message',paused);
+    message.textContent='Reading saves…';
+    try {await refresh();}
+    catch (error) {if (active()) message.textContent=error.message;}
+    finally {if (active()) pick.disabled=false;}
+  }
+  pick.disabled=true;
   pick.onclick=()=>file.click();
   file.onchange=()=>{
     const [backup]=file.files;
-    if (!backup) return;
-    run('Checking backup…',async()=>{
-      plan=await prepareRestore(backup);
-      $('#restore-name').textContent=backup.name;
-      browse.hidden=true;
-      review.hidden=false;
-      message.textContent='';
-    });
+    file.value='';
+    if (backup) act('import',backup);
   };
-  cancel.onclick=()=>{reset();pick.focus();};
-  confirm.onclick=()=>run('Restoring…',async()=>{
-    await plan.commit();
-    restart();
-  });
-  close.onclick=()=>dialog.close();
-  dialog.oncancel=e=>{if (close.disabled) e.preventDefault();};
+  $('#save-close').onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if (busy) e.preventDefault();};
   dialog.onclose=()=>{
     worker.removeEventListener('message',paused);
     worker.postMessage({savePanel:0});
     list.replaceChildren();
-    reset();
   };
-  function paused({data}) {
-    if (data.savePanel!==id || !dialog.open) return;
-    worker.removeEventListener('message',paused);
-    browse.hidden=false;
-    run('Reading saves…',showList);
-  }
-  reset();
-  browse.hidden=true;
   message.textContent='Waiting for the game to pause…';
   dialog.showModal();
   worker.addEventListener('message',paused);

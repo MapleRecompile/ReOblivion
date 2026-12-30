@@ -11,9 +11,10 @@ function storage() {
   return {
     rows:[],
     load(){return structuredClone(this.rows);},
+    get(key){return this.load().find(row=>row.key===key);},
     replace(row) {
       if (this.failure) throw this.failure;
-      this.rows=[structuredClone(row)];
+      this.rows=row.latest?[structuredClone(row)]:[];
     }
   };
 }
@@ -154,4 +155,36 @@ test('a failed rotated commit restores the old name without publishing partial b
   assert.equal(overflow.close(),false);
   assert.deepEqual(saves.read(path),data(1));
   assert.deepEqual(saves.stats(),{used:data(1).length,files:1,writers:0});
+});
+
+for (const part of ['latest','previous']) test('delete only '+part+' and keep the live autosave writable',async()=>{
+  const db=storage(),state=await restoreSaves(db,context);
+  const bak=saveDir+'\\autosave.bak';
+  await write(state,data(1));
+  assert.equal(state.saves.rotate(path,bak),0);
+  await write(state,data(2));
+  const key='autosave.ess',entry={key,part,checksum:db.rows[0][part].checksum};
+  const read=state.saves.reader(path);
+  await assert.rejects(state.deleteSave({...entry,checksum:'old'}),/changed/);
+  db.failure=Error('transaction aborted');
+  await assert.rejects(state.deleteSave(entry),/aborted/);
+  db.failure=null;
+  assert.deepEqual(state.saves.read(path),data(2));
+  assert.deepEqual(state.saves.read(bak),data(1));
+  await state.deleteSave(entry);
+  const kept=data(part==='latest'?1:2);
+  assert.deepEqual(state.saves.read(path),kept);
+  assert.deepEqual(read(0,100),data(2));
+  assert.equal(state.saves.stat(bak),undefined);
+  assert.equal(state.saves.stats().used,kept.length);
+  assert.deepEqual((await restoreSaves(db,context)).saves.read(path),kept);
+  assert.equal(state.saves.rotate(path,bak),0);
+  await write(state,data(3));
+  assert.deepEqual((await restoreSaves(db,context)).saves.read(bak),kept);
+  for (const part of ['previous','latest'])
+    await state.deleteSave({key,part,checksum:db.rows[0][part].checksum});
+  assert.equal(db.rows.length,0);
+  assert.equal(state.saves.stats().used,0);
+  await write(state,data(4));
+  assert.deepEqual(state.revisions(),[1]);
 });

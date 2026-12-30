@@ -34,6 +34,7 @@ export async function planInsert(preview,record,storage=globalThis.indexedDB) {
     latest.checksum=await saveChecksum(latest);
     if (!await verifySaveRecord(latest,key,context,1)) throw Error('The save has changed. Select the file again.');
     await insert(storage,name,{key,latest,revision:1},expected);
+    return latest;
   };
 }
 

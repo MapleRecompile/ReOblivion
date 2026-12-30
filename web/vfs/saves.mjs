@@ -120,11 +120,26 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
       abort() {finish();empty.delete(key);rollback(key);}
     };
   }
+  // Called only while the player is paused. Keep existing readers pinned
+  // and publish the slot change only after the database commits.
+  function planSlotChange(key,size,adding=false) {
+    if (active.size || rotations.has(key) || empty.has(key) || files.has(key)===adding)
+      throw Error('A save is in progress. Try again in a moment.');
+    const bak=key.slice(0,-4)+'.bak';
+    const total=used-(files.get(key)?.bytes.length??0)-(files.get(bak)?.bytes.length??0)+size;
+    if (total>maxBytes) throw Error('This save exceeds the storage limit.');
+    return keep=>{
+      files.delete(bak);
+      if (keep) files.set(key,keep);
+      else files.delete(key);
+      used=total;
+    };
+  }
   function metadata(row) {
     if (row) return {path:row.leaf,bytes:row.bytes.length,modifiedMs:row.modifiedMs,directory:false};
   }
   return {
-    create,rotate,removeBackup,
+    create,rotate,removeBackup,planSlotChange,
     stat:path=>metadata(lookup(path)),
     read:path=>files.get(keyOf(path))?.bytes.slice(),
     reader(path) {
