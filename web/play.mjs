@@ -43,6 +43,8 @@ canvas.onclick=()=>{
 };
 $('#full').onclick=()=>canvas.requestFullscreen();
 function fail(message) {
+  $('#saves').hidden=true;
+  if ($('#save-panel').open) $('#save-panel').close();
   $('#error').textContent='Game stopped · '+message;
   loading.hidden=true;
   log(message);
@@ -69,6 +71,22 @@ worker.onmessage=({data})=>{
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
+  if (data.savedAt) $('#saved-at').textContent=' · Saved at '+new Date(data.savedAt).toLocaleTimeString();
+  if (data.playerSaveContext && location.search!=='?mods=1') {
+    const button=$('#saves');
+    button.hidden=false;
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {
+        const {openSaves}=await import('./play-saves.mjs');
+        button.disabled=false;
+        openSaves(worker,data.playerSaveContext);
+      } catch (error) {
+        button.disabled=false;
+        $('#error').textContent='Could not open saves · '+error.message;
+      }
+    };
+  }
   if (data.profile) {
     const label=$('header small');
     label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+(data.plugins.length===1?' plugin':' plugins');

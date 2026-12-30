@@ -108,6 +108,8 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 
 在本机已有 1.0.228 的 `build/post`、`generated/post`、Python 环境与相邻的 `../v86` 着色器转译器时，运行 `node tools/play.mjs`，用支持 WebGPU 的 Chrome 打开 [本机试玩页](http://127.0.0.1:8937/)。镜像默认取自 `../retro-gaming-site/game/oblivion.img`，可通过 `REOBLIVION_IMAGE` 指定。只监听回环地址。可在命令末尾指定其他端口，换端口会使用独立的浏览器存档。
 
+**保存与继续游戏**　在普通试玩页点击画面，按 **F5** 快存（Mac 可试 **Fn + F5**）。下次在主菜单选 **Continue**。想换设备时按 Esc 释放鼠标，在页面顶部点 **Saves → Download backup**。在另一台设备的普通试玩页点 **Saves → Restore from file…**，选下载的 `.reoblivion` 文件，确认 **Restore & restart**，重启后选 **Continue**。原有存档会保留，重启前请先保存当前进度。
+
 使用[本地 Mod 管理器](http://127.0.0.1:8937/?mods=1)可以选择已解压的目录、排列资源和插件顺序、导入导出 `Plugins.txt`、检查存档依赖，并将存档按配置隔离。首次使用前请在 `tools/pack/worker` 运行 `npm ci` 安装文件校验依赖。参见[管理器操作](docs/mod-preview.md#试玩时选择本地-mod)和[浏览器启动验收](docs/mod-play.md)。已在 1.0.228 上分别验证[菜单 XML 和音频](reports/tes4-1.0.228-cb6aa2fb/mod-rules.json)、[DDS 纹理](reports/tes4-1.0.228-cb6aa2fb/mod-textures.json)和[两个测试 ESP 的顺序、ID 映射与回退](reports/tes4-1.0.228-cb6aa2fb/mod-plugins.json)。
 
 试玩页会[按配置保存个人设置](docs/play-settings.md)，支持从 Mod 管理器[备份当前和上一代存档、恢复到空槽](docs/save-backups.md)。

@@ -64,7 +64,7 @@ export async function restoreSaves(storage,context) {
 
 // Pass the returned saves object through createRuntime's profile. Keep
 // generations outside of the disposable asset and engine caches.
-export async function openSaveStore(key,context,storage=globalThis.indexedDB) {
+export async function openSaveStore(key,context,storage=globalThis.indexedDB,onSaved) {
   if (!storage || typeof key!=='string' || !/^[a-z0-9._:-]{1,128}$/i.test(key))
     throw Error('invalid save store or key');
   const db=await new Promise((resolve,reject)=>{
@@ -81,7 +81,10 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB) {
       const request=row?slots.get(row.key):slots.getAll();
       let failure;
       tx.onabort=()=>reject(failure??tx.error??Error('save transaction aborted'));
-      tx.oncomplete=()=>resolve(row?undefined:request.result);
+      tx.oncomplete=()=>{
+        resolve(row?undefined:request.result);
+        if (row) onSaved?.(row.latest.modifiedMs);
+      };
       if (row) request.onsuccess=()=>{
         const old=request.result;
         if ((old===undefined?0:old.revision)!==row.revision-1 ||

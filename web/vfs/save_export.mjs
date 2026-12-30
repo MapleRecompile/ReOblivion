@@ -1,10 +1,17 @@
 import {saveDir,saveLeaf} from './profile.mjs';
 import {verifySaveRecord} from './save_store.mjs';
 
-// Only a preflighted Mod manager identity may select a database. The ordinary
-// diagnostic game, other origins and keys supplied in external files are out
-// of scope. Neither the restore path nor a writer is opened by this module.
-export function saveDatabaseName({saveKey,saveContext,lock}) {
+// The regular player has one fixed installation. Only this exact object or
+// a verified Mod Manager profile can select storage, never an imported file.
+export const playerSaves=Object.freeze({
+  saveKey:'ReOblivion-local',
+  saveContext:JSON.stringify(['tes4-1.0.228-cb6aa2fb',[['oblivion.esm','base'],['check.esp','check']]])
+});
+
+export function saveDatabaseName(preview) {
+  const {saveKey,saveContext,lock}=preview;
+  if (preview===playerSaves) return 'ReOblivion-saves-'+saveKey;
+  if (!lock?.config) throw Error('Missing verified save profile.');
   const {config:{saveNamespace,id,gameProfile},fingerprint}=lock;
   if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(saveNamespace) || id!==saveNamespace ||
       gameProfile!=='tes4-1.0.228-cb6aa2fb' || !/^[a-f0-9]{64}$/.test(fingerprint) ||

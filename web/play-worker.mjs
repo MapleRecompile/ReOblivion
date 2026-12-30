@@ -16,6 +16,7 @@ import '/vendor/d9wg.js';
 
 const status=text=>postMessage({text});
 let runtime;
+const saveDialog={};
 // A chain of scheduler.yield() continuations can outrank incoming input
 // messages for seconds, even while presenting hundreds of frames per second.
 // Queue a normal task so earlier mouse, keyboard and focus messages can run.
@@ -89,7 +90,8 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   status('Loading saves and settings…');
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
-  const db=await openSaveStore(saveKey,saveContext);
+  const db=await openSaveStore(saveKey,saveContext,globalThis.indexedDB,savedAt=>postMessage({savedAt}));
+  if (!lock) postMessage({playerSaveContext:saveContext});
   let settings;
   try {
     // The verified fingerprint includes game profile, save namespace, package
@@ -108,14 +110,14 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
           throw error;
         }
       }};
-    await loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,config);
+    await loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,config,saveDialog);
   } finally {
     settings?.close();
     db.close();
   }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer}) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer},panel={}) {
   const target=display(device,canvas,{batch:true,fixedBatch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
@@ -187,6 +189,12 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       }
     }
     if (swapped || !(i%2048)) {
+      // Finish any open save before exposing the list or allowing a restart.
+      if (panel.id && !profile.saves.stats().writers) {
+        postMessage({savePanel:panel.id});
+        await new Promise(resolve=>{panel.resume=resolve;});
+        lastYield=performance.now();
+      }
       const now=performance.now(),row=metrics.sample(now,source);
       if (row) postMessage({...row,iniRevision:settings.revision,pc:w.pc().toString(16)});
       if (swapped || now-lastYield>16) {
@@ -213,4 +221,9 @@ self.onmessage=({data})=>{
   if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow,data.engine,data.usePacks))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
   else if (data.input) runtime?.receiveInput(data.input);
+  else if (data.savePanel!==undefined) {
+    saveDialog.id=data.savePanel;
+    saveDialog.resume?.();
+    saveDialog.resume=undefined;
+  }
 };

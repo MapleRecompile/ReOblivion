@@ -15,10 +15,45 @@ canvas{display:block;width:100%;aspect-ratio:4/3;outline:none}canvas:focus{curso
 #manage{color:#dbbf86;text-decoration:none;border-bottom:1px solid #77603d}
 #manage:hover{color:#fff2ce}
 main:has(#mods:not([hidden])){width:min(1120px,96vw)}
+#saves,#restore-confirm{background:#553e21;border-color:#b59458;color:#fff1cd}
+button:disabled{opacity:.55;cursor:default}
+#save-hint{font-size:13px;color:#dbc69c}
+#save-hint kbd{padding:1px 5px;border:1px solid #76674e;border-radius:4px}
+#save-panel{width:min(480px,94vw);max-height:88dvh;background:#1e1b16;color:#eee3ca;border:1px solid #88734d;border-radius:10px;padding:20px}
+#save-panel::backdrop{background:#090703b8}
+#save-panel h2{font:normal 24px Georgia,serif;color:#e5ca91;margin:0 auto 0 0}
+#save-panel p{margin:10px 0;color:#d3c5a9;overflow-wrap:anywhere}
+#save-panel section{border-top:1px solid #534735;padding-top:14px;margin-top:14px}
+#save-panel .save-row{display:flex;align-items:center;gap:10px;padding:9px 0;overflow-wrap:anywhere}
+.save-row span{flex:1}
+.save-row small{display:block;color:#c4b597}
+#save-panel summary{cursor:pointer;color:#dec48c;padding:6px 0}
+#save-panel [role=status]{color:#f2d492;margin-bottom:0}
+#save-panel [role=status]:empty{display:none}
 </style></head><body><main>
-<header><h1>ReOblivion</h1><small>1.0.228</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod Manager</a><button id="sound">Mute</button><button id="full">Fullscreen</button></header>
+<header><h1>ReOblivion</h1><small>1.0.228</small><a id="manage" href="/?mods=1" target="_blank" rel="noopener" hidden>Mod Manager</a><button id="saves" aria-haspopup="dialog" hidden>Saves</button><button id="sound">Mute</button><button id="full">Fullscreen</button></header>
 <div id="mods" hidden></div>
 <section id="stage"><canvas width="1024" height="768" tabindex="0"></canvas><div id="loading">Starting WebGPU…</div></section>
-<footer><span id="status"></span></footer>
+<footer><span id="save-hint"><kbd>F5</kbd> Quick save · Choose <b>Continue</b> next time <span id="saved-at" role="status"></span></span><span id="status"></span></footer>
+<dialog id="save-panel" aria-labelledby="save-title">
+  <header><h2 id="save-title">Game saves</h2><button id="save-close" autofocus>Close</button></header>
+  <p>Press <b>F5</b> while playing to save. On Mac, try <b>Fn + F5</b>. Choose <b>Continue</b> on the main menu to resume.</p>
+  <section id="save-browse">
+    <b>In this browser</b>
+    <div id="save-list"></div>
+    <p>Download a backup before clearing site data or switching devices.</p>
+    <button id="restore-pick">Restore from file…</button>
+    <input id="restore-file" type="file" accept=".reoblivion" hidden>
+  </section>
+  <section id="save-review" hidden>
+    <b>Restore this backup and restart?</b>
+    <p id="restore-name"></p>
+    <p>Only use your own backups. Your existing saves will stay intact. You’ll lose any unsaved progress.</p>
+    <p>After the game restarts, choose <b>Continue</b>.</p>
+    <button id="restore-confirm">Restore &amp; restart</button>
+    <button id="restore-cancel">Cancel</button>
+  </section>
+  <p id="save-message" role="status"></p>
+</dialog>
 <div id="error"></div>
 </main><script type="module" src="/web/play.mjs"></script></body></html>

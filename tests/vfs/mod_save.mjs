@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readSavePlugins,compareSavePlugins} from '../../web/mods/save.mjs';
 import {restoreSaves} from '../../web/vfs/save_store.mjs';
 import {saveDir} from '../../web/vfs/profile.mjs';
-import {listSaveExports,readSaveExport} from '../../web/vfs/save_export.mjs';
+import {downloadBackup,prepareRestore} from '../../web/vfs/player_backup.mjs';
+import {playerSaves,listSaveExports,readSaveExport} from '../../web/vfs/save_export.mjs';
 import {prepareBackup} from '../../web/mods/backups.mjs';
 import {inspectBackup} from '../../web/mods/restore.mjs';
 import {profileFingerprint} from '../../web/vfs/mod_profile.mjs';
@@ -73,9 +74,9 @@ async function destination(id='unit') {
 const preview=await destination(),{fingerprint}=preview.lock;
 const name='ReOblivion-saves-'+preview.saveKey;
 const path=saveDir+'\\QuickSave.ess';
-async function journalFixture() {
+async function journalFixture(profile=preview,names=[master]) {
   const journal={rows:[],load(){return [];},replace(row){this.rows=[structuredClone(row)];}};
-  const {saves}=await restoreSaves(journal,preview.saveContext);
+  const {saves}=await restoreSaves(journal,profile.saveContext);
   async function write(names=[master]) {
     const bytes=fixture(names).bytes;
     bytes[38]=journal.rows.length?(journal.rows[0].revision+1):1;
@@ -85,9 +86,10 @@ async function journalFixture() {
     writer.close();
     return bytes;
   }
-  const first=await write();
+  const first=await write(names);
   saves.rotate(path,saveDir+'\\QuickSave.bak');
-  const next=await write();
+  const next=await write(names);
+  const name='ReOblivion-saves-'+profile.saveKey;
   const storage={opened:0,closed:0,databases:async()=>[{name,version:1}],open(database) {
     assert.equal(database,name);
     this.opened++;
@@ -227,4 +229,37 @@ test('restore rejects occupied slots, unsafe aliases, broken journals and aggreg
   journal.rows[0].latest.bytes[52]^=1;
   await assert.rejects(plan('New'),/damaged/);
   assert.equal(storage.opened,storage.closed);
+});
+
+test('regular player exports both generations as standalone, renameable backups',async()=>{
+  const {storage,first,next,journal}=await journalFixture(playerSaves,[master,'Check.esp']);
+  const before=structuredClone(journal.rows);
+  const entries=await listSaveExports(playerSaves,storage);
+  assert.equal(entries.length,2);
+  for (const [i,entry] of entries.entries()) {
+    const file=await downloadBackup(entry,storage);
+    assert.match(file.name,/\.reoblivion$/);
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    assert.deepEqual(Buffer.from(bytes.slice(-entry.size)),i?first:next);
+    const plan=await prepareRestore(new File([file],'my copy (1).reoblivion'),storage);
+    assert.equal(plan.leaf,'Restored 1.ess');
+    bytes[0]^=1;
+    await assert.rejects(prepareRestore(new File([bytes],file.name),empty),/version/);
+    bytes[0]^=1;
+    bytes[bytes.length-5]^=1;
+    await assert.rejects(prepareRestore(new File([bytes],file.name),empty),/damaged/);
+    await assert.rejects(prepareRestore(file.slice(0,10),empty));
+  }
+  assert.deepEqual(journal.rows,before);
+  await assert.rejects(listSaveExports({...playerSaves},storage),/profile/);
+  await assert.rejects(prepareRestore(new File([next],'unverified.ess'),empty));
+});
+
+test('regular player rejects a mismatched plugin list and a stale selection',async()=>{
+  const {storage,write}=await journalFixture(playerSaves,[master,'Check.esp']);
+  const [entry]=await listSaveExports(playerSaves,storage);
+  await write([master]);
+  await assert.rejects(downloadBackup(entry,storage),/changed/);
+  const [replacement]=await listSaveExports(playerSaves,storage);
+  await assert.rejects(downloadBackup(replacement,storage),/different game files/);
 });
