@@ -1,14 +1,34 @@
 import json
 import unittest
 
+from tools.perf.opening_routes import dialogue_groups
 from tools.scene_routes import PLAN, groups, slot, validate
 
 
 class SceneRoutesTest(unittest.TestCase):
     def test_release_plan(self):
         plan = json.loads(PLAN.read_bytes())
-        self.assertEqual(len(validate(plan)), 10582)
-        self.assertEqual(sum(len(entries) for entries, _ in plan), 2610)
+        self.assertEqual(len(validate(plan)), 10681)
+        self.assertEqual(sum(len(entries) for entries, _ in plan), 2699)
+
+    def test_dialogue_edges_preserve_existing_slots_and_only_predict_local_pcs(self):
+        a = 0x69a283
+        old = next(p for p in range(0x401000, 0x450000) if slot(p) == slot(a))
+        plan = [[[old], [[old]]]]
+        mapping = {
+            '0x0029A283': {'exit': 'branch', 'targets': ['0x0029A291', '0x0029A200']},
+            '0x0029A291': {'exit': 'call', 'targets': ['0x00296C10', '0x0029A29A']},
+            '0x0029A29A': {'exit': 'branch', 'targets': ['0x0029A283']},
+            '0x00296C10': {'exit': 'branch', 'targets': ['0x00296C2C']},
+            '0x00296C2C': {'exit': 'return', 'targets': []},
+        }
+        result = dialogue_groups(plan, mapping)
+        self.assertEqual(result[:1], plan)
+        heads, rows = result[1]
+        self.assertNotIn(a, heads)
+        self.assertIn([a, 0x69a291], rows)
+        self.assertIn([0x69a291, 0x696c10], rows)
+        self.assertIn([0x696c2c, 0x69a29a], rows)
 
     def test_rejects_aliases_and_foreign_edges(self):
         a = 0x401000

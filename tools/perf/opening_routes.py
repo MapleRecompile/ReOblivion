@@ -61,7 +61,40 @@ def group(trace, mapping):
     return plan
 
 
+def dialogue_groups(plan, mapping):
+    """Add the decoder loops seen in the guard save without evicting existing entries."""
+    used = set(validate(plan))
+    occupied = {slot(pc) for entries, _ in plan for pc in entries}
+    # Never infer successors from address adjacency. The bit-reader RET
+    # can return to multiple callers. Treat its common continuations as
+    # predictions, subject to the same run-time PC check as direct edges.
+    returns = {0x696c2c: [0x69a29a, 0x69a409, 0x69a43c]}
+    regions = [((0x696c10, 0x696c50), (0x69a230, 0x69a460)),
+               ((0x69b6b0, 0x69b700),),
+               ((0x69b410, 0x69b4b0), (0x69d420, 0x69d550))]
+    blocks = {int(key, 16) + 0x400000: value for key, value in mapping.items()
+              if 0x296c10 <= int(key, 16) < 0x29d550}
+    result = list(plan)
+    for ranges in regions:
+        members = {pc for pc in blocks if pc not in used and any(lo <= pc < hi for lo, hi in ranges)}
+        heads, rows = [], []
+        for pc in sorted(members):
+            if slot(pc) not in occupied:
+                occupied.add(slot(pc))
+                heads.append(pc)
+            block = blocks[pc]
+            targets = [int(rva, 16) + 0x400000 for rva in block['targets']]
+            if block['exit'] == 'call':
+                targets = targets[:1]
+            rows.append([pc, *(t for t in returns.get(pc, targets) if t in members)])
+        if heads:
+            result.append([heads, rows])
+    validate(result)
+    return result
+
+
 if __name__ == '__main__':
     mapping = json.loads((ROOT / 'generated/release/engine/source-map.json').read_bytes())
     plan = group(json.loads(Path(sys.argv[1]).read_bytes())['chunk'], mapping)
+    plan = dialogue_groups(plan, mapping)
     print('[\n' + ',\n'.join(json.dumps(g, separators=(',', ':')) for g in plan) + '\n]')

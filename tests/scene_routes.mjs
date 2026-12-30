@@ -38,7 +38,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?2590:842);
+  assert.equal(pcs.length,n===1?2679:901);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -73,4 +73,40 @@ for (const pc of [0x400160,0x20000,0xc00190,0xce0000,0xffffffff]) {
   assert.equal(b.run_scene(65536),a.run(65536));
   assert.equal(b.pc(),a.pc());
   assert.equal(b.last(),a.last());
+}
+
+// Walk a synthetic three-level table through the decoder's common
+// call/return edge. Cut the budget on either side of the byte refill.
+function readBits(w,run,n) {
+  const base=0x9000000;
+  w.enter(0x69a283);
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const r=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+  const bytes=new Uint8Array(cpu.buffer,w.guest()+base,1024);
+  const words=new Uint32Array(cpu.buffer,bytes.byteOffset,256);
+  bytes.fill(0);
+  r[0]=base;
+  r[4]=base+512;
+  r[6]=0;
+  r[7]=base+64;
+  words[0]=0x01010101;
+  words[1]=0x11000101;
+  words[(64+32)/4]=base;
+  words[132]=8;
+  words[136]=base+96;
+  words[137]=base+100;
+  words[140]=base+128;
+  words[35]=base+256;
+  words[36]=1;
+  words[37]=base+320;
+  words[64]=1;
+  words[65]=64;
+  for (let i=1;i<=8;i++) words[80+i]=1<<(i-1);
+  const status=run(n);
+  return {status,pc:w.pc(),last:w.last(),cpu,bytes};
+}
+for (let n=0;n<=32;n++) {
+  const expected=readBits(a,a.run,n);
+  assert.deepEqual(readBits(b,b.run_scene,n),expected);
+  if (n===32) assert.equal(expected.bytes[132],3);
 }
