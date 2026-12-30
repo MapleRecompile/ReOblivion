@@ -63,3 +63,20 @@ class ListMiss(unittest.TestCase):
         self.assertEqual((guards['checks'],guards['traps'],guards['routes']), (2968,2636,88))
         self.assertEqual(sum(r['checks'] for r in guards['results']), 100360)
         self.assertTrue(all(not r['mismatches'] for r in guards['results']))
+
+    def test_previous_store_cache(self):
+        first, final = [json.loads((REPORT/name).read_bytes()) for name in (
+            'list-miss-stream-f358545cc792-local.json',
+            'list-miss-stream-7059923b76d0-local.json')]
+        self.assertEqual(first['previous'], final['previous'])
+        self.assertEqual(final['previous']['sha'], store_release.LEAN)
+        self.assertEqual(final['previousParent'], compose_cold.COMBINED_TRANSFORM)
+        self.assertEqual(final['parent'], trial.FULL)
+        self.assertEqual(final['anchored']['sha'], trial.LEAN)
+        for row, reused, fetched in ((first,7,13277814),(final,112,303302)):
+            self.assertEqual(row['anchored']['blocks'], 115)
+            self.assertEqual(row['anchored']['reusable'], reused)
+            self.assertEqual(row['load']['upgrade']['changed']['requested'], fetched)
+            self.assertEqual(row['load']['warm']['requested'], 18306)
+            self.assertEqual(row['load']['warm']['ranges'], 0)
+        self.assertEqual(final['load']['cold']['requested'], 16251301)

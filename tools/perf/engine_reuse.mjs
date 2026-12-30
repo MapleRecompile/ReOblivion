@@ -44,22 +44,26 @@ function measure({sha,schema,metadata,rows},cached=new Set()) {
 const args=process.argv.slice(4);
 const stream=args[0]==='--stream';
 if(stream) args.shift();
-const usage='expected previous and candidate build directories [--stream] [--anchor build [--parent build]]';
-assert.ok(process.argv.length>=4 && (!args.length || (args[0]==='--anchor' && (args.length===2 || (args.length===4 && args[2]==='--parent')))),usage);
+const usage='expected previous and candidate build directories [--stream] [--anchor build [--parent build [--previous-parent build]]]';
+assert.ok(process.argv.length>=4 && [0,2,4,6].includes(args.length) &&
+  (!args.length || args[0]==='--anchor') && (args.length<4 || args[2]==='--parent') &&
+  (args.length<6 || args[4]==='--previous-parent'),usage);
 const anchor=args.length?source(args[1]):undefined;
-const parent=args.length===4?source(args[3]):undefined;
+const parent=args.length>=4?source(args[3]):undefined;
+const oldReference=args.length===6?anchoredSource(source(args[5]),anchor):anchor;
 const reference=parent?anchoredSource(parent,anchor):anchor;
 const prior=source(process.argv[2]),next=source(process.argv[3]);
-const old=await catalog(prior,anchor);
+const old=await catalog(prior,oldReference);
 const ids=new Set(old.rows.map(key));
 const fixed=await catalog(next),anchored=await catalog(next,reference??prior);
 assert.equal(fixed.sha,anchored.sha);
 const result={previous:measure(old),fixed:measure(fixed,ids),anchored:measure(anchored,ids)};
 if (anchor) result.sharedAnchor=JSON.parse(await readFile(join(args[1],'objects.json'))).wasm.sha256;
 if (parent) result.parent=JSON.parse(await readFile(join(args[3],'objects.json'))).wasm.sha256;
+if (args.length===6) result.previousParent=JSON.parse(await readFile(join(args[5],'objects.json'))).wasm.sha256;
 if (stream) {
   const {verifyEngine}=await import('./play_engine.mjs');
-  const load=await verifyEngine({sha:fixed.sha,acquire:next},{sha:old.sha,acquire:prior},'balanced',anchor,reference);
+  const load=await verifyEngine({sha:fixed.sha,acquire:next},{sha:old.sha,acquire:prior},'balanced',oldReference,reference);
   assert.equal(load.upgrade.old.requested,result.previous.cold);
   assert.equal(load.upgrade.changed.requested,result.anchored.upgrade);
   assert.equal(load.cold.requested,result.anchored.cold);

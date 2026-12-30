@@ -27,3 +27,26 @@
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --list-miss --budget balanced-audio
 ```
+
+## 升级时的缓存命中
+
+[首版](../reports/tes4-1.0.228-cb6aa2fb/list-miss-stream-f358545cc792-local.json)把循环放入独立 Wasm 函数。与上一版精简写监视引擎比较，第 2 到第 106 个块的主体仍可找到，但起始位置整体偏移 1 B。参照各自完整构建的分块后仅复用 7 / 115 块。改为在原有冷分派函数内展开循环，避免新增函数，保留早期边界。
+
+[内联成品](../reports/tes4-1.0.228-cb6aa2fb/list-miss-stream-7059923b76d0-local.json)的引擎首次传输 16,251,301 B，完整命中时 18,306 B。从上版精简写监视引擎升级可复用 112 / 115 块，只请求 303,302 B，首版为 13,277,814 B。两份数据均经实际解压、摘要校验、缓存和实例化，均不包含游戏资源。启动器校验上述两种引擎各自对应的完整父构建。[对比工具](../tools/perf/engine_reuse.mjs)新增 `--previous-parent`，用于还原旧版本原来使用的分块，不需要客户端持有完整父构建。
+
+## 复现
+
+在仓库根目录运行，先准备[完整七项构建依赖](combined.md)与室外存档。所有输出目录均使用未占用路径。
+
+```sh
+.venv/bin/python -B -m tools.perf.compose_cold --combined-transform --output build/units-probe/base
+.venv/bin/python -B -m tools.perf.store_release --build build/units-probe/base --output build/units-probe/release
+.venv/bin/python -B -m tools.perf.list_miss --output build/units-probe/inlined
+.venv/bin/python -B -m tools.perf.store_release --list-miss --build build/units-probe/inlined --output build/units-probe/inlined-lean
+node tools/perf/list_miss_check.mjs build/units-probe/base build/units-probe/inlined
+node tools/perf/list_miss_check.mjs build/units-probe/release build/units-probe/inlined-lean --lean --bench
+node tools/perf/store_pair_check.mjs build/units-probe/base build/units-probe/inlined-lean --list-miss
+node tools/perf/engine_reuse.mjs build/units-probe/release build/units-probe/inlined-lean --stream --anchor build/fps-stack-single/candidate --parent build/units-probe/inlined --previous-parent build/units-probe/base
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/units-probe/inlined --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --list-miss --check-stream
+.venv/bin/python -B -m unittest tests.test_list_miss tests.test_store_pair tests.test_play_compact tests.test_check_compact_sidecar
+```
