@@ -77,14 +77,14 @@ async function loadTables(root,files,release) {
   const bytes=await manifest(join(root,name),catalogBytes,catalog);
   const {files:entries,...header}=JSON.parse(bytes);
   const schema=release.schema??1;
-  check((schema===1 || schema===2) &&
+  check([1,2,3].includes(schema) &&
     isDeepStrictEqual(header,{schema,groups,pageBytes:page,indexPages:shard}),'catalog');
   const locked=new Map(files.map(file=>[file.path.toLowerCase(),file]));
   check(Array.isArray(entries) && entries.length===release.files && entries.length===files.length &&
     files.length>0 && locked.size===files.length,'file count');
   const indexes=new Map(),objects=new Map(),unique=new Map();
   let pages=0,sourceBytes=0;
-  const counts=[0,0,0,0];
+  const counts=[0,0,0,0,0];
   for (const {indexes:hashes,...meta} of entries) {
     const key=meta.path.toLowerCase();
     check(isDeepStrictEqual(meta,locked.get(key)) && meta.role==='playerAssets' && digest(meta.sha256) &&
@@ -108,7 +108,7 @@ async function loadTables(root,files,release) {
         const id=data.toString('hex',0,32),obj=data.toString('hex',32,64);
         const total=data.readUInt32LE(64),offset=data.readUInt32LE(68);
         const stored=data.readUInt32LE(72),raw=data.readUInt32LE(76),group=groups[data[80]],codec=data[81];
-        check(group && codec<=(schema===2 && group==='sounds'?3:1) && raw===Math.min(page,meta.bytes-(n*shard+p/row)*page) &&
+        check(group && codec<=(group==='sounds'?[0,1,3,4][schema]:1) && raw===Math.min(page,meta.bytes-(n*shard+p/row)*page) &&
           stored>0 && (codec?stored<raw:stored===raw) && offset+stored<=total && total<=(16<<20),'descriptor');
         const path='assets/'+group+'/'+obj+'.pack';
         let pack=objects.get('/packs/'+path);
@@ -129,7 +129,7 @@ async function loadTables(root,files,release) {
     }
   }
   check(pages===release.pages && sourceBytes===release.sourceBytes && unique.size===release.uniquePages &&
-    ['raw','zstd','delta1','delta2'].every((name,i)=>counts[i]===(release.codecs[name]??0)) &&
+    ['raw','zstd','delta1','delta2','rice'].every((name,i)=>counts[i]===(release.codecs[name]??0)) &&
     isDeepStrictEqual(totals(indexes),release.index) && isDeepStrictEqual(totals(objects),release.assets),'totals');
   for (const pack of objects.values()) {
     check(pack.used===pack.size,'object length');

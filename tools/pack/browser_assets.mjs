@@ -12,6 +12,8 @@ import {decoder} from '../play_engine.mjs';
 const root = new URL('../../', import.meta.url);
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const compact = process.argv.includes('--sound-compact');
+const rice = process.argv.includes('--sound-rice');
+if (rice && compact) throw Error('choose one sound format');
 const pack = JSON.parse(execFileSync('python3', ['-B','-c', `
 import base64,json,tempfile,sys,random
 from pathlib import Path
@@ -23,28 +25,32 @@ with tempfile.TemporaryDirectory() as tmp:
     (root/'Data').mkdir()
     (root/'Oblivion.exe').write_bytes(b'MZ')
     compact = sys.argv[1] == 'compact'
-    if compact:
+    rice = sys.argv[1] == 'rice'
+    if compact or rice:
         rng = random.Random(10)
         def page(start, end):
             data = bytearray([start])
             sample = 65000
-            for _ in range(32767):
-                sample = (sample + rng.randrange(-48,49)) & 65535
+            for i in range(32767):
+                scale = (1, 16, 256, 1024)[(i//1024)%4] if rice and start==0 else 48
+                sample = (sample + rng.randint(-scale,scale)) & 65535
                 data.extend(sample.to_bytes(2,'little'))
             data.append(end)
             raw = bytes(data)
-            codec, wire = assets.encode_sound(raw, compact=True)
-            assert codec == 2 and len(wire) < len(assets.encode_sound(raw)[1])
+            if rice and start!=0:
+                return b'B'*65536
+            codec, wire = assets.encode_sound(raw, compact=compact, rice=rice)
+            assert codec == (4 if rice else 2) and len(wire) < len(assets.encode_sound(raw)[1])
             return raw
         (root/'Data/Oblivion - Sounds.bsa').write_bytes(page(0,65) + page(66,0))
     else:
         (root/'Data/demo.esm').write_bytes(b'A'*65536 + b'B'*65536 + b'end')
     out = root/'pack'
     with open_source(root, image=False) as source:
-        summary = assets.run(source, dict(files=collect(source)), out, compact=compact)
+        summary = assets.run(source, dict(files=collect(source)), out, compact=compact, rice=rice)
     print(json.dumps(dict(summary=summary, blobs={p.relative_to(out).as_posix():
         base64.b64encode(p.read_bytes()).decode() for p in out.rglob('*') if p.is_file()})))
-`,compact?'compact':'default'], {cwd:root,encoding:'utf8'}));
+`,rice?'rice':compact?'compact':'default'], {cwd:root,encoding:'utf8'}));
 
 async function browser(summary) {
   const {openAssets} = await import('/assets.mjs');
@@ -64,7 +70,7 @@ async function browser(summary) {
     if (kind === 'arrival') arrived += n;
   }}});
   for (let i=0;i<2;i++) {
-    const result = await reader.readAt(summary.schema===2?'Data/Oblivion - Sounds.bsa':'Data/demo.esm',65535,2);
+    const result = await reader.readAt(summary.schema>=2?'Data/Oblivion - Sounds.bsa':'Data/demo.esm',65535,2);
     if (String(result) !== '65,66') throw Error('bad content');
     if (!i) {
       var coldRequested = requested, coldArrived = arrived;
@@ -79,7 +85,7 @@ async function browser(summary) {
 
 const token = '/' + randomUUID();
 const files = new Map();
-for (const name of ['assets','pacing','transport','zstd'])
+for (const name of ['assets','pacing','transport','zstd','sound_rice'])
   files.set('/'+name+'.mjs',readFileSync(new URL('web/r2/'+name+'.mjs',root)));
 for (const [name,bytes] of Object.entries(pack.blobs)) files.set('/'+name,Buffer.from(bytes,'base64'));
 try {
@@ -133,7 +139,8 @@ try {
       result.hotRequested || result.hotArrived || result.coldRequested !== result.coldArrived ||
       result.coldArrived !== assets.reduce((n,r)=>n+r.bytes,0) ||
       assets.length !== 3 || assets[2].status !== 206 ||
-      (compact && assets[2].bytes !== pack.summary.assets.bytes) ||
+      ((compact || rice) && assets[2].bytes !== pack.summary.assets.bytes) ||
+      requests.filter(r=>r.url==='/sound_rice.mjs').length !== Number(rice) ||
       requests.filter(r=>r.url==='/wrong.pack').length !== 1) throw Error('N1 browser check failed');
 } finally {
   clearTimeout(timer);

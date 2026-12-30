@@ -123,7 +123,8 @@ test('compact planes retain the same decoder and page boundaries',async t=>{
 });
 
 for (const [manifest,dir] of [['packs-sound',process.env.REOBLIVION_DELTA_PACKS],
-                              ['packs-sound-compact',process.env.REOBLIVION_COMPACT_PACKS]])
+                              ['packs-sound-compact',process.env.REOBLIVION_COMPACT_PACKS],
+                              ['packs-sound-rice',process.env.REOBLIVION_RICE_PACKS]])
 test(manifest+' locked scene archive streams through Node and the browser decoder', {
   skip:!dir
 }, async()=>{

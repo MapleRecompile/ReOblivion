@@ -128,6 +128,19 @@ test('N0 rejects unsupported layout and malformed descriptors even in a correctl
     await assert.rejects((await fixture(t,{descriptor})).open(),/invalid N0/);
 });
 
+test('N0 validates Rice descriptor scope and release counts before opening objects',async t=>{
+  for (const [schema,audio,codec] of [[1,true,4],[2,true,4],[3,false,4],[3,true,5],[3,true,4]]) {
+    const f=await fixture(t,{audio,compress:true,catalog:m=>m.schema=schema,descriptor:b=>b[81]=codec});
+    f.release.schema=schema;
+    f.release.codecs={raw:2,rice:1};
+    if (schema===3 && audio && codec===4) {
+      await f.open();
+      f.release.codecs.rice=0;
+      await assert.rejects(f.open(),/totals/);
+    } else await assert.rejects(f.open(),/descriptor/);
+  }
+});
+
 test('N0 refuses symlink components, truncated objects and stale or corrupt pack contents',async t=>{
   const f=await fixture(t);
   const url='/packs/'+f.asset,path=join(f.root,f.asset);
