@@ -6,7 +6,7 @@ import {openAssets} from './assets.mjs';
 import {browserDecoder} from './zstd.mjs';
 import {mountReadOnly} from '../vfs/readonly.mjs';
 
-// Load the engine and file catalog through one rate limiter. Index and data
+// Load the engine and file catalog through one transport. Index and data
 // pages remain demand-loaded. Releases are supplied by the trusted launcher.
 export async function streamedClient({base,engine,assets,loadZstd,createHash,
   transportOptions,signal,generation=1,layers=[]}) {

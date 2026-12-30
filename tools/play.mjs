@@ -10,11 +10,14 @@ import {audioAsset,playPacks} from './play_packs.mjs';
 import {fileURLToPath} from 'node:url';
 import {imageProfile} from './profile_source.mjs';
 
-// Optional process-wide budget, shared by the verified Wasm and every
-// resource page across all local clients. No change to the default URL.
-const budget=process.argv[3];
-if (budget!==undefined && !['economy','balanced','balanced-audio','fast'].includes(budget))
-  throw Error('usage: node tools/play.mjs [port] [economy|balanced|balanced-audio|fast]');
+// Old launchers passed a positional profile even for interactive play.
+// Only the explicit transport benchmark may throttle the local server.
+const [option,simulation]=process.argv.slice(3);
+const profiles=['economy','balanced','balanced-audio','fast'];
+if (option==='--simulate-budget' ? !profiles.includes(simulation) :
+    option!==undefined && (!profiles.includes(option) || simulation!==undefined))
+  throw Error('usage: node tools/play.mjs [port] [--simulate-budget economy|balanced|balanced-audio|fast]');
+const budget=option==='--simulate-budget'?simulation:undefined;
 const streamer=budget?(await import('./play_wasm_stream.mjs')).createPlayStream({
   profile:budget,onError:({kind,error})=>console.error('player stream',kind,error.message)
 }):null;

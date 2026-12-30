@@ -39,7 +39,7 @@
 要减少 WebGPU 提交次数，可以叠加 [`--merge-passes`](docs/merge-passes.md)。本机原画质 1080p 室外转镜 60 秒平均 **36.30 FPS**，同实例双序对照每帧约省 1 ms。首窗最慢 1% 有回退，默认关闭。此开关不需要更换 Wasm。
 
 ```sh
-.venv/bin/python -m tools.perf.play_compact --inline-math --merge-passes --budget balanced
+.venv/bin/python -m tools.perf.play_compact --inline-math --merge-passes
 ```
 
 若换曲时画面卡住，可再加 [`--async-music`](docs/audio-starvation.md#可选的异步首包)。原版音乐等待首包时游戏可以继续执行，替换音乐的 Mod 保留原处理方式。两个选项可独立使用，均默认关闭。
@@ -47,7 +47,7 @@
 要试用 [Wasm 临界区缓存](docs/lock-cache.md)，把 `--inline-math` 换成 `--lock-cache`。同实例对照每帧约省 0.36–0.43 ms，反序最慢 1% 有回退，默认关闭。下列组合在本机原画质 1080p 室外转镜 60 秒平均 **35.34 FPS**，音乐缓冲欠载为零。
 
 ```sh
-.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --budget balanced
+.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music
 ```
 
 要节省下载量，在上面命令末尾加 [`--lean-engine`](docs/opt-driver.md)。本地主 Wasm 冷加载从 17.61 MB 降至 16.21 MB。已有完整扫描版缓存时，按相同边界升级只需 295 KB。保留原始构建，运行期间的副本移除了调试信息和函数名，排查问题时可去掉该选项。以上流量不含游戏资源。
@@ -55,7 +55,7 @@
 在这个室外存档里，转镜约 101 秒时有一次明显卡顿。可试用 [`--cold-spike`](docs/cold-spike.md) 加速平时较少走到的译块。该选项需配合 `--scan`、`--states`、`--inline-math` 或 `--lock-cache`，可与精简版同时使用。移除 `--cold-spike` 即可回退。
 
 ```sh
-.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine --budget balanced
+.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine
 ```
 
 想提高帧率，可在上面的命令末尾加 [`--reduced-graphics`](docs/reduced-graphics.md)。启动时关闭高草和水面反射，物体淡出倍数高于 3 时降至 3。游戏内对这三项的调整仅本次有效，其他设置仍可保存。移除参数并重启试玩器即可恢复个人配置。同一引擎的 1080p 室外转镜测试中，两轮各 120 秒，原画质平均 **34.72 FPS**，简化画质平均 **41.67 FPS**。两轮都出现了 17 个超过 50 ms 的间隔，尚未达到稳定 60 FPS。
@@ -66,11 +66,11 @@
 
 如需保留远景地形并减少光照绘制，可单独加 [`--reduced-lighting`](docs/reduced-graphics.md#简化光照)。下面的命令也包含此开关。树冠阴影、高光和水深表现会改变，重新启动时去掉该选项即可恢复。
 
-要同时试用短视距、后台寻路和[音乐页恢复优先级](docs/scan-worker.md#短视距下的音乐页和让出时间)，可以运行下面的命令。打开终端打印的 `#balanced-audio-engine-io3` 地址，让浏览器和服务器共同使用[音频带宽档](docs/audio-window.md#试玩器压缩引擎与音效页联测)。[1080p 户外转镜联测](docs/reduced-graphics.md#简化光照与音乐恢复联测)中，一轮 120 秒平均 58.02 FPS，最慢十秒 54.9 FPS，尚未达到稳定 60 FPS。该测试使用本地镜像，网络限流另行验证。
+要同时试用短视距、后台寻路和[音乐页恢复优先级](docs/scan-worker.md#短视距下的音乐页和让出时间)，可以运行下面的命令。打开终端打印的 `#unlimited-engine-io3` 地址。[1080p 户外转镜联测](docs/reduced-graphics.md#简化光照与音乐恢复联测)中，一轮 120 秒平均 58.02 FPS，最慢十秒 54.9 FPS，尚未达到稳定 60 FPS。该测试使用本地镜像，网络限流另行验证。
 
 ```sh
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
-.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance --reduced-lighting --budget balanced-audio
+.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance --reduced-lighting
 ```
 
 要试用[七项组合版与链表优化](docs/list-miss.md#本机试玩)，将上面命令中的 `--cold-spike` 换成 `--combined-transform --store-pair --list-miss`，再将 `--music-resume` 换成 `--music-timer`。保留 `--lean-engine`。去掉 `--list-miss` 可恢复[合并写监视检查的精简版](docs/store-pair.md)。从这个精简版升级，实测复用 112 / 115 个引擎块，另需 303,302 B，不含游戏资源。默认配置保持不变。
@@ -106,7 +106,7 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | [`--constants`](docs/batch-coverage.md#d3d9-常量批处理实测) | VS/PS 浮点常量写入后可在批内继续 | 30.61 FPS |
 | [`--math`](docs/batch-coverage.md#在常量批处理上组合-d3dx-数学调用) | 支持八种 D3DX 矩阵和向量调用 | 31.75 FPS（历史） |
 
-等终端显示服务地址后，用 Chrome 打开[本机分块试玩](http://127.0.0.1:8937/#balanced-engine-io3)或[分块 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced-engine-io3)。按 Ctrl+C 停止服务并清理本次 Wasm。已有匹配的独立构建时，可以加 `--build 目录` 省去重新编译，该目录会保留。另可加 `--port 8938` 变更端口，对应使用终端里的新地址。启动器仅监听本机回环地址。
+等终端显示服务地址后，用 Chrome 打开[本机分块试玩](http://127.0.0.1:8937/#unlimited-engine-io3)或[分块 Mod 管理器](http://127.0.0.1:8937/?mods=1#unlimited-engine-io3)。按 Ctrl+C 停止服务并清理本次 Wasm。已有匹配的独立构建时，可以加 `--build 目录` 省去重新编译，该目录会保留。另可加 `--port 8938` 变更端口，对应使用终端里的新地址。启动器仅监听本机回环地址。
 
 在本机已有 1.0.228 的 `build/post`、`generated/post`、Python 环境与相邻的 `../v86` 着色器转译器时，运行 `node tools/play.mjs`，用支持 WebGPU 的 Chrome 打开 [本机试玩页](http://127.0.0.1:8937/)。镜像默认取自 `../retro-gaming-site/game/oblivion.img`，可通过 `REOBLIVION_IMAGE` 指定。只监听回环地址。可在命令末尾指定其他端口，换端口会使用独立的浏览器存档。
 
@@ -114,15 +114,15 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 
 试玩页会[按配置保存个人设置](docs/play-settings.md)，支持从 Mod 管理器[备份当前和上一代存档、恢复到空槽](docs/save-backups.md)。
 
-可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
+下载版和网页版都不限制下载速率。旧的 `#economy`、`#balanced`、`#fast` 等地址仍能打开，使用相同的不限速策略。旧启动参数 `--budget` 不再限速。只有做[带宽实验](docs/play-pacing.md)时才需要显式指定 `--simulate-budget`。
 
-试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，使用 [Zstd 8 级压缩](docs/play-engine.md#引擎压缩等级)，基础版首次引擎传输量从约 124 MB 降到 16.9 MB，723 区构建从约 126 MB 降到 17.2 MB，1,439 区和 1,486 区构建从约 128 MB 降到 17.6 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。更换构建时可指定 `REOBLIVION_PREVIOUS_DISPATCH` [复用上一版的引擎分块](docs/play-engine.md#跨版本复用已下载的引擎块)。
+试用[分块压缩 Wasm](http://127.0.0.1:8937/#unlimited-engine)或[独立编译与三页并行](http://127.0.0.1:8937/#unlimited-engine-io3)，使用 [Zstd 8 级压缩](docs/play-engine.md#引擎压缩等级)，基础版首次引擎传输量从约 124 MB 降到 16.9 MB，723 区构建从约 126 MB 降到 17.2 MB，1,439 区和 1,486 区构建从约 128 MB 降到 17.6 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。更换构建时可指定 `REOBLIVION_PREVIOUS_DISPATCH` [复用上一版的引擎分块](docs/play-engine.md#跨版本复用已下载的引擎块)。
 
-若已按[本机压缩资源包说明](docs/play-packs.md)生成 N0 包，可[分块读取压缩引擎及资源](http://127.0.0.1:8937/#balanced-engine-io3-packed)。测试中从启动到首帧合计下载 25.66 MB，重启后 52.5 KB，均不含脚本和解码器。
+若已按[本机压缩资源包说明](docs/play-packs.md)生成 N0 包，直接打开首页会自动[分块读取压缩引擎及资源](http://127.0.0.1:8937/#unlimited-engine-io3-packed)。测试中从启动到首帧合计下载 25.66 MB，重启后 52.5 KB，均不含脚本和解码器。
 
 [可选音效差分包和启动命令](docs/play-packs.md#选择音效差分包)支持旧包与新版逐页解码。配置 `REOBLIVION_PACKS` 时，`tools.perf.play_compact` 会打印包含 `-packed` 的地址。[1080p 限速实测](docs/audio-window.md#音效差分和压缩引擎共用带宽)中，启动至转镜前请求 195.21 MB，随后 120 秒请求 10.34 MB，平均 51.51 FPS，音乐欠载为零。
 
-也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。在[音频调度试验](http://127.0.0.1:8937/#balanced-audio-io3)中，紧急小页可使用闲置额度，详见[带宽限制与长帧记录](docs/audio-window.md)。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
+也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[三页并行读取](http://127.0.0.1:8937/#unlimited-io3)。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[带宽实验记录](docs/audio-window.md)。
 
 本机试玩优先使用[1,439 区栈合并版](docs/stack-groups.md#独立版-webgpu-验证)，包含点积和成对存储优化。本机已有对应基础构建与 emsdk 7.0.5 时，先用 `.venv/bin/python -m tools.perf.zone_dot_single --output build/fps-dot-single/candidate` 生成点积版，再用 `.venv/bin/python -m tools.perf.zone_pair_store_single --output build/fps-pair-store-single/candidate` 生成组合版，最后用 `.venv/bin/python -m tools.perf.zone_stack_single --mode both --output build/fps-stack-single/candidate` 生成栈合并版。已生成的步骤可以跳过。缺失或校验失败会依次尝试[组合版](docs/x87-pair-store.md#单入口构建与独立差分)、[点积版](docs/x87-shapes.md#独立构建)、[原 1,439 区版本](docs/visit-regions.md)、[723 区版本](docs/walk-chrome.md#更新译块后的双向实绘对照)和 `build/post`。可用 `REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs` 强制选择基线，或[启动独立试玩端口](docs/walk-chrome.md#本机并排试玩)指定试验构建。
 

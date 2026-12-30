@@ -1,3 +1,5 @@
+import {modes} from './d3d9.mjs';
+
 // TES4 1.0.228 writes Gameplay and key bindings through the profile API.
 // Audio, Video and the mouse options update Setting objects in memory and
 // normally rely on a later game shutdown, which closing a tab skips.
@@ -30,7 +32,7 @@ const menus=new Map([
 
 // A registered TileMenu points back to its Menu owner. Ignore transient
 // dialogs above the options page, including the restart notification.
-function active(view,id) {
+function owner(view,id) {
   const table=view.getUint32(0xabee6c,true),count=view.getUint16(0xabee72,true);
   const index=id-1001;
   if (index>=count || count>128 || table<65536 || table+4*count>view.byteLength) return false;
@@ -38,7 +40,44 @@ function active(view,id) {
   if (root<65536 || root+72>view.byteLength) return false;
   const menu=view.getUint32(root+68,true);
   return menu>=65536 && menu+36<=view.byteLength && view.getUint32(menu+4,true)===root &&
-    view.getUint32(menu+32,true)===id;
+    view.getUint32(menu+32,true)===id ? menu : 0;
+}
+
+// VideoMenu keeps its selected mode at +0x110. The original Return handler
+// compares this pair with the active screen dimensions at 005D0D78 before
+// offering a restart. Publish the new dimensions only after GPU allocation.
+function preview(view,menu,display) {
+  if (menu+0x114>view.byteLength) return;
+  const mode=view.getUint32(menu+0x110,true);
+  if (mode<65536 || mode+16>view.byteLength) return;
+  const width=view.getUint32(mode+8,true),height=view.getUint32(mode+12,true);
+  if (!modes.some(([w,h])=>width===w && height===h) ||
+      (view.getUint32(0xab3104,true)===width && view.getUint32(0xab3108,true)===height)) return;
+  // Picking (006F2FD0) normalizes the cursor against the primary
+  // NiRenderTargetGroup's Ni2DBuffer, independently of the menu globals.
+  const get=p=>view.getUint32(p,true);
+  const valid=(p,size)=>p>=65536 && !(p&3) && p+size<=view.byteLength;
+  const renderer=get(0xae8000);
+  if (!valid(renderer,0xa60) || get(renderer)!==0xa36bf0) return;
+  const group=get(renderer+0x878);
+  if (!valid(group,32) || get(group)!==0xa41fb0) return;
+  const color=get(group+8),depth=get(group+28);
+  if (!valid(color,16) || get(color)!==0xa42050 || !valid(depth,16) || get(depth)!==0xa3b050) return;
+  const pairs=[0xab3104,renderer+0x6c8,renderer+0xa58,color+8,depth+8];
+  if (!pairs.every(p=>get(p)===get(0xab3104) && get(p+4)===get(0xab3108)))
+    return;
+  // InterfaceManager (00575404) draws the pointer in UI units but picks
+  // tiles using cached pixel coordinates (005731E1), even without motion.
+  const ui=get(0xae14f0);
+  if (!valid(ui,0x38)) return;
+  return display.setOutputSize(width,height).then(()=>{
+    view.setFloat32(ui+0x2c,view.getFloat32(ui+0x2c,true)*width/get(0xab3104),true);
+    view.setFloat32(ui+0x34,view.getFloat32(ui+0x34,true)*height/get(0xab3108),true);
+    for (const p of pairs) {
+      view.setUint32(p,width,true);
+      view.setUint32(p+4,height,true);
+    }
+  });
 }
 
 function values(view,fields) {
@@ -55,19 +94,20 @@ function values(view,fields) {
   });
 }
 
-export function menuSettings({view,saveOptions}) {
+export function menuSettings({view,saveOptions,display}) {
   let page,initial;
   return ()=>{
     if (!page) {
-      if (!active(view,1015)) return;
-      for (const [id,fields] of menus) if (active(view,id)) {
+      if (!owner(view,1015)) return;
+      for (const [id,fields] of menus) if (owner(view,id)) {
         initial=values(view,fields);
         page=id;
         break;
       }
       return;
     }
-    if (active(view,page)) return;
+    const menu=owner(view,page);
+    if (menu) return page===1018?preview(view,menu,display):undefined;
     const fields=menus.get(page),changes=[];
     page=undefined;
     values(view,fields).forEach((value,i)=>{

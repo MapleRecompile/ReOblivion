@@ -292,7 +292,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     if reduced_lighting:
         cmd.append('--reduced-lighting')
     if check_stream:
-        cmd.extend(['--budget','balanced-audio'])
+        cmd.extend(['--simulate-budget','balanced-audio'])
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan

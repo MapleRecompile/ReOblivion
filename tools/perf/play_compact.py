@@ -422,12 +422,17 @@ def main():
                         help='batch validated VS/PS constant writes (implies --continuous)')
     parser.add_argument('--sidecar',action='store_true',help='try the private Wasm scalar loop with JS fallback')
     parser.add_argument('--port',type=int,default=8937)
-    parser.add_argument('--budget',choices=['economy','balanced','balanced-audio','fast'],help='optional server-wide bandwidth budget')
+    # Keep existing launch commands valid without re-enabling their bandwidth cap.
+    profiles=['economy','balanced','balanced-audio','fast']
+    parser.add_argument('--budget',choices=profiles,help=argparse.SUPPRESS)
+    parser.add_argument('--simulate-budget',choices=profiles,help='bandwidth simulation for transport tests only')
     args=parser.parse_args()
     require(0<args.port<65536,'invalid loopback port')
     cmd=['node','tools/play.mjs',str(args.port)]
-    if args.budget:
-        cmd.append(args.budget)
+    if args.simulate_budget:
+        cmd.extend(['--simulate-budget',args.simulate_budget])
+    elif args.budget:
+        print('Ignoring legacy --budget. Player downloads are unrestricted.',file=sys.stderr)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
@@ -437,7 +442,7 @@ def main():
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
                     reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
-        profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'
+        profile=args.simulate_budget or 'unlimited'
         suffix='-packed' if env.get('REOBLIVION_PACKS') else ''
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3{suffix}',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode

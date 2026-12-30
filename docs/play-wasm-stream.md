@@ -54,6 +54,6 @@ node --test tests/host/play_wasm_stream.test.mjs tests/host/play_build.test.mjs 
 
 ## 在试玩服务中启用
 
-`node tools/play.mjs 8937 balanced` 在指定端口启用服务进程共用的 2 MiB/s 发送预算。也可选择 `economy` 或 `fast`。省略最后一个参数时维持原有传输方式。启用时一般直接访问根地址即可，无需同时在浏览器打开 `#balanced`。旧服务需重启才会读取新参数。注意同一端口对应同一个浏览器存储来源。
+`node tools/play.mjs 8937 --simulate-budget balanced` 在指定端口启用服务进程共用的 2 MiB/s 发送预算。也可选择 `economy` 或 `fast`。常规试玩省略 `--simulate-budget balanced`，不限制下载速度。旧命令中单独传入的档位名会被忽略。启用时一般直接访问根地址即可，无需同时在浏览器打开 `#balanced`。旧服务需重启才会读取新参数。注意同一端口对应同一个浏览器存储来源。
 
 运行 `node tools/accept_play_stream.mjs` 会在临时端口 18963 启动测试服务，结束后自动关闭。真实回环测试先取消一条下载，再并发接收完整 Wasm 和 32 个不同的 64 KiB 资源页，最后验证 ETag 对应的 304 无响应体。实测 a559c930 的 124,405,793 字节与本机清单摘要一致。总计 126,502,945 字节，资源页在 1.17 秒时读完，Wasm 在 64.08 秒时结束。客户端观察到滚动 100 ms 和 1 秒峰值分别为 320 KiB 和 2 MiB。该结果包含 TCP 和事件调度造成的分组，未统计 HTTP 头或先前取消的下载。

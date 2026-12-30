@@ -9,7 +9,7 @@ async function checked(bytes, length, sha) {
   return bytes;
 }
 
-export async function compileEngine({ session, base, release, decodeZstd, createHash, signal, openCache, readAhead = 2 }) {
+export async function compileEngine({ session, base, release, decodeZstd, createHash, signal, openCache, progress, readAhead = 2 }) {
   if (!Number.isInteger(readAhead) || readAhead<0 || readAhead>2) throw RangeError('readAhead');
   const {catalog, catalogBytes, wasmSha256, wasmBytes} = release;
   if (!key(catalog) || !key(wasmSha256) || !Number.isSafeInteger(wasmBytes) || wasmBytes<8 ||
@@ -58,7 +58,7 @@ export async function compileEngine({ session, base, release, decodeZstd, create
   // Keep at most two encoded blocks ahead of the current pull. All ranges
   // share the same pacer as assets. Only the stream consumer starts work.
   const pending=[];
-  let pos=0, verified=false;
+  let pos=0, verified=false, loaded=0;
   async function fetchBlock(job) {
     try {
       if (cache) {
@@ -107,6 +107,9 @@ export async function compileEngine({ session, base, release, decodeZstd, create
       }
       hash.update(bytes);
       dst.enqueue(bytes);
+      // Include verified disk hits as well as downloads in startup progress.
+      loaded+=bytes.length;
+      progress?.(loaded,wasmBytes);
     },
     cancel(reason) { controller.abort(reason); }
   },{highWaterMark:1});

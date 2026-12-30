@@ -24,6 +24,11 @@ const yieldTask=()=>globalThis.scheduler?.postTask?.(frameTask,{priority:'user-v
 async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,usePacks) {
   const config=await fetch('/profile').then(r=>r.json());
   const {files,layout,imports,assetVersion,modManager,packed}=config;
+  if (!engine && !ioWorker && !pace && packed) {
+    engine=ioWorker=usePacks=true;
+    ioWindow=3;
+    pace='unlimited';
+  }
   if (usePacks && (!packed || !ioWorker || ioWindow!==3 || !engine || !pace))
     throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
   if (modManager) postMessage({modManager:true});
@@ -53,18 +58,34 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     saveKey='ReOblivion-local';
     saveContext=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
   }
-  status('正在载入 Wasm');
+  status(source.loadEngine?'正在读取引擎索引…':'正在连接引擎服务…');
+  let last=-1;
+  function progress(bytes,total) {
+    const percent=total?Math.floor(bytes*100/total):undefined;
+    const step=percent??Math.floor(bytes/1048576);
+    if (step===last) return;
+    last=step;
+    if (percent===100) status('正在编译 Wasm…');
+    else status('正在载入 Wasm · '+(percent===undefined?'':percent+'% · ')+(bytes/1048576).toFixed(1)+' MiB');
+  }
   let wasmSha256,instance;
   if (source.loadEngine) {
-    ({instance,wasmSha256}=await source.loadEngine((bytes,total)=>{
-      status('正在载入 Wasm · 已接收 '+(bytes/1048576).toFixed(1)+' MiB · 压缩总量 '+(total/1048576).toFixed(1)+' MiB');
-    }));
+    ({instance,wasmSha256}=await source.loadEngine(progress));
   } else {
     const response=await fetch('/game.wasm');
     if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
     wasmSha256=response.headers.get('X-ReOblivion-Wasm');
-    ({instance}=await WebAssembly.instantiateStreaming(response,{}));
+    const total=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'));
+    let received=0;
+    const stream=response.body.pipeThrough(new TransformStream({
+      transform(chunk,controller) {
+        controller.enqueue(chunk);
+        progress(received+=chunk.byteLength,total);
+      }
+    }));
+    ({instance}=await WebAssembly.instantiateStreaming(new Response(stream,{headers:response.headers}),{}));
   }
+  status('正在读取存档和个人设置…');
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
@@ -80,7 +101,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     if (backgroundPathing) postMessage({backgroundPathing:true});
     const shortDistance=config.reducedGraphics===true && config.shortDistance===true;
     if (config.reducedGraphics===true) postMessage({reducedGraphics:true,shortDistance});
-    const profile={mount,pluginPlan,saves:db.saves,cachedReads,existingIni:settings.existingIni,
+    const profile={mount,pluginPlan,defaultDisplay:true,saves:db.saves,cachedReads,existingIni:settings.existingIni,
       soundWindow:cachedReads && config.soundWindow!==false,
       reducedGraphics:config.reducedGraphics===true,shortDistance,reducedLighting,backgroundPathing,
       async saveIni(bytes) {
@@ -123,7 +144,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     Object.defineProperty(target,'lost',{writable:false,configurable:false});
     rt.attachDisplay(target,{constantReadOnly:true});
   } else rt.attachDisplay(target);
-  const checkOptions=menuSettings({view:rt.view,saveOptions});
+  const checkOptions=menuSettings({view:rt.view,saveOptions,display:target});
   let swapped=false,lastYield=performance.now();
   const present=target.present;
   target.present=()=>{

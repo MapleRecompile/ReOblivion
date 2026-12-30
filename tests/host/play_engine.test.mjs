@@ -82,7 +82,9 @@ test('real Range loader shares one economy budget with pages, reuses and repairs
   assert.ok(pace.requestPeak100ms<=page+.1*pace.rate);
   assert.equal(files.size,2);
   const warm=setup(handle,storage);
-  await warm.source.loadEngine();
+  const progress=[];
+  await warm.source.loadEngine((loaded,total)=>progress.push([loaded,total]));
+  assert.deepEqual(progress,[[1<<20,bytes.length],[bytes.length,bytes.length]]);
   assert.equal(warm.calls.length,2);
   assert.equal(warm.source.stats().pace.engine.cached,pace.engine.encoded);
   const tail=[...files.values()].sort((a,b)=>a.length-b.length)[0];

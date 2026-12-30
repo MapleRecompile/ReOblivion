@@ -8,7 +8,7 @@
 
 ## 本地服务器共同限速
 
-按[本机交互试玩](../README.md#本机交互试玩)准备镜像与构建后，可给 `tools.perf.play_compact` 加 `--budget balanced-audio`，打开启动器打印的 `#balanced-audio-engine-io3` 地址。直接启动可用 `node tools/play.mjs 8937 balanced-audio` 和[同一地址](http://127.0.0.1:8937/#balanced-audio-engine-io3)。浏览器和服务器各自记账，服务器的额度由所有客户端共用。仅切换浏览器地址时，使用 `--budget balanced` 的服务器仍将满页发送隔开至少 31.25 ms。两端都切回 `balanced` 可恢复原时序。
+按[本机交互试玩](../README.md#本机交互试玩)准备镜像与构建。复测服务器限速时，给 `tools.perf.play_compact` 加 `--simulate-budget balanced-audio`，或使用 `node tools/play.mjs 8937 --simulate-budget balanced-audio`。当前试玩页不再按地址片段限速，以下双端调度数据来自旧版实验。
 
 [服务器模拟时钟测试](../tests/host/play_wasm_stream.test.mjs)让空闲一秒的服务器同时收到七个已请求的 64 KiB 音效页。按 1 ms 步长，普通档的第 3、4、7 页分别在 64、96、192 ms 开始发送，音频档为 0、0、101 ms。两档均发送 448 KiB。该测试只量服务器排队，不包含浏览器窗口、串行读取、传输或解码。
 

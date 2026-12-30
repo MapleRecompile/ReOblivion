@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const port=process.argv[2]??'18963',base='http://127.0.0.1:'+port+'/';
 const {sha}=await interactiveBuild(process.cwd(),process.env.REOBLIVION_PLAY_DISPATCH);
-const proc=spawn(process.execPath,['tools/play.mjs',port,'balanced'],{stdio:['ignore','pipe','inherit']});
+const proc=spawn(process.execPath,['tools/play.mjs',port,'--simulate-budget','balanced'],{stdio:['ignore','pipe','inherit']});
 const exited=once(proc,'exit');
 try {
   const start=await Promise.race([once(proc.stdout,'data'),exited]);

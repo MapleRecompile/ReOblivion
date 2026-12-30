@@ -132,6 +132,23 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     const small2D=()=>color && color.face===undefined && !color.mip &&
       color.width<=params[0] && color.height<=params[1];
     state=deviceState(com,params[0],params[1]);
+    // Change only the implicit chain between frames. Keep textures, COM
+    // handles, shaders and the rest of the guest's render state alive.
+    target.setOutputSize=async (width,height)=>{
+      if (scene || color || explicit || !modes.some(([w,h])=>w===width && h===height))
+        throw Error('invalid display mode change');
+      if (width===params[0] && height===params[1]) return;
+      const allocate=()=>target.resize(width,height,params[4] || 1);
+      let result=allocate();
+      if (result?.ready) {
+        await result.ready;
+        result=allocate();
+      }
+      if (result!==0) throw Error('display mode change failed');
+      params[0]=width;
+      params[1]=height;
+      state.resetViewport(width,height);
+    };
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
     const attachments=[0,0];

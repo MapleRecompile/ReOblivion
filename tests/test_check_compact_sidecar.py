@@ -173,9 +173,9 @@ class CompactGraphics(unittest.TestCase):
                     probe.main()
                 cmd=launch.call_args.args[0]
                 self.assertNotIn('--check-stream',cmd)
-                self.assertEqual(cmd.count('--budget'),int(bool(extra)))
+                self.assertEqual(cmd.count('--simulate-budget'),int(bool(extra)))
                 if extra:
-                    self.assertEqual(cmd[cmd.index('--budget')+1],'balanced-audio')
+                    self.assertEqual(cmd[cmd.index('--simulate-budget')+1],'balanced-audio')
 
     def test_lean_probe_requires_scan_and_forwards_the_original_build(self):
         from tools.perf.cold_spike import COLD

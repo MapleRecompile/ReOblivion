@@ -36,7 +36,7 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,bindMenuSettings,
+export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,bindMenuSettings,defaultDisplay=false,
     reducedGraphics=false,shortDistance=false,reducedLighting=false,backgroundPathing=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
@@ -52,6 +52,12 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       const bytes=await mount.readAt(h,0,n);
       if (bytes.length!==n) throw Error('incomplete INI');
       data=Uint8Array.from(bytes);
+      if (defaultDisplay) {
+        const lines=new TextDecoder().decode(data).split(/(?<=\n)/);
+        edit(lines,'Display','iSize W','1024');
+        edit(lines,'Display','iSize H','768');
+        data=new TextEncoder().encode(lines.join(''));
+      }
     } finally {
       mount.close(h);
     }

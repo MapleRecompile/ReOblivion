@@ -153,7 +153,7 @@ test('play Worker yields every frame, falls back on slow pages and resets after 
     setPriority(priority){this.signal.priority=priority;}
   }
   const loop=runInNewContext('let runtime;\n'+entry+'\nloop',{
-    display:()=>target,shaderCompiler(){},createRuntime:()=>rt,unavailableBink:()=>({}),status(){},
+    menuSettings:()=>()=>{},display:()=>target,shaderCompiler(){},createRuntime:()=>rt,unavailableBink:()=>({}),status(){},
     helpers:{musicFrameTurns,musicResume:s=>musicResume(s,Controller)},
     TaskController:Controller,scheduler:{yield(){},postTask(fn){turns.push('task');fn();}},
     performance:{now:()=>frame*16},setTimeout:()=>1,clearTimeout(){},

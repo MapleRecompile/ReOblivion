@@ -9,7 +9,7 @@ import {browserDecoder} from './r2/zstd.mjs';
 export async function compilePlayerEngine(reader,progress,{openCache=openEngineCache,
     decoder=()=>browserDecoder(async()=> (await import('/vendor/zstd.mjs')).default(),1<<20),
     hash=async()=> (await import('./mods/hash.mjs')).createHash}={}) {
-  if (!['balanced','balanced-audio','economy','fast'].includes(reader.stats().profile)) throw RangeError('engine profile');
+  if (!['unlimited','balanced','balanced-audio','economy','fast'].includes(reader.stats().profile)) throw RangeError('engine profile');
   const {transport,manifests}=reader.session;
   const url='/stream/release.json';
   manifests.set(url,512);
@@ -17,21 +17,17 @@ export async function compilePlayerEngine(reader,progress,{openCache=openEngineC
   const release=JSON.parse(new TextDecoder().decode(data));
   if (release.blockBytes!==1<<20 || !Number.isSafeInteger(release.wasmBytes) ||
       release.wasmBytes>400<<20) throw Error('invalid local engine release');
-  let received=0,encoded=0,last=0;
+  let received=0,encoded=0;
   const session={manifests,transport:{
     readManifest:transport.readManifest,
     async readRange(...args) {
       const bytes=await transport.readRange(...args);
       received+=bytes.length;
-      if (received-last>=1048576 || received===encoded) {
-        last=received;
-        progress?.(received,encoded);
-      }
       return bytes;
     }
   }};
   const module=await compileEngine({session,base:'/stream',release,
-    decodeZstd:await decoder(),createHash:await hash(),
+    decodeZstd:await decoder(),createHash:await hash(),progress,
     openCache(jobs) {
       encoded=jobs.reduce((n,job)=>n+job.size,0);
       return openCache(jobs);

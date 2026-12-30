@@ -9,7 +9,9 @@ const clicks=[
   [221,360],{reset:true},[393,149,13],
   {code:'KeyK',key:'k',type:'keydown'},{code:'KeyK',key:'k',type:'keyup'},
   [413,358,55],[417,360,60],
-  [320,240],[383,156,20,433,156],[490,125],[380,192],
+  [320,240],[270,125],{width:800},[270,125],{width:640},
+  [383,156,20,433,156],[490,125],{width:800},[480,369,65],{returned:true},
+  [320,240],[380,192],
   [490,224],[490,258],[490,291],[490,325],[530,149,22,530,194],
   [490,156],[383,258],[383,292],[270,190],[490,325],
   [530,338],{wheel:-720},[490,124],[383,157],[383,225],[490,292],
@@ -45,7 +47,7 @@ function verify(rt,target,restored,gamma) {
       f(0xae63fc)!==.99 || f(0xae646c)!==.79 || f(0xae6440)!==.79 ||
       f(0xae63ec)!==.79 || f(0xae647c)!==.29) throw Error('guest settings mismatch');
   const {width,height}=target.colorTexture();
-  if (restored && (width!==800 || height!==600 || gamma!==39461)) throw Error('display not restored');
+  if (width!==800 || height!==600 || gamma!==39461) throw Error('display mismatch '+[width,height,gamma]);
   return {checked:Object.keys(expected).length,width,height,gamma};
 }
 
@@ -55,7 +57,7 @@ export function settingsTrial(w,layout,settings,target) {
   const draw=target.drawIndexed,set=target.setGammaRamp;
   target.setGammaRamp=ramp=>{gamma=ramp[128];set(ramp);};
   target.drawIndexed=p=>{
-    if (p.image?.layout.width===32 && p.image.layout.height===32 && !p.colored) {
+    if ([32,64].includes(p.image?.layout.width) && p.image.layout.height===p.image.layout.width && !p.colored) {
       x=Math.round(320+p.world[12]/2);
       y=Math.round(240-p.world[14]/2);
     }
@@ -69,6 +71,13 @@ export function settingsTrial(w,layout,settings,target) {
       const t=frames-start;
       if (!t) {
         const ids=activeMenuSnapshot(rt).map(row=>row.menuId);
+        if (frames===6 && !restored && target.colorTexture().width!==1024) throw Error('wrong first-run mode');
+        if (actions[0]?.width || actions[0]?.returned) {
+          const {width,returned}=actions.shift(),texture=target.colorTexture();
+          if (ids.includes(1001) || (width && (texture.width!==width || texture.height!==width*3/4)) ||
+              (returned && (!ids.includes(1015) || new TextDecoder().decode(rt.profileIni()).indexOf('iSize W=800')<0)))
+            throw Error('live mode switch failed '+[width,texture.width,ids]);
+        }
         if (actions[0]?.reset) {
           if (!ids.includes(1001)) throw Error('missing key reset dialog');
           actions[0]=[320,272,140];
@@ -90,9 +99,10 @@ export function settingsTrial(w,layout,settings,target) {
         actions.shift();
       } else {
         const [a,b,wait=20,u,v]=action;
-        if (!t || t===2) send({type:'mousemove',dx:a-x,dy:b-y});
+        const scale=target.colorTexture().width/640;
+        if (!t || t===2) send({type:'mousemove',dx:Math.round((a-x)*scale),dy:Math.round((b-y)*scale)});
         if (t===4) send({type:'mousedown',button:0});
-        if (t===6 && u) send({type:'mousemove',dx:u-x,dy:v-y});
+        if (t===6 && u) send({type:'mousemove',dx:Math.round((u-x)*scale),dy:Math.round((v-y)*scale)});
         if (t===(u?10:6)) send({type:'mouseup',button:0});
         if (t===wait) {start=frames+1;actions.shift();}
       }

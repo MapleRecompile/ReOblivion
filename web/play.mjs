@@ -3,9 +3,10 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
-const mode=/^#(?:(economy|balanced(?:-recovery|-audio)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
-const engine=/^#(economy|balanced(?:-audio)?|fast)-engine(?:-(io3)(-packed)?)?$/.exec(location.hash);
-const pace=engine?.[1]??mode?.[1],io=engine?.[2]??mode?.[2]??mode?.[3];
+const mode=/^#(?:(unlimited|economy|balanced(?:-recovery|-audio)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
+const engine=/^#(unlimited|economy|balanced(?:-audio)?|fast)-engine(?:-(io3)(-packed)?)?$/.exec(location.hash);
+// Older bookmarks still select the same engine, pack and I/O paths.
+const pace=engine || mode?.[1]?'unlimited':undefined,io=engine?.[2]??mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode||engine?location.hash:'';
 if (suffix) $('#manage').href+=suffix;
@@ -95,9 +96,7 @@ worker.onmessage=({data})=>{
     if (data.resident) status.title+='\n内存直接读取 '+data.resident.reads+' 次 · '+mib(data.resident.bytes)+' MiB';
     if (data.pace) {
       const p=data.pace;
-      if (p.profile==='balanced-audio') status.title+='\n平衡档 · 音频优先使用空闲额度';
-      if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
-      status.title+=(p.engine?'\n引擎与资源共用限速 ':'\n资源限速 ')+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
+      status.title+='\n最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
       if (p.packed) {
         const disk=p.packed.disk;
@@ -126,7 +125,6 @@ worker.onmessage=({data})=>{
         '资源下载 '+mib(data.networkBytesPerSecond);
       status.textContent=data.fps+' FPS'+latency+' · '+rate+' MiB/s';
     } else status.textContent='加载中 · '+Math.floor(now/1000)+' 秒 · '+mib(data.received)+' MiB';
-    if (data.pace) status.textContent+=' · 限速 '+mib(data.pace.rate)+' MiB/s';
     if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
   }
 };

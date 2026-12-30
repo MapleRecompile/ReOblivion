@@ -47,7 +47,10 @@ export function createTransport({
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)
     throw new RangeError('timeoutMs');
   const clock = pacing.clock ?? (() => performance.now());
-  const pacer = createPacer({ ...pacing, clock });
+  // Production transfers are unrestricted. The benchmark harness can still
+  // request a specific simulated connection or supply an explicit maxRate.
+  const profile=pacing.profile ?? (pacing.maxRate===undefined?'unlimited':'balanced');
+  const pacer = createPacer({ ...pacing, profile, clock });
   const byKey = new Map(), byId = new Map();
   let timer, serial = 0;
 

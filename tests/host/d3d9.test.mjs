@@ -2168,3 +2168,25 @@ test('fullscreen gamma round-trips all channels and rejects bad swap chains and 
   assert.deepEqual(words,expected);
   assert.deepEqual(calls,[expected]);
 });
+
+test('live display change publishes dimensions only after successful allocation',async()=>{
+  const {attach,target,create,dev,get}=fixture();
+  attach(target);
+  assert.equal(create(),0);
+  const mode=()=>{
+    assert.equal(dev(8,0,out+4),0);
+    return [get(out+4),get(out+8)];
+  };
+  await assert.rejects(target.setOutputSize(800,768),/invalid/);
+  target.resize=()=>invalid;
+  await assert.rejects(target.setOutputSize(800,600),/failed/);
+  assert.deepEqual(mode(),[640,480]);
+  let ready;
+  target.resize=()=>({ready:new Promise(resolve=>{ready=resolve;})});
+  const change=target.setOutputSize(1024,768);
+  assert.deepEqual(mode(),[640,480]);
+  target.resize=()=>0;
+  ready();
+  await change;
+  assert.deepEqual(mode(),[1024,768]);
+});

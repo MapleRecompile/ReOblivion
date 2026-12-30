@@ -170,3 +170,16 @@ test('ordinary request timestamps precede a stalled synchronous fetch adapter',a
   assert.deepEqual(starts,[0,200]);
   assert.deepEqual(reported,starts);
 });
+
+test('default downloads proceed without a bandwidth clock or a byte budget', async () => {
+  const size = 3 * 1024 * 1024;
+  const transport = createTransport({pacing:{clock:()=>0},fetchImpl:async (_, init)=>{
+    const span = init.headers.Range.slice(6);
+    const [first,last] = span.split('-').map(Number);
+    return new Response(new Uint8Array(last-first+1), {
+      status:206, headers:{'Content-Range':'bytes '+span+'/'+size}
+    });
+  }});
+  assert.equal(transport.stats().rate,null);
+  assert.equal((await transport.readRange('p',0,size,size,{signal:AbortSignal.timeout(3000)})).length,size);
+});

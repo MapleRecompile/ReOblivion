@@ -76,7 +76,7 @@ def check(image,chrome,batch=False,options=False,build=ROOT/'build/post'):
     wasm=build/'oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
-    report=dict(mode='Chrome, playable Worker, temporary local profile, 640x480, WebGPU',wasmSha256=sha)
+    report=dict(mode='Chrome, playable Worker, temporary local profile, 1024x768, WebGPU',wasmSha256=sha)
     with open_source(image,image=True) as source:
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
@@ -84,7 +84,7 @@ def check(image,chrome,batch=False,options=False,build=ROOT/'build/post'):
         instrument(routes,batch)
         if options:
             routes['/tests/host/play_settings.mjs']=('text/javascript',(ROOT/'tests/host/play_options.mjs').read_bytes)
-            report['mode']='Chrome, playable Worker, temporary local profile, 640x480 to 800x600, WebGPU'
+            report['mode']='Chrome, playable Worker, temporary local profile, 1024x768 to 800x600 and 640x480, WebGPU'
         def result(raw,restored):
             if not options:
                 return validate(raw,restored)

@@ -1,6 +1,7 @@
 const KiB = 1024, MiB = 1024 * KiB;
 const profiles = new Map([
   // bytes/s, burst bytes, outstanding bytes, speculative rate fraction
+  ['unlimited', [null, 256 * KiB, 512 * KiB, 1]],
   ['economy', [MiB / 2, 64 * KiB, 128 * KiB, .1]],
   ['balanced', [2 * MiB, 256 * KiB, 512 * KiB, .2]],
   ['fast', [4 * MiB, 256 * KiB, 512 * KiB, .2]]
@@ -79,7 +80,7 @@ export function createPacer({
   if (!profiles.has(profile)) throw new RangeError('profile');
   const [defaultRate, burst, flightLimit, share] = profiles.get(profile);
   const ceiling = maxRate ?? defaultRate;
-  if (!Number.isFinite(ceiling) || ceiling <= 0) throw new RangeError('maxRate');
+  if (ceiling!==null && (!Number.isFinite(ceiling) || ceiling <= 0)) throw new RangeError('maxRate');
   if (window && ceiling !== defaultRate)
     throw new RangeError('page pacing requires balanced 2 MiB/s');
   const requestLimit = recovery ? 64 * KiB : burst;
@@ -99,6 +100,7 @@ export function createPacer({
   function update() {
     const now = clock();
     if (!Number.isFinite(now) || now < last) throw new RangeError('monotonic clock');
+    if (rate===null) return last=now;
     const earned = (now - last) * rate / 1000;
     tokens = Math.min(burst, tokens + earned);
     speculative = Math.min(burst, speculative + earned * share);
@@ -198,7 +200,7 @@ export function createPacer({
       if (urgent && best.pageGroup && rate === defaultRate && pending.size > 1)
         best = fitSibling(best, now);
       const due = window ? window.due(best) : -Infinity;
-      const shortage = Math.max((recovery || urgent) && rate === defaultRate ? 0 : debt, best.bytes - tokens,
+      const shortage = rate===null ? 0 : Math.max((recovery || urgent) && rate === defaultRate ? 0 : debt, best.bytes - tokens,
         best.waiters ? 0 : (best.bytes - speculative) / share);
       if (shortage > 0 || due > now) {
         wake = Math.min(wake, Math.max(due, now + shortage * 1000 / rate));
@@ -211,9 +213,11 @@ export function createPacer({
         best.controller = new AbortController();
         active.set(best.id, best);
         flight += best.bytes;
-        tokens -= best.bytes;
-        if (!best.waiters) speculative -= best.bytes;
-        debt = best.bytes;
+        if (rate!==null) {
+          tokens -= best.bytes;
+          if (!best.waiters) speculative -= best.bytes;
+          debt = best.bytes;
+        }
         return { id: best.id, bytes: best.bytes, signal: best.controller.signal };
       }
     }
@@ -229,7 +233,7 @@ export function createPacer({
         throw Error(audio?'stale audio permit':'stale dispatch permit');
       const now=update();
       window?.dispatched(now,latest);
-      if (!audio) {
+      if (rate!==null && !audio) {
         // Account setup time before spending the permit. Otherwise a
         // delayed first fetch could be followed by a second immediately.
         debt=latest.bytes;

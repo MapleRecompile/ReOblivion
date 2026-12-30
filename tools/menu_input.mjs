@@ -83,7 +83,7 @@ export function optionsRoute(w,heap,gameplay=false,restored=false) {
   const before=Number(restored),after=1-before;
   let initial,cursor;
   function draw(n,packet) {
-    if (packet.image?.layout.width===32 && packet.image.layout.height===32 && !packet.colored)
+    if ([32,64].includes(packet.image?.layout.width) && packet.image.layout.height===packet.image.layout.width && !packet.colored)
       cursor=[Math.round(320+packet.world[12]/2),Math.round(240-packet.world[14]/2)];
     if (!gameplay || ![45,60].includes(n) || !packet.colored) return;
     const x=Math.round(320+packet.world[12]/2),y=Math.round(240-packet.world[14]/2);
@@ -140,9 +140,10 @@ export function optionsRoute(w,heap,gameplay=false,restored=false) {
     }
     watch.enable(clicks.some(([move,down])=>n>=move && n<=down+4));
     for (const [move,down,dx,dy] of clicks) {
-      if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
+      const scale=rt.view.getUint32(0xab3104,true)/640;
+      if (n===move) rt.receiveInput({type:'mousemove',dx:Math.round(dx*scale),dy:Math.round(dy*scale)});
       if (n===down-2 && gameplay && n>110 && cursor && (cursor[0]!==320 || cursor[1]!==176))
-        rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:176-cursor[1]});
+        rt.receiveInput({type:'mousemove',dx:Math.round((320-cursor[0])*scale),dy:Math.round((176-cursor[1])*scale)});
       if (n===down) rt.receiveInput({type:'mousedown',button:0});
       if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }

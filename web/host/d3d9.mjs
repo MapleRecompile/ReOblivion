@@ -4,8 +4,8 @@ import {deviceFactory} from './d3d_device.mjs';
 // host monitor identifiers. Unsupported device methods retain the guest call.
 const invalid=0x8876086c, unavailable=0x8876086a;
 const name='IDirect3D9';
-// The original English INI selects 640x480 fullscreen on first boot.
-const modes=[[640,480],[800,600],[1024,768]];
+// Fullscreen modes supported by both the engine and the playable canvas.
+export const modes=[[640,480],[800,600],[1024,768]];
 const abi=[['RegisterSoftwareDevice',2],['GetAdapterCount',1],['GetAdapterIdentifier',4],
   ['GetAdapterModeCount',3],['EnumAdapterModes',5],['GetAdapterDisplayMode',3],
   ['CheckDeviceType',6],['CheckDeviceFormat',7],['CheckDeviceMultiSampleType',7],

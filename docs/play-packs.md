@@ -5,10 +5,10 @@
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 REOBLIVION_PACKS=build/packs-v1 \
-node tools/play.mjs 8937 balanced
+node tools/play.mjs 8937
 ```
 
-打开 [本机试玩页](http://127.0.0.1:8937/#balanced-engine-io3-packed)。末尾的 `balanced` 启用本机[共享发送预算](play-wasm-stream.md)。不用服务器限速时可省略该参数。移除 `REOBLIVION_PACKS` 后，`/profile` 无 `packed` 字段，`/packs/` 请求返回 404。原有 `/asset/`、`/game.wasm`、`/stream/` 入口继续可用，原镜像读取范围仍受 `tools/image/profile_index.py` 限制。这里没有配置 R2 或公开部署。
+打开 [本机试玩页](http://127.0.0.1:8937/)。服务配置了资源包时，首页自动使用压缩引擎和资源包，不限速。移除 `REOBLIVION_PACKS` 后，`/profile` 无 `packed` 字段，`/packs/` 请求返回 404。原有 `/asset/`、`/game.wasm`、`/stream/` 入口继续可用，原镜像读取范围仍受 `tools/image/profile_index.py` 限制。这里没有配置 R2 或公开部署。
 
 ## 验证与成本
 

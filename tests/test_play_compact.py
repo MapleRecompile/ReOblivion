@@ -9,14 +9,23 @@ from tools.perf import play_compact as player
 
 
 class CompactPlayer(unittest.TestCase):
-    def test_audio_budget_pairs_server_with_client(self):
+    def test_default_and_legacy_player_commands_are_unrestricted(self):
+        for args in [[],['--budget','balanced-audio']]:
+            with patch('sys.argv',['player',*args]),patch.object(player,'player_env') as environment, \
+                    patch.object(player.subprocess,'run') as run,patch('builtins.print') as output:
+                environment.return_value.__enter__.return_value = {'REOBLIVION_PACKS':'build/packs'}
+                player.main()
+                self.assertEqual(run.call_args.args[0],['node','tools/play.mjs','8937'])
+                self.assertTrue(output.call_args.args[0].endswith('/#unlimited-engine-io3-packed'))
+
+    def test_simulated_server_budget(self):
         for budget,profile in [('balanced','balanced'),('balanced-audio','balanced-audio')]:
-            with self.subTest(budget=budget),patch('sys.argv',['player','--budget',budget]), \
+            with self.subTest(budget=budget),patch('sys.argv',['player','--simulate-budget',budget]), \
                  patch.object(player,'player_env') as environment,patch.object(player.subprocess,'run') as run, \
                  patch('builtins.print') as output:
                 environment.return_value.__enter__.return_value = {}
                 player.main()
-                self.assertEqual(run.call_args.args[0],['node','tools/play.mjs','8937',budget])
+                self.assertEqual(run.call_args.args[0],['node','tools/play.mjs','8937','--simulate-budget',budget])
                 self.assertTrue(output.call_args.args[0].endswith(f'/#{profile}-engine-io3'))
                 environment.return_value.__enter__.return_value = {'REOBLIVION_PACKS':'build/packs-sound'}
                 player.main()

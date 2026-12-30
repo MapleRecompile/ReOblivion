@@ -1,16 +1,16 @@
-# 试玩页按预算加载压缩 Wasm
+# 试玩页加载压缩 Wasm
 
-使用新版 [tools/play.mjs](../tools/play.mjs) 启动本地服务后，可直接打开[平衡档](http://127.0.0.1:8937/#balanced-engine)、[省流档](http://127.0.0.1:8937/#economy-engine)或[高速档](http://127.0.0.1:8937/#fast-engine)。默认端口为 8937。已在运行的旧 Node 进程需要重启才能提供新路由。片段只在页面载入时解析，切换后请刷新。Mod 管理器保留当前片段，例如 [Mod 管理与平衡档](http://127.0.0.1:8937/?mods=1#balanced-engine)。
+启动 [tools/play.mjs](../tools/play.mjs) 后，可以打开[分块压缩引擎](http://127.0.0.1:8937/#unlimited-engine-io3)或[对应的 Mod 管理器](http://127.0.0.1:8937/?mods=1#unlimited-engine-io3)。配置 `REOBLIVION_PACKS` 时，直接打开首页会自动使用压缩引擎和资源包。未配置时，首页使用 `/game.wasm` 和 HTTP ETag。更换地址片段后需刷新页面。
 
-三个档位分别按 2、0.5、4 MiB/s 调度。加载时显示已接收的压缩体积，进入画面后把鼠标放在状态栏可看 Wasm 原始大小、实际请求量、本地复用量和引擎与游戏页合计的滚动一秒请求峰值。首次运行仍需完整主模块才能进入游戏。游戏数据继续只读客体需要的 64 KiB 页。无片段、`#balanced-io3` 和 `#balanced-recovery-io3` 等原有入口保持各自行为，继续使用 `/game.wasm` 和 HTTP ETag。
+下载版和网页版均不限速。旧地址中的带宽档位仅用于兼容已有链接。分块加载进度按已校验的 Wasm 原始字节计算，包含本地缓存命中。完整文件按接收量显示进度。进入画面后，把鼠标放在状态栏可看分块引擎原始大小、实际请求量、本地复用量和滚动一秒请求峰值。下文的带宽对比记录来自限速实验。
 
 ## 环境与边界
 
 - 服务端需要含 `zstdCompress` 的 Node，实测 v25.6.0。首次请求 `/stream/release.json` 时才从已核对构建的文件句柄打包，无需手动建包。全程仅保留当前版本的压缩快照和打包过程中的有限缓冲。每次新会话重新核对当前构建。构建切换后旧摘要的未完成请求可能收到 409，刷新即可按新版本继续。
 - 浏览器优先使用原生 Zstd，缺少时按[已有解码器约定](browser-assets.md)读取两个锁定 SHA-256 的本地文件。可设置 `REOBLIVION_ZSTD_DIR`。未设置时依次在同级 `retro-gaming-site/remaple/client`、`Battlefield2_Recompile/build/m1/site/client` 查找。缺失或摘要不同会停止加载。增量 SHA-256 沿用本机 Mod 管理器的 `tools/pack/worker/node_modules/@noble/hashes`。
 - [客户端](../web/play-engine.mjs)给同一局的 512 B 发布描述、引擎索引、压缩 Range 和基础游戏页共用一个调度器。完整 200 回包、错误长度、错误范围及摘要不符都会终止，不会自动切到整文件。文件系统的用户 Mod、本地存档、启动页、JS、解码器、`/profile`、日志和 Mod 管理器启动前的预检不计入这份浏览器预算。以 `-engine` 结尾时在游戏 Worker 内读取。加上 `-io3` 可选用独立读取 Worker。
-- 开多个标签会有多个浏览器预算。可用 `node tools/play.mjs 8937 balanced` 另开[同一进程共享的响应限速](play-wasm-stream.md)，涵盖压缩引擎、解码器、整文件 Wasm 和资源页。请求预算只保证发起节奏，实际到达量还受 RTT 与网络缓冲影响。
-- [本地打包器](../tools/play_engine.mjs)使用 [N2 引擎格式](engine-stream.md)，每 1 MiB 原始数据独立压缩，按不超过 16 MiB 组对象。平衡和高速每次 Range 最多 128 KiB，省流最多 64 KiB。编译前逐块核对传输及原始摘要，实例化前核对整模块。OPFS 在专用目录缓存已验证的编码块，重新启动时只取缺失或损坏块。存储不可用或配额不足时仍能启动。这里是本机试玩接入，尚未部署到 R2。
+- 仅在带宽实验中使用 `node tools/play.mjs 8937 --simulate-budget balanced` 另开[同一进程共享的响应限速](play-wasm-stream.md)，涵盖压缩引擎、解码器、整文件 Wasm 和资源页。请求预算只保证发起节奏，实际到达量还受 RTT 与网络缓冲影响。
+- [本地打包器](../tools/play_engine.mjs)使用 [N2 引擎格式](engine-stream.md)，每 1 MiB 原始数据独立压缩，按不超过 16 MiB 组对象。每次 Range 最多 128 KiB。编译前逐块核对传输及原始摘要，实例化前核对整模块。OPFS 在专用目录缓存已验证的编码块，重新启动时只取缺失或损坏块。存储不可用或配额不足时仍能启动。这里是本机试玩接入，尚未部署到 R2。
 
 ## 无端口验证
 
