@@ -38,10 +38,15 @@ def commands(wasm, data):
                            bench=True, ordered=True)
 
 
-def benchmark(wasm, data, processes):
+def benchmark(wasm, data, processes, *, ordered=False):
     require(type(processes) is int and 1 <= processes <= 32, 'invalid process count')
     result = {}
-    for module, request in commands(wasm, data):
+    if ordered:
+        from tools.perf.unit_order import ordered_commands
+        requests = ordered_commands(wasm, data)
+    else:
+        requests = commands(wasm, data)
+    for module, request in requests:
         cmd = ['node', str(Path(module.__file__).with_suffix('.mjs'))]
         payload = json.dumps(request)
         rows = [json.loads(subprocess.check_output(cmd, input=payload, text=True)) for _ in range(processes)]
@@ -59,9 +64,11 @@ if __name__ == '__main__':
     cli.add_argument('--report', type=Path, required=True)
     cli.add_argument('--output', type=Path, required=True)
     cli.add_argument('--processes', type=int, default=6)
+    cli.add_argument('--ordered-list', action='store_true', help='train on fixed frames 1 and 2, replay 3 and 4')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    runs = benchmark(args.build/'oblivion.wasm', json.loads(args.report.read_bytes()), args.processes)
+    runs = benchmark(args.build/'oblivion.wasm', json.loads(args.report.read_bytes()), args.processes,
+                     ordered=args.ordered_list)
     report = dict(node=subprocess.check_output(['node', '-v'], text=True).strip(),
                   source=sha(args.report), processes=args.processes, runs=runs)
     with args.output.open('x') as out:

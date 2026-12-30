@@ -44,3 +44,36 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m t
 
 - 0x65ffc0–0x65fffe 和 0x66000a–0x6601ff 在 107 和 1,012 次实际单元调用中分别命中 **零次**。所测微小差值仅包含回退路径和代码布局变化。后一个单元在四帧中反复出现的是 0x663082 等更靠后的地址。
 - 0x630000 整表直接分支每次节省中位数 0.049 ns，120 轮中 67 轮更快。局部间接表反而多耗 0.494 ns，仅 4 轮更快。前缀有截断，不能代表整帧。保留原分派，先检查可跨多次循环减少分派的实际分支。
+
+## 精简版常规帧的完整顺序
+
+[独立诊断](../reports/tes4-1.0.228-cb6aa2fb/unit-ordered-list-io3-120s-1920x1080-23d68dc6a27d-local.json)在链表精简版上采集，使用相同版本的完整 Wasm 定位函数索引。两个输入和计数成品都锁定摘要。与未计数的精简版比较，新增 6,504 B。14 组定向测试通过，末态 1 GiB 客体内存一致。沿用散页三路、定时提升的测量路线，未使用新音乐消息试验。
+
+用[旧 CPU 报告](outdoor-cpu.md)和[调用者分析](../tools/perf/cold_callers.py)按前两段的样本选出五个冷单元，后两段占 570 / 26,128 个非空闲样本。为避免只看单元命中数，本次每段保存第 256 帧全部冷分派地址，超过 40,000 条就拒绝分析。对照 381 个单元逐项核实数量。地址序列不含热区、宿主调用或任务边界，不能仅凭相邻位置证明实际直接跳转。
+
+| 固定帧 | 帧间隔 ms | 显式等待 ms | 冷分派 | 相邻地址符合静态直接后继 |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 17.101 | 0 | 29,572 | 13,416 |
+| 1,886 | 16.000 | 0 | 30,426 | 14,036 |
+| 3,541 | 17.000 | 0 | 28,858 | 13,549 |
+| 5,149 | 18.101 | 0 | 28,384 | 13,350 |
+
+[顺序分析](../tools/perf/unit_order.py)用前两帧选择静态直接后继对，直接 CALL 只考虑目标，不把返回地址当直接后继。排名前 20 对在后两帧出现 2,088 次，占 57,242 次冷分派的 3.65%。各帧从 0x787652 到 0x78766c 的相邻对均有 105 次。0x7df360 到自己的相邻对各有 102 次，最长连续仅四次。应先看完整调用上下文，再决定是否跨块合并。
+
+## 用新采样选择局部跳转表
+
+每个单元在前两帧至少进入 300 次，且最密集的连续 512 字节窗口至少覆盖其中一半，才加入试验。平局选起点较小者。若窗口超过单元最后一个有效入口，跳转表就在该入口结束。10 个单元入选。后两帧在这 10 个单元中调用 8,304 次，6,114 次落入窗口。其中 0x66000a 单元改用 0x66306e 起始窗口，命中 388 / 514 次。
+
+[六进程 Node 微测](../reports/tes4-1.0.228-cb6aa2fb/unit-ordered-replay-23d68dc6a27d-local.json)从带符号版提取原有选择器，替换目标为可核对上下文的记录函数。按单元保留后两帧内部顺序，各进程覆盖 488,486 个新旧选择器调用校验。每轮至少 24 万次调用，8 轮预热和 20 轮交替对照。按各进程配对节省中位数再取中位数，乘以各单元在后两帧的实际调用数，总和除以二，每帧约省 727 ns。10 个窗口的函数体共增加 9,821 B，未计压缩。保留原选择器。该数值只估算独立分派成本，不能推断游戏帧率。
+
+四窗共计 209,625,370 次冷分派，音乐欠载 0 次。第 5,562 帧出现 94,926 次锁命中，1,592,235 次冷分派，无显式等待，耗时 141.901 ms。诊断构建不参加性能验收。
+
+```sh
+.venv/bin/python -B -m tools.perf.list_miss --output build/units-probe/inlined && .venv/bin/python -B -m tools.perf.store_release --list-miss --build build/units-probe/inlined --output build/units-probe/inlined-lean
+.venv/bin/python -B -m tools.perf.unit_counts --base build/units-probe/inlined-lean --named-list build/units-probe/inlined --output build/units-probe/ordered
+node tools/perf/unit_counts_check.mjs build/units-probe/inlined-lean build/units-probe/ordered
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.unit_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --ordered-list --build build/units-probe/ordered --output build/units-probe/ordered.json
+.venv/bin/python -B -m tools.perf.unit_order build/units-probe/ordered.json
+.venv/bin/python -B -m tools.perf.unit_replay --ordered-list --build build/units-probe/inlined --report build/units-probe/ordered.json --output build/units-probe/ordered-bench.json
+.venv/bin/python -B -m unittest tests.test_unit_order tests.test_unit_counts tests.test_unit_window tests.test_cold_callers
+```

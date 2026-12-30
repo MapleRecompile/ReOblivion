@@ -7,14 +7,15 @@ import subprocess
 
 from tools.analyze.pe import require
 from tools.build_client import sha
-from tools.perf import cold_map, store_pair, unit_probe, zone_stack_spike
+from tools.perf import cold_map, list_miss, store_pair, unit_probe, zone_stack_spike
 from tools.perf.cold_map import const, sized, u
 from tools.perf.driver_sizes import number, sections
 
 
-def extract(wasm, unit):
+def extract(wasm, unit, *, named_list=False):
     data = wasm.read_bytes()
-    require(sha256(data).hexdigest() == cold_map.BASE, 'expected named seven-path engine')
+    require(sha256(data).hexdigest() == (list_miss.FULL if named_list else cold_map.BASE),
+            'expected named seven-path engine')
     wanted = f'unit_{unit:08x}(X86*, unsigned int)'.encode()
     index = None
     labels = {}
