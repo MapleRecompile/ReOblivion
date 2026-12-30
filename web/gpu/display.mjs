@@ -34,7 +34,7 @@ function gammaPass(device,format) {
     },
     draw(encoder,row,screen) {
       row.gammaGroup??=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
-        {binding:0,resource:row.rtv},{binding:1,resource:{buffer}}]});
+        {binding:0,resource:row.resolved},{binding:1,resource:{buffer}}]});
       const pass=encoder.beginRenderPass({colorAttachments:[{view:screen.createView(),
         loadOp:'clear',storeOp:'store'}]});
       pass.setPipeline(pipeline);
@@ -69,7 +69,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     programs?.setMergePasses(on);
     mergePasses=!!on;
   }
-  const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.scratchDepth?.destroy();};
+  const release=row=>{row?.color?.destroy();row?.msaa?.destroy();row?.depth?.destroy();row?.scratchDepth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
     canvas.width=width;
@@ -78,14 +78,17 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
       GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC});
   };
   async function allocate(row) {
-    const size=[row.width,row.height];
+    const size=[row.width,row.height],sampleCount=row.sampleCount;
     device.pushErrorScope('out-of-memory');
     device.pushErrorScope('validation');
     try {
       row.color=device.createTexture({size,format,usage:GPUTextureUsage.RENDER_ATTACHMENT |
         GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING});
-      row.depth=device.createTexture({size,format:depthFormat,usage:GPUTextureUsage.RENDER_ATTACHMENT});
-      row.rtv=row.color.createView();
+      const attachment={size,sampleCount,usage:GPUTextureUsage.RENDER_ATTACHMENT};
+      if (sampleCount>1) row.msaa=device.createTexture({...attachment,format});
+      row.depth=device.createTexture({...attachment,format:depthFormat});
+      row.resolved=row.color.createView();
+      row.rtv=row.msaa?.createView()??row.resolved;
       row.dsv=row.depth.createView();
     } catch (e) { row.error=e; }
     finally {
@@ -97,13 +100,14 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   }
   // Retry the same guest call after both error scopes resolve. A failed
   // allocation must not discard the last good render targets.
-  function resize(width,height) {
+  function resize(width,height,sampleCount=1) {
+    if (sampleCount!==1 && sampleCount!==4) return 0x8876086c;
     if (lost) return 0x88760868;
     if (!stage) {
-      stage={width,height};
+      stage={width,height,sampleCount};
       stage.ready=allocate(stage);
     }
-    if (stage.width!==width || stage.height!==height) throw Error('display resize mismatch');
+    if (stage.width!==width || stage.height!==height || stage.sampleCount!==sampleCount) throw Error('display resize mismatch');
     if (!stage.done) return {pending:'io',ready:stage.ready};
     const candidate=stage;
     stage=undefined;
@@ -122,11 +126,11 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     current=candidate;
     return 0;
   }
-  function createDepthSurface(width,height) {
-    return acquire('depth/'+width+'/'+height,()=>{
-      const depth=device.createTexture({size:[width,height],format:depthFormat,
+  function createDepthSurface(width,height,sampleCount=1) {
+    return acquire('depth/'+width+'/'+height+'/'+sampleCount,()=>{
+      const depth=device.createTexture({size:[width,height],sampleCount,format:depthFormat,
         usage:GPUTextureUsage.RENDER_ATTACHMENT});
-      return {width,height,dsv:depth.createView(),destroy(){flush();depth.destroy();}};
+      return {width,height,sampleCount,dsv:depth.createView(),destroy(){flush();depth.destroy();}};
     });
   }
   function bindDepthSurface(next) {
@@ -134,10 +138,11 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     explicitDepth=next;
   }
   function attachments(color) {
-    if (explicitDepth) return {width:explicitDepth.width,height:explicitDepth.height,
-      rtv:current.rtv,dsv:explicitDepth.dsv};
+    if (explicitDepth && (!color || color.width===explicitDepth.width && color.height===explicitDepth.height))
+      return {width:explicitDepth.width,height:explicitDepth.height,
+        rtv:current.rtv,sampleCount:explicitDepth.sampleCount,dsv:explicitDepth.dsv};
     if (!color || color.width===undefined || color.height===undefined ||
-        color.width===current.width && color.height===current.height) return current;
+        !explicitDepth && current.sampleCount===1 && color.width===current.width && color.height===current.height) return current;
     // The device requires a full clear after each small-target rebind.
     // Retain just one exact-size attachment, independent of main depth.
     const {width,height}=color;
@@ -177,9 +182,24 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     gamma??=gammaPass(device,format);
     gamma.update(ramp);
   }
+  // A resolve reads the samples without discarding them. The guest may
+  // composite more draws onto this same back buffer before Present.
+  function resolve(encoder,resolveTarget) {
+    encoder.beginRenderPass({colorAttachments:[{
+      view:current.rtv,resolveTarget,loadOp:'load',storeOp:'store'
+    }]}).end();
+  }
+  function resolveBackBuffer(color) {
+    flush();
+    const encoder=device.createCommandEncoder();
+    resolve(encoder,attachmentView(color));
+    device.queue.submit([encoder.finish()]);
+    return 0;
+  }
   function present() {
     flush();
     const encoder=device.createCommandEncoder();
+    if (current.msaa) resolve(encoder,current.resolved);
     const screen=context.getCurrentTexture();
     if (correct) gamma.draw(encoder,current,screen);
     else encoder.copyTextureToTexture({texture:current.color},{texture:screen},
@@ -269,7 +289,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     correct=false;
     context.unconfigure();
   }
-  return {resize,clear,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
+  return {resize,clear,resolveBackBuffer,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
     fixed?.flush();
     programs??=programRenderer(device,{batch,mergePasses});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);

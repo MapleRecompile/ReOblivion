@@ -58,19 +58,15 @@
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine
 ```
 
-想提高帧率，可在上面的命令末尾加 [`--reduced-graphics`](docs/reduced-graphics.md)。启动时关闭高草和水面反射，物体淡出倍数高于 3 时降至 3。游戏内对这三项的调整仅本次有效，其他设置仍可保存。移除参数并重启试玩器即可恢复个人配置。同一引擎的 1080p 室外转镜测试中，两轮各 120 秒，原画质平均 **34.72 FPS**，简化画质平均 **41.67 FPS**。两轮都出现了 17 个超过 50 ms 的间隔，尚未达到稳定 60 FPS。
-
-也可以改用 [`--short-distance`](docs/reduced-graphics.md#短视距)。它包含简化画质的调整，物体淡出倍数上限降至 1，关闭远景建筑和树木，保留远景地形。两个画质选项只能选一个。远处物体会更晚出现。[统一步行节奏后重新测试](docs/approach.md)，两轮相机水平位置偏差 3.59 个单位。1080p 室外转镜各 120 秒，原画质平均 **35.05 FPS**，短视距平均 **52.79 FPS**，最慢 1% 分别为 **16.04 和 22.24 FPS**。
+试玩器保留个人视距和光照设置，忽略旧命令中的简化画质参数。要启用 **4× MSAA**，在 Options → Video 底部的 Anti-aliasing 选择 4x，点 Return 保存并重新载入页面。原版菜单会提示 HDR 与抗锯齿的冲突。详见[个人设置](docs/play-settings.md)。
 
 可加 [`--background-pathing`](docs/path-burst.md#本机试玩) 让游戏在后台处理寻路。短视距对照中，原本集中在一帧的搜索分散到 79 帧，最慢帧从 250.4 降至 130.5 ms。此实验选项可能改变 NPC 的响应时机，只在本次试玩生效。
 
-如需保留远景地形并减少光照绘制，可单独加 [`--reduced-lighting`](docs/reduced-graphics.md#简化光照)。下面的命令也包含此开关。树冠阴影、高光和水深表现会改变，重新启动时去掉该选项即可恢复。
-
-要同时试用短视距、后台寻路和[音乐页恢复优先级](docs/scan-worker.md#短视距下的音乐页和让出时间)，可以运行下面的命令。打开终端打印的 `#unlimited-engine-io3` 地址。[1080p 户外转镜联测](docs/reduced-graphics.md#简化光照与音乐恢复联测)中，一轮 120 秒平均 58.02 FPS，最慢十秒 54.9 FPS，尚未达到稳定 60 FPS。该测试使用本地镜像，网络限流另行验证。
+下面的命令同时试用后台寻路和[音乐页恢复优先级](docs/scan-worker.md#短视距下的音乐页和让出时间)。此前使用[简化画质的性能记录](docs/reduced-graphics.md)仅供历史对照。
 
 ```sh
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
-.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance --reduced-lighting
+.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine
 ```
 
 要试用[七项组合版与链表优化](docs/list-miss.md#本机试玩)，将上面命令中的 `--cold-spike` 换成 `--combined-transform --store-pair --list-miss`，再将 `--music-resume` 换成 `--music-timer`。保留 `--lean-engine`。去掉 `--list-miss` 可恢复[合并写监视检查的精简版](docs/store-pair.md)。从这个精简版升级，实测复用 112 / 115 个引擎块，另需 303,302 B，不含游戏资源。默认配置保持不变。

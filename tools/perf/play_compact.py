@@ -40,16 +40,11 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
-        parser.add_argument('--reduced-lighting',action='store_true',
-                            help='disable canopy shadows, specular and water depth for this session')
         parser.add_argument('--background-pathing',action='store_true',
                             help='try native background path searches for this session (may affect NPC timing)')
-        graphics=parser.add_mutually_exclusive_group()
-        graphics.add_argument('--reduced-graphics',action='store_true',
-                              help='disable tall grass and water reflections, cap object fade at 3 for this session')
-        graphics.add_argument('--short-distance',action='store_true',
-                              help='disable tall grass, water reflections, distant buildings and trees, '
-                                   'cap object fade at 1 for this session')
+        # Accept older local launch commands without overriding personal graphics.
+        for option in ('--reduced-graphics','--short-distance','--reduced-lighting'):
+            parser.add_argument(option,action='store_true',help=argparse.SUPPRESS)
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
         fills=parser.add_mutually_exclusive_group()
@@ -274,9 +269,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,shared_music=False,lean_engine=False,cold_spike=False,
                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
-               store_pair=False,list_miss=False,object_chain=False,reduced_graphics=False,short_distance=False,
-               background_pathing=False,reduced_lighting=False):
-    require(not (reduced_graphics and short_distance),'select a single graphics preset')
+               store_pair=False,list_miss=False,object_chain=False,background_pathing=False):
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
@@ -374,14 +367,8 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_SHORT_DISTANCE',None)
         env.pop('REOBLIVION_PLAY_BACKGROUND_PATHING',None)
         env.pop('REOBLIVION_PLAY_REDUCED_LIGHTING',None)
-        if reduced_lighting:
-            env['REOBLIVION_PLAY_REDUCED_LIGHTING']='1'
         if background_pathing:
             env['REOBLIVION_PLAY_BACKGROUND_PATHING']='1'
-        if reduced_graphics or short_distance:
-            env['REOBLIVION_PLAY_REDUCED_GRAPHICS']='1'
-        if short_distance:
-            env['REOBLIVION_PLAY_SHORT_DISTANCE']='1'
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
@@ -433,6 +420,8 @@ def main():
         cmd.extend(['--simulate-budget',args.simulate_budget])
     elif args.budget:
         print('Ignoring legacy --budget. Player downloads are unrestricted.',file=sys.stderr)
+    if args.reduced_graphics or args.short_distance or args.reduced_lighting:
+        print('Ignoring legacy graphics presets. Using personal video settings.',file=sys.stderr)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
@@ -440,8 +429,7 @@ def main():
                     lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
-                    reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
-                    background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
+                    background_pathing=args.background_pathing) as env:
         profile=args.simulate_budget or 'unlimited'
         suffix='-packed' if env.get('REOBLIVION_PACKS') else ''
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3{suffix}',flush=True)

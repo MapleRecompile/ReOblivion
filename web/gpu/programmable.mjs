@@ -293,7 +293,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
     key+='|'+s.textureBinding+','+s.samplerBinding+','+s.type;
   const bindings=cache?.layouts.get(key)??bindingLayout(device,p,state);
   const pipeline=await device.createRenderPipelineAsync({
-    layout:bindings.layout,
+    layout:bindings.layout,multisample:{count:state.sampleCount??1},
     vertex:{module:vertex.module,entryPoint:vertex.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask,
@@ -338,10 +338,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   // flags and the color format, even when two descriptors collide.
   const buckets=new Array(512);
   let recent,lastVS,lastPS,lastElements;
-  function matches(a,packet,vertex,pixel,decl,stride,streamKey,format) {
+  function matches(a,packet,vertex,pixel,decl,stride,streamKey,format,sampleCount) {
     const {blend,stencil:s,strip=true,depth=true}=packet;
     return a.vertex===vertex && a.pixel===pixel && a.decl===decl && a.stride===stride &&
-      a.streamKey===streamKey && a.format===format && a.indexSize===packet.indexSize &&
+      a.streamKey===streamKey && a.format===format && a.sampleCount===sampleCount && a.indexSize===packet.indexSize &&
       a.cull===packet.cull && a.mask===packet.mask && a.compare===packet.compare &&
       a.write===packet.write && a.depth===depth && a.strip===strip &&
       a.alpha===!!packet.alphaTest && a.bias===!!packet.lodBias && a.cube===(packet.cubeMask??0) &&
@@ -604,6 +604,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     }
     const stride=streams?streams[0].stride:packet.stride;
     const format=color?.texture.format??'bgra8unorm';
+    const sampleCount=color?1:target.sampleCount??1;
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
     // Cache only the most recent identity-to-ID mappings. The pixel
@@ -612,21 +613,21 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     const pixel=recent && ps===lastPS?recent.fields.pixel:id(ps);
     const decl=recent && elements===lastElements?recent.fields.decl:id(elements);
     let row=recent,slot,bucket;
-    if (!row || !matches(row.fields,packet,vertex,pixel,decl,stride,streamKey,format)) {
+    if (!row || !matches(row.fields,packet,vertex,pixel,decl,stride,streamKey,format,sampleCount)) {
       // Mix numeric fields to select a bucket. Format and flags may collide.
       slot=(vertex*31+pixel*61+decl*127+stride*19+indexSize+cull*17+mask+compare*29+
         (packet.cubeMask??0)*47+(blend?.src??0)*13+(blend?.dst??0)*37)&511;
       bucket=buckets[slot]??=[];
       row=undefined;
       for (let i=0;i<bucket.length;i++) {
-        if (matches(bucket[i].fields,packet,vertex,pixel,decl,stride,streamKey,format)) { row=bucket[i]; break; }
+        if (matches(bucket[i].fields,packet,vertex,pixel,decl,stride,streamKey,format,sampleCount)) { row=bucket[i]; break; }
       }
     }
     if (!row) {
       // Cache hits compare the live packet above. Snapshot by value only
       // on insertion, excluding the dynamic stencil reference.
       const fields={vertex,pixel,decl,stride,streamKey,
-        format,indexSize,cull,mask,
+        format,sampleCount,indexSize,cull,mask,
         compare,write,depth,strip,
         alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
         dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
@@ -634,7 +635,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       finishLink(row,vs,linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links));
+        {format,sampleCount,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links));
       bucket.push(row);
       pipelines.add(row);
       if (pipelines.size>256) {

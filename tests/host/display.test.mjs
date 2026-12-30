@@ -32,7 +32,14 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
         for (const attachment of [...desc.colorAttachments,desc.depthStencilAttachment])
           if (attachment) textures.push(attachment.view.texture);
         let pipeline,count=0;
-        return {setPipeline(p){pipeline=p;},setBindGroup(){},setVertexBuffer(){},setIndexBuffer(){},
+        return {setPipeline(p){
+          if (p.kind!=='gamma') {
+            assert.equal(desc.colorAttachments[0].view.texture.sampleCount,p.samples);
+            if (desc.depthStencilAttachment)
+              assert.equal(desc.depthStencilAttachment.view.texture.sampleCount,p.samples);
+          }
+          pipeline=p;
+        },setBindGroup(){},setVertexBuffer(){},setIndexBuffer(){},
           setViewport(){},draw(n){assert.equal(n,3);assert.equal(pipeline.kind,'gamma');count++;},drawIndexed(){assert.ok(active && pipeline);count++;},
           end(){
             assert.ok(active);
@@ -56,11 +63,11 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
   }
   const context={configure(){},unconfigure(){},getCurrentTexture:()=>screen};
   const device={lost:new Promise(()=>{}),pushErrorScope(){},popErrorScope:async()=>null,
-    createTexture:({format})=>({format,createView(){return {texture:this};},destroy(){this.destroyed=true;}}),
+    createTexture:({format,sampleCount=1})=>({format,sampleCount,createView(){return {texture:this};},destroy(){this.destroyed=true;}}),
     createBuffer:()=>({destroy(){}}),createShaderModule:()=>({}),createBindGroup:()=>({}),
     createPipelineLayout:()=>({}),createBindGroupLayout:()=>({}),
     createRenderPipeline:()=>({kind:'gamma',getBindGroupLayout:()=>({})}),
-    createRenderPipelineAsync:async({layout})=>({kind:layout==='auto'?'fixed':'program',getBindGroupLayout:()=>({})}),
+    createRenderPipelineAsync:async({layout,multisample})=>({samples:multisample.count,kind:layout==='auto'?'fixed':'program',getBindGroupLayout:()=>({})}),
     createCommandEncoder,queue:{writeBuffer(){},writeTexture(){events.push('upload');},
       submit(buffers) {
         for (const {commands,textures} of buffers) {
@@ -83,7 +90,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
   const fixed={...packet,world:matrix,view:matrix,projection:matrix,diffuse:[1,1,1,1]};
   const draw=async()=>assert.equal(await ready(()=>target.drawProgrammable(program)),0);
   const drawFixed=async()=>assert.equal(await ready(()=>target.drawIndexed(fixed)),0);
-  return {events,passes,target,draw,drawFixed};
+  return {events,passes,target,draw,drawFixed,program,fixed};
 }
 
 test('depth rebinding and clears share the programmable encoder until Present',async t=>{
@@ -208,5 +215,41 @@ test('nonlinear gamma affects only Present and identity restores direct copies',
   target.setGammaRamp(ramp);
   target.present();
   assert.deepEqual(events,[['present'],['gamma'],['present']]);
+  target.close();
+});
+
+test('4x pipelines survive single-sample texture passes, gamma and same-size reset',async t=>{
+  const {target,draw,drawFixed,program,fixed,passes}=await fixture(t);
+  await draw();
+  await drawFixed();
+  assert.equal(await ready(()=>target.resize(64,48,4)),0);
+  const resolved=target.colorTexture(),main=target.depthView();
+  target.clear(7,0,1,0);
+  const msaa=passes.at(-1).colorAttachments[0].view.texture;
+  assert.equal(main.texture.sampleCount,4);
+  assert.equal(msaa.sampleCount,4);
+  assert.equal(resolved.sampleCount,1);
+  await draw();
+  await drawFixed();
+  const gpu=await ready(()=>target.createRenderTexture(textureLayout(64,48,1,21)));
+  const color={texture:gpu.texture,mip:0,width:64,height:48};
+  program.color=fixed.color=color;
+  target.clear(7,0,1,0,color);
+  await draw();
+  await drawFixed();
+  delete program.color;
+  delete fixed.color;
+  await draw();
+  await drawFixed();
+  target.setGammaRamp(new Uint16Array(768));
+  target.present();
+  const attachment=passes.at(-2).colorAttachments[0];
+  assert.equal(attachment.view.texture,msaa);
+  assert.equal(attachment.resolveTarget.texture,resolved);
+  assert.equal(await ready(()=>target.resize(64,48)),0);
+  assert.ok(msaa.destroyed && main.texture.destroyed && resolved.destroyed);
+  await draw();
+  await drawFixed();
+  gpu.destroy();
   target.close();
 });

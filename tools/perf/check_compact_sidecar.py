@@ -139,19 +139,13 @@ def check_isolation(response,path,shared_music):
                 'unexpected '+name+' on '+path)
 
 
-def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,reduced_graphics=False,short_distance=False,
-                   background_pathing=False,reduced_lighting=False):
+def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,background_pathing=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
-    require(profile.get('reducedLighting') is True if reduced_lighting else 'reducedLighting' not in profile,
-            'wrong lighting setting')
+    require(not {'reducedLighting','shortDistance','reducedGraphics'}.intersection(profile),
+            'unexpected graphics preset')
     require(profile.get('backgroundPathing') is True if background_pathing else 'backgroundPathing' not in profile,
             'wrong background pathing setting')
-    require(profile.get('shortDistance') is True if short_distance else 'shortDistance' not in profile,
-            'wrong distance preset')
-    reduced_graphics=reduced_graphics or short_distance
-    require(profile.get('reducedGraphics') is True if reduced_graphics else 'reducedGraphics' not in profile,
-            'wrong graphics preset')
     require(profile.get('mergePasses') is True if merge_passes else 'mergePasses' not in profile,
             'wrong render pass policy')
     require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
@@ -175,9 +169,8 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
                 'missing shared music worker integration')
         for path in ('web/worker-assets.mjs','web/page-worker.mjs'):
             require(get('/'+path)==(ROOT/path).read_bytes(),'changed shared music helper '+path)
-    if reduced_graphics or background_pathing or reduced_lighting:
-        path='web/vfs/profile.mjs'
-        require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
+    path='web/vfs/profile.mjs'
+    require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
     options='{batch:true,mergePasses:mergePasses===true}'
     require(worker.count(f'display(device,canvas,{options})'.encode())==1,'unexpected worker options')
     for name in ('display','programmable','texture','fixed'):
@@ -196,7 +189,7 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
     (host/startup).parent.mkdir(parents=True,exist_ok=True)
     (host/startup).write_bytes((ROOT/startup).read_bytes())
     (host/'web/play-worker.mjs').write_bytes(worker)
-    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order|Worker startup scopes|Worker only announces background pathing',
+    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order|Worker startup ignores|Worker only announces background pathing',
                     path,startup],cwd=host,check=True)
 
 
@@ -218,9 +211,7 @@ def check_scripts(get,host,bundle,lock_cache):
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
           music_resume=False,music_timer=False,shared_music=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
-          store_pair=False,list_miss=False,object_chain=False,reduced_graphics=False,short_distance=False,
-          background_pathing=False,reduced_lighting=False,check_stream=False):
-    require(not (short_distance and reduced_graphics),'select a single graphics preset')
+          store_pair=False,list_miss=False,object_chain=False,background_pathing=False,check_stream=False):
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
@@ -283,14 +274,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--music-timer')
     elif music_resume:
         cmd.append('--music-resume')
-    if reduced_graphics:
-        cmd.append('--reduced-graphics')
-    if short_distance:
-        cmd.append('--short-distance')
     if background_pathing:
         cmd.append('--background-pathing')
-    if reduced_lighting:
-        cmd.append('--reduced-lighting')
     if check_stream:
         cmd.extend(['--simulate-budget','balanced-audio'])
     if reuse:
@@ -353,8 +338,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
                 check_graphics(get,host,merge_passes,shared_music=shared_music,async_music=async_music,music_resume=music_resume,music_timer=music_timer,
-                               reduced_graphics=reduced_graphics,short_distance=short_distance,
-                               background_pathing=background_pathing,reduced_lighting=reduced_lighting)
+                               background_pathing=background_pathing)
                 check_scripts(get,host,bundle,lock_cache)
                 engine = session / 'lean' if lean_engine else reuse.resolve() if reuse else session / 'candidate'
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host), REOBLIVION_SCALAR_BUILD=str(engine))
@@ -409,14 +393,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['frontier']=True
     if zero_stos:
         result['zeroStos']=True
-    if reduced_graphics or short_distance:
-        result['reducedGraphics']=True
-    if short_distance:
-        result['shortDistance']=True
     if background_pathing:
         result['backgroundPathing']=True
-    if reduced_lighting:
-        result['reducedLighting']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -448,8 +426,7 @@ def main():
                            lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                            bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,list_miss=args.list_miss,object_chain=args.object_chain,
-                           reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
-                           background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting,
+                           background_pathing=args.background_pathing,
                            check_stream=args.check_stream)))
 
 

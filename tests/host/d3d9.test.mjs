@@ -77,8 +77,14 @@ test('adapter flags follow the tested format subset and failed checks preserve o
   assert.equal(invoke(12,0,1,22,21,80),0);
   assert.equal(invoke(12,0,1,22,21,77),0x8876086a);
   api.put(p,42);
-  assert.equal(invoke(11,0,1,21,1,4,p),0x8876086a);
+  for (const samples of [1,2,8,16]) assert.equal(invoke(11,0,1,21,1,samples,p),0x8876086a);
+  assert.equal(invoke(11,0,1,80,0,4,p),0x8876086a);
   assert.equal(api.get(p),42);
+  for (const format of [21,22,75]) {
+    api.put(p,42);
+    assert.equal(invoke(11,0,1,format,0,4,p),0);
+    assert.equal(api.get(p),1);
+  }
   assert.equal(invoke(11,0,1,21,1,0,p),0);
   assert.equal(api.get(p),1);
 });
@@ -106,7 +112,7 @@ test('CreateDevice waits for an attached display, checks frame aliasing and publ
   assert.equal(call(ptr,16,args,1,{start:out,end:out+4}),invalid);
   assert.equal(call(ptr,16,[...args.slice(0,-1),p+4]),invalid);
   assert.equal(call(ptr,16,[0,1,0,0x54,p,out]),invalid);
-  put(p+16,4);
+  put(p+16,2);
   assert.equal(create(),invalid);
   put(p+16,0);
   const resize=target.resize;
@@ -121,6 +127,27 @@ test('CreateDevice waits for an attached display, checks frame aliasing and publ
   assert.equal(get(out+4),ptr);
   assert.equal(call(ptr,2,[]).eax,2);
   assert.equal(dev(118,0,0).pending,'unimplemented COM method');
+});
+
+test('4x device reports matching implicit surfaces and resets to one sample',()=>{
+  const {attach,target,create,dev,init,call,get,put,events}=fixture();
+  target.resize=(...args)=>events.push(args) && 0;
+  attach(target);
+  put(p+16,4);
+  put(p+20,1);
+  assert.equal(create(),invalid);
+  put(p+20,0);
+  assert.equal(create(),0);
+  for (const [slot,args] of [[18,[0,0,0]],[40,[]]]) {
+    assert.equal(dev(slot,...args,out+4),0);
+    const surface=get(out+4);
+    assert.equal(call(surface,12,[out+8]),0);
+    assert.deepEqual([get(out+24),get(out+28)],[4,0]);
+    assert.equal(call(surface,2,[]).eax,0);
+  }
+  init();
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(events,[[640,480,4],[640,480,1]]);
 });
 
 test('implicit swap chain holds device and factory until the final release',()=>{
@@ -1882,6 +1909,57 @@ test('a rejected cube upload leaves the last face locked until a successful retr
   assert.equal(call(cube,21,[1,0]),0);
   assert.equal(dev(5),0);
   assert.equal(destroyed,1);
+});
+
+test('StretchRect resolves the full 4x back buffer into the scene texture',()=>{
+  const {attach,target,create,dev,call,get,put}=fixture();
+  const texture={},resolved=[];
+  target.createRenderTexture=()=>({texture,destroy(){}});
+  target.resolveBackBuffer=view=>{resolved.push(view.texture);return 0;};
+  attach(target);
+  put(p+16,4);
+  assert.equal(create(),0);
+  assert.equal(dev(18,0,0,0,out+4),0);
+  assert.equal(dev(23,640,480,1,1,21,0,out+8,0),0);
+  assert.equal(call(get(out+8),18,[0,out+12]),0);
+  const src=get(out+4),dst=get(out+12);
+  assert.equal(dev(34,src,0,dst,0,0),0);
+  [0,0,640,480].forEach((v,i)=>put(p+i*4,v));
+  assert.equal(dev(34,src,p,dst,p,1),0);
+  put(p,2);
+  assert.match(dev(34,src,p,dst,0,0).pending,/StretchRect/);
+  assert.match(dev(34,dst,0,src,0,0).pending,/StretchRect/);
+  assert.deepEqual(resolved,[texture,texture]);
+});
+
+test('MSAA world uses a larger single-sample depth surface for small offscreen targets',()=>{
+  const {attach,target,create,dev,call,get,put}=fixture();
+  const samples=[];
+  target.createDepthSurface=(width,height,count)=>{
+    samples.push(count);
+    return {width,height,destroy(){}};
+  };
+  target.bindDepthSurface=()=>{};
+  target.createRenderTexture=()=>({texture:{},destroy(){}});
+  attach(target);
+  put(p+16,4);
+  assert.equal(create(),0);
+  assert.equal(dev(29,640,480,75,4,0,1,out+4,0),0);
+  assert.equal(dev(29,640,480,75,0,0,1,out+8,0),0);
+  assert.deepEqual(samples,[4,1]);
+  const clear=flags=>dev(43,0,0,flags,0,0x3f800000,0);
+  assert.equal(dev(39,get(out+4)),0);
+  assert.equal(clear(7),0);
+  assert.equal(dev(39,get(out+8)),0);
+  assert.match(clear(7).pending,/depth clear extent/);
+  assert.equal(dev(23,256,256,1,1,21,0,out+12,0),0);
+  assert.equal(call(get(out+12),18,[0,out+16]),0);
+  assert.equal(dev(37,0,get(out+16)),0);
+  assert.match(clear(2).pending,/depth clear extent/);
+  assert.equal(clear(7),0);
+  assert.equal(clear(2),0);
+  assert.equal(dev(39,get(out+4)),0);
+  assert.match(clear(7).pending,/depth clear extent/);
 });
 
 test('explicit D24S8 surface retries, follows RT extent and retains a single binding reference',()=>{

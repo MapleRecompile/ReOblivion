@@ -20,7 +20,7 @@ const deviceSlots=slots(119,{
   21:['SetGammaRamp',4],22:['GetGammaRamp',3],
   23:['CreateTexture',9],25:['CreateCubeTexture',8],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
   28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
-  32:['GetRenderTargetData',3],36:['CreateOffscreenPlainSurface',7],
+  32:['GetRenderTargetData',3],34:['StretchRect',6],36:['CreateOffscreenPlainSurface',7],
   37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
   44:['SetTransform',3],45:['GetTransform',3],46:['MultiplyTransform',3],
@@ -72,8 +72,9 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     const params=Array.from({length:14},(_,i)=>get(p+4*i));
     const [w,h]=params;
     if (!modes.some(([x,y])=>x===w && y===h)) return;
-    // First-run single-sample fullscreen X8R8G8B8 + D24S8.
-    if (params.slice(2).join()!==[22,1,0,0,1,hwnd,0,1,75,0,0,1].join()) return;
+    // Fullscreen DISCARD, X8R8G8B8 + D24S8, quality index zero.
+    const samples=params[4];
+    if ((samples!==0 && samples!==4) || params.slice(2).join()!==[22,1,samples,0,1,hwnd,0,1,75,0,0,1].join()) return;
     return params;
   }
   function write(p,data,frame,ref) {
@@ -88,29 +89,27 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (type!==1 || flags!==0x54) return {pending:'unsupported D3D9 device flags'};
     let params=read(p,hwnd,frame);
     if (!params) return invalid;
-    const resize=target.resize(params[0],params[1]);
+    const resize=target.resize(params[0],params[1],params[4] || 1);
     if (resize!==0) return resize;
-    let scene=false,swap=0,color,depth=true,cubeDepth,explicit;
+    let scene=false,swap=0,color,depth=true,scratchColor,explicit;
     // D3DGAMMARAMP is three consecutive arrays of 256 little-endian WORDs.
     const gamma=Uint16Array.from({length:768},(_,i)=>(i&255)*257);
     const gammaBytes=new Uint8Array(gamma.buffer);
     const depthSurfaces=new Map();
-    const mismatch=()=>explicit && (explicit.width!==(color?.width??params[0]) ||
-      explicit.height!==(color?.height??params[1]));
     function createDepth([width,height,format,samples,quality,discard,out,shared],frame) {
       if (!span(out,4,frame) || !width || !height || width>4096 || height>4096 ||
-          format!==75 || samples || quality || shared) return invalid;
+          format!==75 || (samples!==0 && samples!==4) || quality || shared) return invalid;
       if (target.lost()) return lost;
       if (!target.createDepthSurface || !target.bindDepthSurface)
         return {pending:'D3D9 explicit depth surface'};
-      const gpu=target.createDepthSurface(width,height);
+      const gpu=target.createDepthSurface(width,height,samples || 1);
       if (gpu?.pending) return gpu;
       if (!gpu) return 0x8876017c;
       function query(method,[p],t,callFrame) {
         switch (method) {
           case 'GetDevice': return write(p,[live],callFrame,live);
           case 'GetType': return 1;
-          case 'GetDesc': return write(p,[format,1,2,0,0,0,width,height],callFrame);
+          case 'GetDesc': return write(p,[format,1,2,0,samples,quality,width,height],callFrame);
           case 'LockRect': case 'UnlockRect': return invalid;
         }
       }
@@ -120,17 +119,24 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         drop(live);
       });
       retain(live);
-      depthSurfaces.set(ptr,{ptr,width,height,gpu});
+      depthSurfaces.set(ptr,{ptr,width,height,samples,gpu});
       put(out,ptr);
       return 0;
     }
-    // A smaller 2D target can start a private depth interval on a full
-    // color/depth/stencil clear. Never assume preserved depth on rebind.
-    const small=()=>color && (color.width!==params[0] || color.height!==params[1]);
-    const cubeFace=()=>color?.face!==undefined && color.width===256 && color.height===256 &&
-      !color.mip && params[0]>=256 && params[1]>=256;
-    const small2D=()=>color && color.face===undefined && !color.mip &&
-      color.width<=params[0] && color.height<=params[1];
+    // TES4 may bind a full-size single-sample depth surface to a smaller
+    // texture during MSAA rendering. A full clear starts a private depth
+    // interval for that exact extent. A rebind invalidates the interval.
+    function depthCompatible(flags=0) {
+      if (!color) return !explicit || (explicit.width===params[0] && explicit.height===params[1] &&
+        explicit.samples===params[4]);
+      if (explicit?.samples) return false;
+      if (scratchColor===color) return true;
+      const width=explicit?.width??params[0],height=explicit?.height??params[1];
+      if (color.width===width && color.height===height) return true;
+      if (color.mip || color.width>width || color.height>height) return false;
+      return color.face===undefined?flags===7:
+        color.width===256 && color.height===256 && (flags&6)===6;
+    }
     state=deviceState(com,params[0],params[1]);
     // Change only the implicit chain between frames. Keep textures, COM
     // handles, shaders and the rest of the guest's render state alive.
@@ -179,7 +185,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       // reference only for a bound texture level, including across rebinds.
       if (next) retain(ptr);
       const previous=color;
-      if (next!==color) cubeDepth=undefined;
+      if (next!==color) scratchColor=undefined;
       color=next;
       state.resetViewport(next?.width??params[0],next?.height??params[1]);
       if (previous) drop(previous.ptr);
@@ -218,7 +224,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
-          if (depth && (explicit?mismatch():small() && cubeDepth!==color))
+          if (depth && !depthCompatible())
             return {pending:'D3D9 depth draw extent'};
           if (shaders.bound.vs || shaders.bound.ps) {
             const elements=declarations.elements();
@@ -288,6 +294,18 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'GetBackBuffer': return a || b || c?invalid:getSurface(0,d,frame);
         case 'CreateOffscreenPlainSurface': return textures.createOffscreen(live,target,args,frame);
         case 'GetRenderTargetData': return textures.readTarget(target,a,b,t);
+        case 'StretchRect': {
+          // TES4 resolves the multisampled scene to a texture before its
+          // image-space passes. Only full-surface, unscaled resolves apply.
+          const dst=textures.renderView(c);
+          const full=p=>!p || (span(p,16,frame) && !get(p) && !get(p+4) &&
+            get(p+8)===params[0] && get(p+12)===params[1]);
+          if (!a || a!==attachments[0] || params[4]!==4 || !dst ||
+              dst.width!==params[0] || dst.height!==params[1] || ![21,22].includes(dst.format) ||
+              !full(b) || !full(d) || e>2 || !target.resolveBackBuffer)
+            return {pending:'D3D9 unsupported StretchRect'};
+          return target.lost()?lost:target.resolveBackBuffer(dst);
+        }
         case 'CreateDepthStencilSurface': return createDepth(args,frame);
         case 'SetDepthStencilSurface': {
           const next=depthSurfaces.get(a);
@@ -299,9 +317,9 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
             const previous=explicit;
             explicit=next;
             if (previous) drop(previous.ptr);
-            cubeDepth=undefined;
+            scratchColor=undefined;
           }
-          if (!a) cubeDepth=undefined;
+          if (!a) scratchColor=undefined;
           depth=!!a;
           return 0;
         }
@@ -324,7 +342,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (scene || swap || depthSurfaces.size || buffers.hasDefault() || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
           const next=read(a,hwnd,frame);
           if (!next) return invalid;
-          const result=target.resize(next[0],next[1]);
+          const result=target.resize(next[0],next[1],next[4] || 1);
           if (result!==0) return result;
           state=deviceState(com,next[0],next[1]);
           textures.clearBindings();
@@ -358,11 +376,11 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if ((c&6) && !depth) return invalid;
           if (coverage==='empty') return target.lost()?lost:0;
           if (coverage==='partial') return {pending:'D3D9 partial clear'};
-          if ((c&6) && (explicit?mismatch():small() && cubeDepth!==color && !(cubeFace() && (c&6)===6 || small2D() && c===7)))
+          if ((c&6) && !depthCompatible(c))
             return {pending:'D3D9 depth clear extent',width:color?.width,height:color?.height,mip:color?.mip,face:color?.face};
           if (target.lost()) return lost;
           const result=color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
-          if (!result && !explicit && (c&6)===6 && small()) cubeDepth=color;
+          if (!result && color && (c&6)===6) scratchColor=color;
           return result;
         }
         default: return state.call(method,a,b,c,frame);

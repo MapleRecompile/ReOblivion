@@ -58,11 +58,7 @@ if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
 const sharedMusic=process.env.REOBLIVION_PLAY_SHARED_MUSIC==='1';
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
-  reducedLighting:process.env.REOBLIVION_PLAY_REDUCED_LIGHTING==='1'||undefined,
   backgroundPathing:process.env.REOBLIVION_PLAY_BACKGROUND_PATHING==='1'||undefined,
-  reducedGraphics:process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1'||undefined,
-  shortDistance:(process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1' &&
-                 process.env.REOBLIVION_PLAY_SHORT_DISTANCE==='1')||undefined,
   sharedMusic:sharedMusic||undefined,
   musicResume:sharedMusic||process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1'||undefined,
   musicTimer:sharedMusic||(process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1' &&

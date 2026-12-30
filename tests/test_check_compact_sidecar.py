@@ -8,8 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,reduced_graphics=False,short_distance=False,
-                  background_pathing=False,reduced_lighting=False):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,music_timer=False,shared_music=False,background_pathing=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -20,16 +19,14 @@ class CompactGraphics(unittest.TestCase):
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
             probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,music_timer=music_timer,shared_music=shared_music,
-                                 reduced_graphics=reduced_graphics,short_distance=short_distance,
-                                 background_pathing=background_pathing,reduced_lighting=reduced_lighting)
+                                 background_pathing=background_pathing)
 
-    def test_lighting_requires_the_opt_in_from_profile_and_launcher(self):
-        self.run_probe(False, {'reducedLighting':True}, reduced_lighting=True)
-        for wrong in ({}, {'reducedLighting':1}, {'reducedLighting':'true'}):
-            with self.assertRaises(ValueError):
-                self.run_probe(False, wrong, reduced_lighting=True)
-        with self.assertRaises(ValueError):
-            self.run_probe(False, {'reducedLighting':True})
+    def test_player_never_overrides_personal_graphics(self):
+        for key in ('reducedLighting','shortDistance','reducedGraphics'):
+            with self.assertRaisesRegex(ValueError,'unexpected graphics preset'):
+                self.run_probe(False,{key:True})
+        with self.assertRaisesRegex(ValueError,'changed profile service'):
+            self.run_probe(False,{},'/web/vfs/profile.mjs')
 
     def test_background_pathing_is_independent_and_explicit(self):
         self.run_probe(False, {'backgroundPathing':True}, background_pathing=True)
@@ -38,27 +35,6 @@ class CompactGraphics(unittest.TestCase):
                 self.run_probe(False, profile, background_pathing=True)
         with self.assertRaisesRegex(ValueError, 'wrong background pathing'):
             self.run_probe(False, {'backgroundPathing':True})
-
-    def test_short_distance_requires_both_flags_and_explicit_selection(self):
-        profile={'reducedGraphics':True,'shortDistance':True}
-        self.run_probe(False,profile,short_distance=True)
-        with self.assertRaisesRegex(ValueError,'wrong distance preset'):
-            self.run_probe(False,profile,reduced_graphics=True)
-        for wrong in ({'shortDistance':True},{'reducedGraphics':True},dict(profile,shortDistance=1)):
-            with self.assertRaisesRegex(ValueError,'wrong .* preset'):
-                self.run_probe(False,wrong,short_distance=True)
-        with self.assertRaisesRegex(ValueError,'single graphics preset'):
-            probe.check(short_distance=True,reduced_graphics=True)
-
-    def test_reduced_graphics_only_when_requested(self):
-        self.run_probe(False,{'reducedGraphics':True},reduced_graphics=True)
-        for value in (0,1,False,'1',None):
-            with self.assertRaisesRegex(ValueError,'wrong graphics preset'):
-                self.run_probe(False,{'reducedGraphics':value},reduced_graphics=True)
-        with self.assertRaisesRegex(ValueError,'wrong graphics preset'):
-            self.run_probe(False,{'reducedGraphics':True})
-        with self.assertRaisesRegex(ValueError,'changed profile service'):
-            self.run_probe(False,{'reducedGraphics':True},'/web/vfs/profile.mjs',reduced_graphics=True)
 
     def test_submissions_match_the_served_profile_in_both_modes(self):
         self.run_probe(False,{})

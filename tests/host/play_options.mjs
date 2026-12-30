@@ -27,7 +27,7 @@ function verify(rt,target,restored,gamma) {
     fDefaultMasterVolume:.99,fDefaultVoiceVolume:.79,fDefaultEffectsVolume:.79,
     fDefaultFootVolume:.79,fDefaultMusicVolume:.29,
     fMouseSensitivity:.002095,bInvertYValues:1,Forward:'0025FFFF',
-    'iSize W':800,'iSize H':600,fGamma:.736,iTexMipMapSkip:1,fLODMultTrees:1.2198,
+    iMultiSample:4,'iSize W':800,'iSize H':600,fGamma:.736,iTexMipMapSkip:1,fLODMultTrees:1.2198,
     fLODFadeOutMultActors:5.13,fLODFadeOutMultItems:2.14,fLODFadeOutMultObjects:5.14,
     fGrassEndDistance:3076,fGrassStartFadeDistance:2076,bDisplayLODBuildings:0,bDisplayLODTrees:0,
     bDisplayLODLand:0,fNoLODFarDistancePct:.99,iActorShadowCountInt:5,iActorShadowCountExt:3,
@@ -53,8 +53,15 @@ function verify(rt,target,restored,gamma) {
 
 export function settingsTrial(w,layout,settings,target) {
   const restored=!!settings.existingIni,actions=restored?[]:clicks.slice();
+  const confirmVideo=[320,260,95];
   let x=320,y=240,frames=0,start=6,done=false,gamma,dialogs=0;
-  const draw=target.drawIndexed,set=target.setGammaRamp;
+  const draw=target.drawIndexed,set=target.setGammaRamp,resize=target.resize;
+  let samples;
+  target.resize=(width,height,count)=>{
+    const result=resize(width,height,count);
+    if (result===0) samples=count;
+    return result;
+  };
   target.setGammaRamp=ramp=>{gamma=ramp[128];set(ramp);};
   target.drawIndexed=p=>{
     if ([32,64].includes(p.image?.layout.width) && p.image.layout.height===p.image.layout.width && !p.colored) {
@@ -81,13 +88,18 @@ export function settingsTrial(w,layout,settings,target) {
         if (actions[0]?.reset) {
           if (!ids.includes(1001)) throw Error('missing key reset dialog');
           actions[0]=[320,272,140];
-        } else if (ids.includes(1001)) {
-          if (++dialogs>10) throw Error('stuck in Video dialog');
-          actions.unshift([320,260,125]);
+        } else if (ids.includes(1001) && actions[0]!==confirmVideo) {
+          // Enabling MSAA can show both an HDR warning and a restart
+          // notice. Wait for the dialog fade before clicking OK.
+          if (++dialogs>16) throw Error('stuck in Video dialog '+[frames,x,y,actions[0]]);
+          start=frames+45;
+          actions.unshift(confirmVideo);
+          return result;
         } else if (!actions.length) {
           if (!ready() || ids.includes(1015)) throw Error('failed to return to main menu');
+          if (samples!==(restored?4:1)) throw Error('unexpected display sample count '+samples);
           done=true;
-          postMessage({settingsResult:{restored,revision:settings.revision,frames,dialogs,
+          postMessage({settingsResult:{restored,revision:settings.revision,frames,dialogs,samples,
             ...verify(rt,target,restored,gamma),...batchStats?.()}});
           return result;
         }

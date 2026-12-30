@@ -132,11 +132,11 @@ export async function verifyDisplay() {
     const strips=await verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels);
     const alphaPixels=[];
     const filterPixels=await verifyFilters(device,target,output,alphaPixels);
-    const fixedBatchPixels=await verifyFixedBatch(device);
+    const {fixedBatchPixels,msaaEdges}=await verifyFixedBatch(device);
     const stencil=await verifyStencil(device);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {fixedBatchPixels,stencil,present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {fixedBatchPixels,msaaEdges,stencil,present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -184,7 +184,35 @@ async function verifyFixedBatch(device) {
       const expected=x===65?0xff000000:0xff00ff00+(x+1)*65536;
       if (data.getUint32(i*4,true)!==expected) throw Error('fixed batch pixel '+i);
     }
-    return width*height;
+    // A diagonal through pixel centers has fractional coverage only with
+    // MSAA. Reuse the same buffers and pipeline state across both resets.
+    const side=8,msaaEdges=[];
+    vertices.upload(0,new Uint8Array(new Float32Array(
+      [[-1,1],[-1,-1],[1,1]].flatMap(([x,y])=>[x,y,.5,0,0])).buffer));
+    delete packet.scissor;
+    Object.assign(packet,{primitives:1,viewport:[0,0,side,side,0,1],diffuse:[1,1,1,1]});
+    for (const samples of [1,4,1]) {
+      if (await ready(()=>target.resize(side,side,samples))!==0) throw Error('MSAA resize');
+      target.clear(7,0,1,0);
+      if (await ready(()=>target.drawIndexed(packet))!==0) throw Error('MSAA triangle');
+      let scene;
+      if (samples===4) {
+        const layout=textureLayout(side,side,1,21);
+        const gpu=await ready(()=>target.createRenderTexture(layout));
+        try {
+          const view={texture:gpu.texture,width:side,height:side,mip:0};
+          target.resolveBackBuffer(view);
+          scene=await target.readTarget(view);
+        } finally {gpu.destroy();}
+      }
+      target.present();
+      const resolved=await target.readTarget({texture:target.colorTexture(),width:side,height:side});
+      if (scene && !scene.every((v,i)=>v===resolved[i])) throw Error('scene resolve mismatch');
+      const red=resolved.filter((_,i)=>i%4===2);
+      if (!red.includes(0) || !red.includes(255)) throw Error('missing triangle');
+      msaaEdges.push(red.filter(v=>v>0 && v<255).length);
+    }
+    return {fixedBatchPixels:width*height,msaaEdges};
   } finally {
     indices?.destroy();
     vertices?.destroy();

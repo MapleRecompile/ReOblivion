@@ -14,13 +14,14 @@ const abi=[['RegisterSoftwareDevice',2],['GetAdapterCount',1],['GetAdapterIdenti
 
 const color=new Set([21,22,32,33]); // 8-bit BGRA/RGBA, with or without alpha
 const depth=new Set([75,80]);        // D24S8 and D16
+const msaa4=new Set([21,22,75]);     // BGRA back buffer and D24S8
 const compressed=new Set([0x31545844,0x33545844,0x35545844]);
 const texture=new Set([...color,28]); // A8 maps to coverage in R8
 const adapterFormat=f=>f===22;
 const pair=(fmt,back)=>fmt===22 && (back===22 || back===21);
 
 // A constrained discovery profile, not a claim that every D3D state already
-// renders. Initial tests cover one attachment, no MSAA, SM2 shader translation.
+// renders. WebGPU supports 4x MSAA with one quality level on the display formats.
 function caps(com,p,frame,limits,cube) {
   if (!com.span(p,304,frame)) return invalid;
   const bytes=new Uint8Array(304), view=new DataView(bytes.buffer);
@@ -88,7 +89,7 @@ export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(
         return texture.has(f) || (bc && e===3 && compressed.has(f))?0:unavailable;
       }
       case 'CheckDeviceMultiSampleType':
-        if (e!==0 || !(color.has(c) || depth.has(c))) return unavailable;
+        if (e===0 ? !(color.has(c) || depth.has(c)) : e!==4 || !msaa4.has(c)) return unavailable;
         if (f && !span(f,4,frame)) return invalid;
         if (f) put(f,1);
         return 0;

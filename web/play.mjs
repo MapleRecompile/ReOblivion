@@ -62,16 +62,7 @@ worker.onmessage=({data})=>{
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
-  if (data.reducedLighting===true) $('#lighting').hidden=false;
   if (data.backgroundPathing===true) $('#pathing').hidden=false;
-  if (data.reducedGraphics===true) {
-    const badge=$('#reduced');
-    badge.hidden=false;
-    if (data.shortDistance===true) {
-      badge.textContent='短视距';
-      badge.title='本次关闭高草、水面反射、远景建筑和远景树木，物体淡出倍数上限为 1。这五项更改只在本次试玩生效。';
-    }
-  }
   if (data.profile) {
     const label=$('header small');
     label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+' 个插件';

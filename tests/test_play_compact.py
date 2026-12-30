@@ -176,11 +176,8 @@ class CompactPlayer(unittest.TestCase):
         player.add_modes(local,allow_scan=True)
         self.assertFalse(local.parse_args([]).short_distance)
         self.assertTrue(local.parse_args(['--lock-cache','--short-distance']).short_distance)
-        with self.assertRaises(argparse.ArgumentError):
-            local.parse_args(['--short-distance','--reduced-graphics'])
-        with self.assertRaisesRegex(ValueError,'single graphics preset'):
-            with player.player_env(short_distance=True,reduced_graphics=True):
-                self.fail('accepted conflicting graphics presets')
+        for option in ('--short-distance','--reduced-lighting','--reduced-graphics'):
+            self.assertNotIn(option,local.format_help())
         self.assertFalse(local.parse_args([]).lean_engine)
         self.assertFalse(local.parse_args([]).cold_spike)
         self.assertFalse(local.parse_args([]).zero_stos)
@@ -472,10 +469,10 @@ class CompactPlayer(unittest.TestCase):
                     player.main()
                     env=run.call_args.kwargs['env']
                     self.assertEqual(env.get(flag),'1' if '--merge-passes' in options else None)
-                    self.assertEqual(env.get(light),'1' if '--reduced-lighting' in options else None)
+                    self.assertIsNone(env.get(light))
                     self.assertEqual(env.get(paths),'1' if '--background-pathing' in options else None)
-                    self.assertEqual(env.get(short),'1' if '--short-distance' in options else None)
-                    self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options or '--short-distance' in options else None)
+                    self.assertIsNone(env.get(short))
+                    self.assertIsNone(env.get(reduced))
                     self.assertEqual((player.os.environ[reduced],player.os.environ[short]),('0','0'))
                     self.assertEqual(env.get(shared),'1' if '--shared-music' in options else None)
                     self.assertEqual(env.get(timer),'1' if {'--shared-music','--music-timer'} & set(options) else None)

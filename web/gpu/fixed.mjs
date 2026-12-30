@@ -108,7 +108,7 @@ export function fixedRenderer(device,{batch=false}={}) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({depth=true,alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
+  function prepare({depth=true,alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting},sampleCount) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
@@ -128,15 +128,15 @@ export function fixedRenderer(device,{batch=false}={}) {
     // Bits 0..15 hold blend factors, mask and depth comparison. The stride
     // is one of 20,24,32,36. Bit 28 selects packed vertex color.
     const key=packed?(src | dst<<4 | mask<<8 | compare<<12 | cull<<16 | stripSize<<18 |
-      (stride/4)<<21 | depth<<25 | write<<26 | !!alphaTest<<27 | !!useColor<<28 | !!image<<29):
-      [depth,src,dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,stripSize].join('/');
+      (stride/4)<<21 | depth<<25 | write<<26 | !!alphaTest<<27 | !!useColor<<28 | !!image<<29 | (sampleCount===4)<<30):
+      [depth,src,dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,stripSize,sampleCount].join('/');
     const existing=pipelines.get(key);
     if (existing) return existing;
     const component=blendComponent(blend);
     const row={views:new WeakMap()};
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({
-      layout:'auto',
+      layout:'auto',multisample:{count:sampleCount},
       vertex:{module,entryPoint:colorOnly?(useColor?'diffuseOnly':'ambientOnly'):useColor?'colored':(normalOnly || colored)?'normals':'vs',buffers:[{arrayStride:stride,
         attributes:[{shaderLocation:0,offset:0,format:'float32x3'},
           {shaderLocation:1,offset:stride-8,format:'float32x2'},
@@ -154,7 +154,7 @@ export function fixedRenderer(device,{batch=false}={}) {
     return row;
   }
   function draw(target,packet,query) {
-    const row=prepare(packet);
+    const row=prepare(packet,packet.color?1:target.sampleCount??1);
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const {viewport,world,view,projection,diffuse,vertices,indices,indexSize,offset,start,base,primitives}=packet;
     data.set(world);

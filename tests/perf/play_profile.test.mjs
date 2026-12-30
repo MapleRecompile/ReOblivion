@@ -37,20 +37,14 @@ async function launch(config) {
   return {profile,lights:messages.filter(m=>m.reducedLighting),paths:messages.filter(m=>m.backgroundPathing),badges:messages.filter(m=>m.reducedGraphics)};
 }
 
-test('Worker startup scopes the graphics selection to the personal profile and badge',async()=>{
-  for (const [config,reduced,short] of [
-    [{},false,false],
-    [{shortDistance:true},false,false],
-    [{reducedGraphics:'1',shortDistance:true},false,false],
-    [{reducedGraphics:true},true,false],
-    [{reducedGraphics:true,shortDistance:1},true,false],
-    [{reducedGraphics:true,shortDistance:true},true,true]
-  ]) {
-    const {profile,badges}=await launch(config);
-    assert.equal(profile.reducedGraphics,reduced);
-    assert.equal(profile.shortDistance,short);
-    assert.equal(badges.length,Number(reduced));
-    if (reduced) assert.equal(badges[0].shortDistance,short);
+test('Worker startup ignores legacy graphics overrides from running servers',async()=>{
+  for (const config of [{},{reducedGraphics:true},{reducedLighting:true},
+      {reducedGraphics:true,shortDistance:true,reducedLighting:true,backgroundPathing:true}]) {
+    const {profile,badges,lights}=await launch(config);
+    for (const key of ['reducedGraphics','shortDistance','reducedLighting'])
+      assert.equal(profile[key],undefined);
+    assert.equal(badges.length+lights.length,0);
+    assert.equal(profile.backgroundPathing,config.backgroundPathing===true);
   }
 });
 
@@ -59,15 +53,6 @@ test('Worker only announces background pathing when explicitly enabled',async()=
     const {profile,paths,badges}=await launch({backgroundPathing});
     assert.equal(profile.backgroundPathing,backgroundPathing===true);
     assert.equal(paths.length,Number(backgroundPathing===true));
-    assert.equal(badges.length,0);
-  }
-});
-
-test('lighting is independent of the distance preset and announces only an explicit opt-in',async()=>{
-  for(const reducedLighting of [undefined,0,1,'true',false,true]) {
-    const {profile,lights,badges}=await launch({reducedLighting});
-    assert.equal(profile.reducedLighting,reducedLighting===true);
-    assert.equal(lights.length,Number(reducedLighting===true));
     assert.equal(badges.length,0);
   }
 });
