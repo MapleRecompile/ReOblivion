@@ -1,8 +1,9 @@
-import unittest
+import json
 import subprocess
+import unittest
 
 from tests.test_music_wake import modules
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import music_shared, render_clock as trial, sound_reads, sound_timing
 
 
@@ -83,3 +84,24 @@ class RenderClock(unittest.TestCase):
         self.assertEqual(result['present']['unreachable'],100)
         self.assertAlmostEqual(result['beforeAndDraw']['p99Percent'],100/6)
         self.assertEqual(trial.cpu_targets(rows,[101])['present']['p99Percent'],0)
+
+    def test_recorded_turn(self):
+        path = REPORT/'outdoor-object-list-rice-render-cpu-io3-120s-1920x1080-f7d07887f563-local.json'
+        data = json.loads(path.read_bytes())
+        result = trial.summarize(data)
+        self.assertEqual(result['timing']['intervals'],5623)
+        self.assertEqual(result['ordinary']['frames'],5429)
+        self.assertEqual(result['budget']['firstCpuOver'],
+                         dict(before=4,drawWindow=5332,present=13,within=80))
+        self.assertEqual(result['cpuTargets']['present']['unreachable'],5336)
+        self.assertAlmostEqual(result['cpuTargets']['beforeAndDraw']['p95Percent'],29.39042,places=4)
+        sampled = result['budget']['groups']['sampled']
+        self.assertEqual((sampled['frames'],sampled['cpuOver'],sampled['gpuOver']),(295,292,0))
+        self.assertEqual((result['gpu']['valid'],result['busy']),(312,492))
+        self.assertEqual(result['peak']['renderUs'][1],176209)
+        self.assertEqual(data['reload']['music']['underruns'],0)
+        sounds = trial.sound_capacity.analyze(data)
+        self.assertEqual(sounds['charges'],dict(charge4096=5545984,charge1024=5313536,newlyFit=[]))
+        self.assertEqual([b['frame'] for b in sounds['bursts']],
+                         trial.turn_delays.stalls(data['reload']['soak'])['wait'])
+        self.assertEqual((sounds['overRaw'],sounds['earlyBytes'],sounds['earlyPages']),(6,591852,15))
