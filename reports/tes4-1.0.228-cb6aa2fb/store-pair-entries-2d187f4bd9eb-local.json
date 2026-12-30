@@ -1,0 +1,68 @@
+{
+  "baseline": "f4c42011dceca18860385acbdc348c39edd2aedcdde7cef06e68321c2259f314",
+  "candidate": "2d187f4bd9eb5bad11a406789da0f8bab6dd672c587bf515f47cc4279b9c5198",
+  "entries": [
+    "0x87eacd",
+    "0x933ac4",
+    "0x933af8",
+    "0x6d64f0",
+    "0x6d6552"
+  ],
+  "stores": 72,
+  "checks": 2968,
+  "directRuns": 112,
+  "disabled": 16,
+  "observed": 2840,
+  "traps": 2636,
+  "watchOnly": 1380,
+  "dirtyOnly": 112,
+  "both": 1316,
+  "routes": 88,
+  "results": [
+    {
+      "budget": 1,
+      "entries": 8993,
+      "checks": 71944,
+      "complete": 71646,
+      "traps": 270,
+      "other": 28,
+      "wrapped": 30,
+      "nullPage": 929,
+      "mismatches": []
+    },
+    {
+      "budget": 2,
+      "entries": 3035,
+      "checks": 24280,
+      "complete": 24034,
+      "traps": 234,
+      "other": 12,
+      "wrapped": 30,
+      "nullPage": 802,
+      "mismatches": []
+    },
+    {
+      "budget": 4,
+      "entries": 488,
+      "checks": 3904,
+      "complete": 3794,
+      "traps": 110,
+      "other": 0,
+      "wrapped": 11,
+      "nullPage": 350,
+      "mismatches": []
+    },
+    {
+      "budget": 8,
+      "entries": 29,
+      "checks": 232,
+      "complete": 224,
+      "traps": 8,
+      "other": 0,
+      "wrapped": 0,
+      "nullPage": 24,
+      "mismatches": []
+    }
+  ],
+  "guestBytes": 1073741824
+}

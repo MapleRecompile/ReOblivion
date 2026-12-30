@@ -7,9 +7,10 @@ from statistics import mean, median
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import cold_map, compose_check, linked_setter_soak, locked_pair, object_chain, pinned_lock, pump_clock, source_edges
+from tools.perf import cold_map, compose_check, linked_setter_soak, locked_pair, object_chain, pinned_lock, pump_clock, source_edges, store_pair
 
 ENGINES = {'cold-map': cold_map.CANDIDATE, 'source-fixed': source_edges.CANDIDATE, 'compose': compose_check.CANDIDATE,
+           'store-pair': store_pair.CANDIDATE,
            'direct-region': '2dcf10909a392722dd8c5914e7a7f15124c6add0dea717547dd5917d28b7f955',
            'object-chain': object_chain.CANDIDATE, 'pinned': pinned_lock.LEAN_COLD, linked_setter_soak.MODE: linked_setter_soak.CANDIDATE}
 

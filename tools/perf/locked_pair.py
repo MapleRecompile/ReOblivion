@@ -11,7 +11,7 @@ from tools.perf.play_compact import SCAN
 from tools.perf.scalar_soak import SOAK
 
 
-ROUTES=('priority','context','source-fixed','compose','object-chain','direct-region')
+ROUTES=('priority','context','source-fixed','compose','object-chain','direct-region','store-pair')
 COUNTED=('cold-map','bitmap','state-parent','dynamic-tail','lod-math','combined','constant-resume')
 MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
