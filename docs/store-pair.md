@@ -72,3 +72,29 @@ node tools/perf/engine_reuse.mjs build/store-probe/seven-lean build/store-probe/
 ```
 
 本地回环 HTTP 复核中，冷启动引擎传输 16,251,096 B，加上 3 个 64 KiB 资源页共 16,447,704 B。共发起 172 个范围请求，单次最大 128 KiB，滚动 100 ms / 1 s 请求峰值为 262,144 / 2,065,539 B。热启动只请求 18,306 B 元数据，没有范围请求。检查器已回收临时目录。这里仅检查引擎与三个资源样本页，完整室外加载另计。
+
+## 1080p 无探针室外 120 秒
+
+[完整回放](../reports/tes4-1.0.228-cb6aa2fb/outdoor-store-pair-io3-120s-1920x1080-ae8bf5ca791f-local.json)使用 1.0.228、Chrome、1920×1080、上述精简成品、短视距、降低光照和后台寻路。开启锁缓存、合并绘制、异步音乐和计时唤醒。引擎单独加载，游戏资源通过本机 HTTP 按三页窗口读取，使用 balanced-audio 限速。本次使用原始散页，未测压缩音效包及远端服务。
+
+准备约 196.56 秒，随后四个约 30 秒窗口各有 1,663、1,563、1,450、1,480 帧，共 6,156 帧。与[上次独立启动](outdoor-tail.md)的 49.83 FPS 相比，场景状态、调度和宿主代码均可能变化，不能将两次差值归因于合并写监视。
+
+| 指标 | 验收值 | 实测 |
+|---|---:|---:|
+| 平均 FPS | ≥59.4 | 51.29 |
+| 最差连续十秒 FPS | ≥59 | 44.4 |
+| P99 帧耗 ms | ≤18 | 35.5 |
+| 最慢 1% FPS | ≥55 | 11.75 |
+
+转镜前请求 214,712,897 B 游戏资源，转镜新增 14,062,028 B，含音效 11,141,120 B、音乐 2,920,908 B。滚动 100 ms / 1 s 请求峰值为 256 KiB / 2 MiB，到达峰值为 320 KiB / 2.0625 MiB。音乐最低缓冲 2,698 ms，调度欠载为零，未试听。
+
+平均每帧 19.497 ms，扣除显式等待 0.419 ms 和主动让出 0.187 ms 后剩余 18.891 ms，距 60 Hz 仍差 2.225 ms。剩余时间包括系统调度。原始帧耗不超过 50 ms 且未收到资源页的帧，扣除暂停后贡献 12,743.552 ms 超额，占全部 17,600.503 ms 超额的 72.4%。优先减少[常规帧的分派和热区执行成本](outdoor-cpu.md)。
+
+按[慢帧重排方法](outdoor-tail.md)扣除暂停后，最慢 62 帧中仅一帧收页，合计耗时 2,688.723 ms。第 306 帧总耗时 277.801 ms，等待 234.8 ms，收到 576 KiB 音效和 64 KiB 音乐。第 2,949 帧未收页，扣除主动让出后仍耗时 210 ms。第 5,307 帧有 54,096 次锁操作，耗时 152.9 ms，显式等待为零。后两帧的具体瓶颈仍需分开确认。
+
+先按上文生成精简构建，并准备[相同的存档](combined.md)。使用未占用的输出路径。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.outdoor_io --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --engine store-pair --music-timer --build build/store-probe/release --output build/store-outdoor.json
+.venv/bin/python -B -m unittest tests.test_frame_budget tests.test_outdoor_io
+```
