@@ -391,7 +391,17 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     let i=0;
     if (lengths[binding]===values.length) {
       const start=offsets[binding]>>>2;
-      while (i<values.length && last[start+i]===values[i]) i++;
+      // Outdoor vertex constants often change at c0 or c20. A mismatch
+      // proves the upload is needed. Only a full comparison permits reuse.
+      if (!binding && values.length>=84) {
+        while (i<4 && last[start+i]===values[i]) i++;
+        if (i===4 && last[start+80]===values[80] && last[start+81]===values[81] &&
+            last[start+82]===values[82] && last[start+83]===values[83]) {
+          while (i<values.length && last[start+i]===values[i]) i++;
+        }
+      } else {
+        while (i<values.length && last[start+i]===values[i]) i++;
+      }
       if (i===values.length) {
         stats.avoidedBytes+=data.length;
         return;

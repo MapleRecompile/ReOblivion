@@ -31,6 +31,7 @@ nextUniformWindow();
 f.draw();f.draw();
 const a=nextUniformWindow();
 f.packet.constants.vs.F[10*4]=1;
+f.packet.constants.vs.F[82*4]=1;
 f.packet.constants.ps.F[191]=1;
 f.draw();f.draw();
 const b=nextUniformWindow();

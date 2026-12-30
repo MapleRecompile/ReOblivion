@@ -1142,3 +1142,25 @@ test('a sparse sampler slot registers the same texture again after each submit',
   }
   renderer.close();
 });
+
+test('vertex constant probes only reject reuse and never hide a changed word',async t=>{
+  for (const count of [76,80,96]) {
+    const {draw,renderer,packet,writes}=setup(t,{batch:true});
+    const bank=new Uint32Array(count);
+    packet.constants.vs.F=new Uint8Array(bank.buffer);
+    Object.assign(packet.vs.result.reflection,{floatRegionBytes:bank.byteLength,
+      viewportOffset:bank.byteLength,uniformBytes:bank.byteLength+16});
+    await draw();
+    renderer.flush();
+    for (const at of [0,3,4,79,80,81,82,83,84,count-1].filter(i=>i<count)) {
+      const before=writes.length;
+      bank[at]^=0x7f800001;
+      await draw();
+      await draw();
+      renderer.flush();
+      assert.equal(writes.length,before+1);
+      assert.deepEqual(writes.at(-1).bytes.slice(0,bank.byteLength),packet.constants.vs.F);
+    }
+    renderer.close();
+  }
+});

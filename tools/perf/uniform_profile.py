@@ -49,7 +49,10 @@ def instrument(routes):
     # Keep both the re-use and changed-length cases in the histogram.
     edit(GPU,PROBE,[
         ('      if (i===values.length) {',
-         '''      observeUniform(binding,ref,values.length,lengths[binding],i);
+         '''      // A fast mismatch at c20 leaves i at 4. Recover the true
+      // first difference for the histogram even if c1..c19 also changed.
+      if (i===4) while (i<values.length && last[start+i]===values[i]) i++;
+      observeUniform(binding,ref,values.length,lengths[binding],i);
       if (i===values.length) {'''),
         ('    if (batch) {\n      offsets[binding]=aligned(cursor);',
          '''    if (lengths[binding]!==values.length)
