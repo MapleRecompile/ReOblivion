@@ -10,3 +10,5 @@ An experimental WebGPU player for the original PC game. Full playthroughs are un
 Saves live in this browser profile and origin. Export backups before clearing site data, changing browser or setting REOBLIVION_PORT to another port. Avoid running two tabs on the same save.
 
 [Source, build instructions and issue tracker](https://github.com/MapleRecompile/ReOblivion)
+
+ReOblivion's own code is licensed under [AGPL-3.0-only](LICENSE). See [third-party notices](licenses/README.md) for dependencies and game content.

@@ -26,6 +26,7 @@ def package(out):
     player = dict(profile=profile, wasm=wasm, files=files, imports=load(config / 'imports.json'),
                   layout=load(SOURCE / 'initializers/initializers.json')['layout'])
     entries = {'README.md': ROOT / 'docs/player.md',
+               'LICENSE': ROOT / 'LICENSE',
                'build/web/oblivion.wasm': BUILD / 'oblivion.wasm',
                'web/host/menu_blocks_local.mjs': BUILD / 'menu_blocks_local.mjs'}
     for name in ('start.sh', 'start.bat', 'tools/desktop.mjs', 'tools/play_server.mjs',

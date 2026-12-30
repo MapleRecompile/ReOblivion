@@ -2,7 +2,7 @@
 
 ## 本地试玩
 
-按[本机交互试玩](../README.md#本机交互试玩)准备 1.0.228 构建、原版镜像和工具链，执行下面的命令。去掉 `--short-distance` 可用原画质。把 `--bitmap-wrappers` 换回 `--cold-spike` 即恢复原冷入口路径。不同实验引擎不能叠加。
+按[本机交互试玩](development.md#本机交互试玩)准备 1.0.228 构建、原版镜像和工具链，执行下面的命令。去掉 `--short-distance` 可用原画质。把 `--bitmap-wrappers` 换回 `--cold-spike` 即恢复原冷入口路径。不同实验引擎不能叠加。
 
 ```sh
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img

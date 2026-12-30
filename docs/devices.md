@@ -4,7 +4,7 @@
 
 ## 复现
 
-先按 [README](../README.md) 安装锁定的 RecompCore。宿主直接导入 `third_party/RecompCore/web/com.mjs`，此文件必须在本机存在。下列 Node 命令使用已生成的 `build/post/oblivion.wasm` 和对应的 `generated/post/initializers/initializers.json`。改动入口证据后两者一起重建。
+先按 [维护环境](development.md#s0--维护环境) 安装锁定的 RecompCore。宿主直接导入 `third_party/RecompCore/web/com.mjs`，此文件必须在本机存在。下列 Node 命令使用已生成的 `build/post/oblivion.wasm` 和对应的 `generated/post/initializers/initializers.json`。改动入口证据后两者一起重建。
 
 ```sh
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
