@@ -28,6 +28,25 @@ class RiceReplay(unittest.TestCase):
         self.assertEqual(mixed['queueUs'],81600)
         self.assertEqual(len(turn_delays.stalls(soak)['wait']),8)
 
+    def test_shared_recording(self):
+        from tools.perf import music_shared, outdoor_io, turn_delays
+        data = json.loads((REPORT/'outdoor-object-list-rice-shared-clock-io3-120s-1920x1080-f7d07887f563-local.json').read_bytes())
+        game = data['reload']
+        info = outdoor_io.evidence(data,'object-list')
+        self.assertEqual(info['budget']['intervals'],5640)
+        self.assertEqual(info['io']['peaks']['requestPeak1s'],2082232)
+        self.assertEqual(set(info['timing']['status'].values()),{'fail'})
+        stats = music_shared.summarize(game)
+        self.assertEqual((stats['issued'],stats['early'],game['music']['underruns']),(101,40,0))
+        self.assertEqual(stats['shared']['totalUs']+stats['normal']['totalUs'],111560)
+        stalls = turn_delays.stalls(game['soak'])
+        self.assertFalse(stalls['music'])
+        self.assertEqual((len(stalls['wait']),len(stalls['residual'])),(10,3))
+        measured = sound_stages.analyze(data)
+        self.assertEqual((measured['network'],measured['bytes']),(196,6082443))
+        self.assertEqual(len(measured['blockedPolls']),11)
+        self.assertFalse(any(row['music'] for row in measured['blockedPolls']))
+
     def test_shared_pressure_hooks_compose(self):
         from tests.test_music_wake import modules
         from tools.perf import music_shared, sound_reads, sound_timing
