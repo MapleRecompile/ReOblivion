@@ -205,6 +205,25 @@ test('all pixel sampler rows preserve DWORDs, decoded bias and write counts inde
   }
 });
 
+test('sampler snapshots keep sparse keys and remain independent of live draw state',()=>{
+  const state=deviceState({},1920,1080);
+  const set=(slot,key,value)=>assert.equal(state.call('SetSamplerState',slot,key,value),0);
+  const before=state.snapshot().sampler;
+  set(0,1,2);
+  set(1,1,3);
+  set(15,8,0x80000000);
+  const current=state.snapshot().sampler;
+  assert.deepEqual([...current.keys()],[...defaults().sampler.keys()]);
+  assert.equal(current.get(1),2);
+  assert.equal(current.get(65),3);
+  assert.equal(current.get(15*64+8),0x80000000);
+  assert.equal(state.drawSampler(15).bias,-0);
+  assert.equal(before.get(1),1);
+  current.clear();
+  assert.equal(state.drawSampler(0).u,'mirror-repeat');
+  assert.equal(state.snapshot().sampler.get(65),3);
+});
+
 test('programmable sampler updates preserve submitted packets and retry invalid states',()=>{
   const state=deviceState({},640,480),packets=[];
   const target={drawProgrammable:packet=>{packets.push(packet);return 0;}};

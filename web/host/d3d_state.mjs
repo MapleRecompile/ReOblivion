@@ -39,10 +39,17 @@ export function deviceState(com,width,height) {
   state.renderWords=renderWords;
   // D3DSAMP keys 1..13 are contiguous on all 16 pixel samplers. Keep
   // a compact row for decoding and the original 64-stride map for
-  // fixed-function draws and snapshots.
+  // snapshot keys. Fixed-function draws use the first compact row.
   const samplerWords=new Uint32Array(samplerCount*16);
   const samplerFloats=new Float32Array(samplerWords.buffer);
-  for (const [key,value] of state.sampler) samplerWords[(key>>>6)*16+(key&63)]=value;
+  const samplerDefaults=state.sampler;
+  for (const [key,value] of samplerDefaults) samplerWords[(key>>>6)*16+(key&63)]=value;
+  state.sampler=samplerWords;
+  function samplerSnapshot() {
+    const snapshot=new Map();
+    for (const key of samplerDefaults.keys()) snapshot.set(key,samplerWords[(key>>>6)*16+(key&63)]);
+    return snapshot;
+  }
   // Each submission still resolves the live texture and copies these fields.
   const drawSamplers=Array.from({length:samplerCount},()=>({
     valid:false,u:null,v:null,mag:0,min:0,mip:0,bias:0
@@ -180,7 +187,6 @@ export function deviceState(com,width,height) {
         writes++;
         if (samplerWords[key]!==c) {
           samplerWords[key]=c;
-          state.sampler.set(a*64+b,c);
           drawSamplers[a].valid=false;
           changes++;
         }
@@ -230,6 +236,6 @@ export function deviceState(com,width,height) {
     drawViewport:()=>[viewport[0],viewport[1],viewport[2],viewport[3],minDepth,maxDepth],
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
-    ...lighting(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
+    ...lighting(),render:new Map(state.render),stage:new Map(state.stage),sampler:samplerSnapshot()
   })};
 }

@@ -172,17 +172,17 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   } else if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
       stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
     if (stage.get(11) || ![0,2].includes(stage.get(24)) || stage.get(28)!==1 || render[128] ||
-        ![1,2,3].includes(sampler.get(1)) || ![1,2,3].includes(sampler.get(2)) ||
-        ![1,2].includes(sampler.get(5)) || ![1,2].includes(sampler.get(6)) ||
-        sampler.get(7)>2 || sampler.get(8) || sampler.get(9) || sampler.get(11))
+        ![1,2,3].includes(sampler[1]) || ![1,2,3].includes(sampler[2]) ||
+        ![1,2].includes(sampler[5]) || ![1,2].includes(sampler[6]) ||
+        sampler[7]>2 || sampler[8] || sampler[9] || sampler[11])
       return unsupported('texture coordinates or sampler '+JSON.stringify({
         fvf,stage:[11,24,28].map(i=>stage.get(i)),wrap:render[128],
-        sampler:[1,2,5,6,7,8,9,10,11].map(i=>sampler.get(i)),
+        sampler:[1,2,5,6,7,8,9,10,11].map(i=>sampler[i]),
         lighting:render[137],blend,primitives}));
     if (stage.get(24)===2) textureTransform=state.transform(16);
-    filter={u:sampler.get(1),v:sampler.get(2),mag:sampler.get(5),min:sampler.get(6)};
-    mipFilter=sampler.get(7);
-    repeat=sampler.get(1)===1;
+    filter={u:sampler[1],v:sampler[2],mag:sampler[5],min:sampler[6]};
+    mipFilter=sampler[7];
+    repeat=sampler[1]===1;
     image=textures.sample(0);
     if (image===false) return invalid;
     if (color && image.texture===color.texture) return unsupported('render target feedback');
