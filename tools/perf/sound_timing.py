@@ -1,12 +1,10 @@
 """Trace packed sound demand across both Workers without changing request order."""
 import argparse
-from functools import partial
 import json
 import os
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import accept_exterior
 from tools.analyze.pe import require
 from tools.perf import outdoor_engine, outdoor_io, path_resume, sound_reads
 

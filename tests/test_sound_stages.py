@@ -1,14 +1,58 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import ROOT, REPORT
 from tools.perf import sound_timing as trial, sound_stages, sound_reads
 
 
 class SoundStages(unittest.TestCase):
+    def test_recorded_read_stages(self):
+        from tools.perf import outdoor_io, turn_delays, sound_capacity
+        sample = 'outdoor-object-list-compact-{}-io3-120s-1920x1080-f7d07887f563-local.json'
+        data,*history = [json.loads((REPORT/sample.format(tag)).read_bytes())
+                         for tag in ('clock','sound','isolated','shared')]
+        directory = os.environ.get('REOBLIVION_COMPACT_PACKS')
+        root = Path(directory) if directory else None
+        summary = sound_stages.analyze(data)
+        self.assertEqual((summary['reads'],summary['frames'],summary['withPages']), (87,36,87))
+        self.assertEqual((summary['pages'],summary['network'],summary['bytes']), (181,181,6452764))
+        self.assertEqual(summary['totalUs'],sum(summary['stagesUs'].values()))
+        self.assertEqual(summary['stagesUs']['queue'],961300)
+        self.assertEqual(summary['longestStageOver20ms'],dict(queue=10,toGame=1))
+        self.assertEqual(summary['slowest'][0]['page'],516)
+        result = sound_capacity.analyze(data,history,root)
+        stalls = turn_delays.stalls(data['reload']['soak'])
+        self.assertEqual([b['frame'] for b in result['bursts']],stalls['wait'])
+        self.assertEqual((result['overRaw'],result['earlyBytes'],result['earlyPages']),(9,715766,18))
+        self.assertEqual(result['history'],dict(common=70,unused=12,usefulBytes=2197482,
+            unusedBytes=432112 if root else None,stillOver=6,stillEarlyBytes=367450))
+        self.assertEqual(stalls['music'],[2932,4115])
+        self.assertEqual(stalls['residual'],[6270])
+        ev = outdoor_io.evidence(data,'object-list')
+        self.assertEqual(ev['timing']['status'],
+                         dict(fps='pass',worst10sFps='fail',p99Ms='fail',low1Fps='fail'))
+        self.assertEqual(ev['io']['peaks']['requestPeak100ms'],262144)
+        self.assertEqual(data['reload']['music']['underruns'],0)
+        with self.assertRaisesRegex(ValueError,'train itself'):
+            sound_capacity.analyze(data,[data])
+
+    def test_whole_page_minimum(self):
+        from tools.perf.sound_capacity import capacity
+        from itertools import combinations
+        for sizes in ([],[65536]*4,[65536]*4+[1],[65535]*3+[32000,30000,2000,1800],
+                      [65536]*3+[4000,28000,34000,4100,7168]):
+            payload,count = max((sum(group),len(group)) for n in range(len(sizes)+1)
+                for group in combinations(sizes,n) if sum((s+4095)//4096 for s in group)<=64)
+            result = capacity(sizes)
+            self.assertEqual(result['earlyBytes'],sum(sizes)-payload)
+            self.assertEqual(result['earlyPages'],len(sizes)-count)
+        with self.assertRaises(ValueError):
+            capacity([0])
+
     def test_instrumented_range_and_local_hit(self):
         names = [trial.path_resume.SOAK, sound_reads.ASSETS,
                  *['/web/'+n+'.mjs' for n in trial.ROUTES],
