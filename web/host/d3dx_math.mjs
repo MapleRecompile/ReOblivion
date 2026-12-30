@@ -2,7 +2,7 @@
 // unaligned guest floats. Use a scratch view to reinterpret argument bits.
 export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
   ['D3DXVec4Transform',3],['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
-  ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2]]);
+  ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2],['D3DXPlaneNormalize',2],['D3DXPlaneTransform',3]]);
 
 export function mathImports(view) {
   const bits=new DataView(new ArrayBuffer(4));
@@ -52,8 +52,10 @@ export function mathImports(view) {
   }
   return function call(name,[out,a,b,c],frame) {
     const coord=name==='D3DXVec3TransformCoord';
-    if (coord || name==='D3DXVec3TransformNormal' || name==='D3DXVec3Normalize') {
-      if (!writable(out,12,frame) || a<65536 || a+12>view.byteLength) return 0;
+    const plane=name==='D3DXPlaneNormalize';
+    if (coord || name==='D3DXVec3TransformNormal' || name==='D3DXVec3Normalize' || plane) {
+      const bytes=plane?16:12;
+      if (!writable(out,bytes,frame) || a<65536 || a+bytes>view.byteLength) return 0;
       const x=view.getFloat32(a,true),y=view.getFloat32(a+4,true),z=view.getFloat32(a+8,true);
       let u,v,w;
       if (coord || name==='D3DXVec3TransformNormal') {
@@ -77,13 +79,15 @@ export function mathImports(view) {
         u=x*scale;
         v=y*scale;
         w=z*scale;
+        // Normalize the plane offset by the same normal length.
+        if (plane) view.setFloat32(out+12,view.getFloat32(a+12,true)*scale,true);
       }
       view.setFloat32(out,u,true);
       view.setFloat32(out+4,v,true);
       view.setFloat32(out+8,w,true);
       return out;
     }
-    const vector=name==='D3DXVec4Transform';
+    const vector=name==='D3DXVec4Transform' || name==='D3DXPlaneTransform';
     const size=vector?16:64;
     if (!writable(out,size,frame)) return 0;
     if (vector || name==='D3DXMatrixMultiply') {

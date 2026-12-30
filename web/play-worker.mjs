@@ -1,5 +1,6 @@
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
+import {characterDraws} from './host/character_draws.mjs';
 import {menuSettings,legacyMenu} from './host/menu_settings.mjs';
 import {createRuntime} from './host/runtime.mjs';
 import {mountReadOnly} from './vfs/readonly.mjs';
@@ -96,7 +97,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
     if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
     const backgroundPathing=config.backgroundPathing===true;
-    const profile={mount,pluginPlan,defaultDisplay:true,saves:db.saves,cachedReads,existingIni:settings.existingIni,
+    const profile={mount,pluginPlan,baseGame:mods===undefined,defaultDisplay:true,saves:db.saves,cachedReads,existingIni:settings.existingIni,
       soundWindow:cachedReads && config.soundWindow!==false,
       backgroundPathing,
       async saveIni(bytes) {
@@ -115,7 +116,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
 }
 
 async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer}) {
-  const target=display(device,canvas,{batch:true,mergePasses:mergePasses===true});
+  const target=display(device,canvas,{batch:true,fixedBatch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
@@ -140,11 +141,12 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     rt.attachDisplay(target,{constantReadOnly:true});
   } else rt.attachDisplay(target);
   const checkOptions=menuSettings({view:rt.view,saveOptions,display:target});
+  const scene=profile.baseGame?characterDraws(w,rt,target):null;
   let swapped=false,lastYield=performance.now();
   const present=target.present;
   target.present=()=>{
     const code=present();
-    if (!code) {metrics.present(performance.now(),source.receivedBytes());swapped=true;}
+    if (!code) {scene?.present();metrics.present(performance.now(),source.receivedBytes());swapped=true;}
     return code;
   };
   const polls=batchPoll===true?(await import('./play-poll.mjs')).batchPoll(rt):null;
@@ -157,6 +159,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       await stop.ready;
       metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
+      if (scene?.resume(stop)) continue;
       // Pinned performance trials predate the shader tier switch and Options callbacks.
       // Only these old engines need the locally compiled additional blocks.
       if (stop.reason==='unmapped' && !menuBlock &&

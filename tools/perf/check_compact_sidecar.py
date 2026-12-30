@@ -171,7 +171,7 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
             require(get('/'+path)==(ROOT/path).read_bytes(),'changed shared music helper '+path)
     path='web/vfs/profile.mjs'
     require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
-    options='{batch:true,mergePasses:mergePasses===true}'
+    options='{batch:true,fixedBatch:true,mergePasses:mergePasses===true}'
     require(worker.count(f'display(device,canvas,{options})'.encode())==1,'unexpected worker options')
     for name in ('display','programmable','texture','fixed'):
         path='web/gpu/'+name+'.mjs'

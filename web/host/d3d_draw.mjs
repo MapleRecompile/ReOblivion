@@ -125,7 +125,9 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');
   const alphaTest=render[15] && func!==8?{func,reference:render[24]&255}:null;
   if (program) {
-    const zEnable=render[7];
+    // TES4 leaves ZENABLE set for its R32F shadow map after character
+    // creation. Without a bound depth surface only color is written.
+    const zEnable=!depth && color?.format===114 && render[7]===1?0:render[7];
     if (zEnable && !depth) return unsupported('attachments');
     let stencil;
     if (render[52]) {

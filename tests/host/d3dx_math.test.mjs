@@ -186,3 +186,24 @@ test('matrix products survive every byte overlap of both unaligned source ranges
     }
   }
 });
+
+test('D3DXPlaneNormalize scales all four coefficients by the normal length',()=>{
+  const {call,read,write}=fixture(),name='D3DXPlaneNormalize';
+  write(out,[3,0,4,-10]);
+  assert.equal(call(name,[out,out]),out);
+  close(read(out,4),[0.6,0,0.8,-2]);
+  write(out,[0,0,0,12]);
+  assert.equal(call(name,[out+4,out]),out+4);
+  close(read(out+4,4),[0,0,0,0]);
+  assert.equal(call(name,[out,0x10ff1]),0);
+  assert.equal(call(name,[out,out],{start:out+12,end:out+16}),0);
+});
+
+test('D3DXPlaneTransform applies the supplied inverse transpose to all four coefficients',()=>{
+  const {call,read,write}=fixture(),name='D3DXPlaneTransform',matrix=out+32;
+  write(out,[1,2,3,-4]);
+  write(matrix,[1,0,0,-5, 0,1,0,-6, 0,0,1,-7, 0,0,0,1]);
+  assert.equal(call(name,[out,out,matrix]),out);
+  assert.deepEqual(read(out,4),[1,2,3,-42]);
+  assert.equal(call(name,[out,out,0x10fc1]),0);
+});

@@ -27,7 +27,7 @@ export function timeline(clock) {
 export function captureSource(source,which) {
   const patches={
     scheduler:[['current=task;', 'current=task; globalThis.walkTime.select(task.id);'],
-      ['const {main,tasks}=threads;', 'const {main,tasks}=threads; globalThis.walkTime.names=locals.names;']],
+      ['const {main,tasks,active}=threads;', 'const {main,tasks,active}=threads; globalThis.walkTime.names=locals.names;']],
     walk:[['previous=clock?.();','previous=clock?.(); globalThis.walkTime.mark(offset,previous);'],
           ['const now=clock();','const now=clock(); globalThis.walkTime.mark(offset,now);']],
     trace:[

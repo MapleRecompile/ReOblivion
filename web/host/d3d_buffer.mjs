@@ -77,8 +77,8 @@ export function bufferFactory(com,reserve,{limits={}}={}) {
     const desc=indices?[format,type,usage,pool,size]:[100,type,usage,pool,size,format];
     const buffer={gpu,indices,format,size,lock:null,ensure,dispose,refs:1,external:true};
     let self,priority=0,replacement;
-    function upload(start,end) {
-      buffer.gpu.upload(start,guest.subarray(ptr+start,ptr+end));
+    function upload(start,end,append=false) {
+      buffer.gpu.upload(start,guest.subarray(ptr+start,ptr+end),append);
       uploads++;
       uploadedBytes+=end-start;
     }
@@ -137,7 +137,9 @@ export function bufferFactory(com,reserve,{limits={}}={}) {
             // Queue writes use whole words. The shadow also owns the padding
             // and any adjacent 16-bit index that shares a boundary word.
             const start=offset-offset%4,end=Math.ceil((offset+length)/4)*4;
-            upload(start,end);
+            // NOOVERWRITE promises earlier draws cannot read these bytes.
+            // The promise does not cover padding added for WebGPU alignment.
+            upload(start,end,!!(flags&noOverwrite) && start===offset && end===offset+length);
           }
           return 0;
         }

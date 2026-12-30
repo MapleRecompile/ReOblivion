@@ -2284,3 +2284,36 @@ test('live display change publishes dimensions only after successful allocation'
   await change;
   assert.deepEqual(mode(),[1024,768]);
 });
+
+test('only word-aligned dynamic NOOVERWRITE locks allow upload without submission',()=>{
+  const {dev,call,get,target}=bufferFixture();
+  const writes=[];
+  target.createBuffer=()=>({upload:(at,data,append)=>writes.push([at,data.length,append]),destroy(){}});
+  assert.equal(dev(27,32,0x208,101,0,out+4,0),0);
+  const ib=get(out+4);
+  for (const [at,size,flags] of [[0,4,0x2000],[4,8,0x1000],[12,2,0x1000],[14,6,0x1000],[20,4,0]]) {
+    assert.equal(call(ib,11,[at,size,out+8,flags]),0);
+    assert.equal(call(ib,12,[]),0);
+  }
+  assert.deepEqual(writes,[[0,4,false],[4,8,true],[12,4,false],[12,8,false],[20,4,false]]);
+  assert.equal(call(ib,2,[]).eax,0);
+});
+
+test('R32F shadow pass after character creation has no implicit depth writes',()=>{
+  const {dev,call,get,target,dst}=stripFixture();
+  let packet;
+  target.createRenderTexture=()=>({texture:{},destroy(){}});
+  target.drawProgrammable=p=>{packet=p;return 0;};
+  assert.equal(dev(23,1024,1024,1,1,114,0,dst,0),0);
+  assert.equal(call(get(dst),18,[0,dst+4]),0);
+  assert.equal(dev(39,0),0);
+  assert.equal(dev(37,0,get(dst+4)),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,5,0,0,4,0,2);
+  assert.equal(draw(),0);
+  assert.equal(packet.color.format,114);
+  assert.equal(packet.depth,false);
+  assert.equal(packet.write,false);
+  assert.equal(dev(57,52,1),0);
+  assert.match(draw().pending,/stencil/);
+});

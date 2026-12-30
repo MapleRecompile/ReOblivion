@@ -30,7 +30,7 @@ diff --git a/web/host/d3d_draw.mjs b/web/host/d3d_draw.mjs
 +}
 
  // D3D's linear world rows become WGSL columns. The cofactor matrix
-@@ -79,28 +103,40 @@
+@@ -79,30 +103,42 @@
    // it as a vertex, so exclude ranges that could reference that value.
    if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
 -  const {renderWords:render,stage,sampler,material,lights}=state.drawState();
@@ -57,9 +57,10 @@ diff --git a/web/host/d3d_draw.mjs b/web/host/d3d_draw.mjs
 +  if (!valid && render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');
    const alphaTest=render[15] && func!==8?{func,reference:render[24]&255}:null;
    if (program) {
-     const zEnable=render[7];
--    if (zEnable && !depth) return unsupported('attachments');
-+    if (!valid && zEnable && !depth) return unsupported('attachments');
+     // TES4 leaves ZENABLE set for its R32F shadow map after character
+     // creation. Without a bound depth surface only color is written.
+     const zEnable=!depth && color?.format===114 && render[7]===1?0:render[7];
+     if (zEnable && !depth) return unsupported('attachments');
      let stencil;
      if (render[52]) {
 -      if (!depth || render[185] || [53,54,55,56].some(k=>!(render[k]>=1 && render[k]<=8)))

@@ -83,13 +83,19 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
   if (f) {
     // Reuse only the view. Guest writes can change its contents between
     // consecutive draws, and shader defaults below belong to the copy.
-    if (views.source!==bank.F || views.prefix.length!==f) {
-      views.prefix=bank.F.subarray(0,f);
-      views.source=bank.F;
+    // Exact-sized banks are already the prefix. Avoid allocating a new
+    // subarray every time a batch alternates between captured packets.
+    if (bank.F.length===f) target.set(bank.F);
+    else {
+      if (views.source!==bank.F || views.prefix.length!==f) {
+        views.prefix=bank.F.subarray(0,f);
+        views.source=bank.F;
+      }
+      target.set(views.prefix);
     }
-    target.set(views.prefix);
   }
-  if (i) {
+  if (i && bank.I.length===i) target.set(bank.I,f);
+  else if (i) {
     if (views.sourceI!==bank.I || views.prefixI.length!==i) {
       views.prefixI=bank.I.subarray(0,i);
       views.sourceI=bank.I;
@@ -97,7 +103,8 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
     }
     copyRegister(target,words,f,views.prefixI,views.wordsI);
   }
-  if (b) {
+  if (b && bank.B.length===b) target.set(bank.B,f+i);
+  else if (b) {
     if (views.sourceB!==bank.B || views.prefixB.length!==b) {
       views.prefixB=bank.B.subarray(0,b);
       views.sourceB=bank.B;

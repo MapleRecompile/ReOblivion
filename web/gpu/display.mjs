@@ -56,7 +56,8 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   const allocations=new Map();
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
-  const flush=resource=>{
+  const flush=(resource,upload=false)=>{
+    if (resource) api.beforeMutation?.(resource,upload);
     programs?.flush(resource);
     fixed?.flush(resource);
   };
@@ -242,7 +243,11 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     return acquire((indices?'ib/':'vb/')+size,()=>{
       const usage=indices?GPUBufferUsage.INDEX:GPUBufferUsage.VERTEX;
       const buffer=device.createBuffer({size,usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
-      return {buffer,upload(offset,data){flush(buffer);device.queue.writeBuffer(buffer,offset,data);},
+      return {buffer,upload(offset,data,append=false){
+          if (append) api.beforeMutation?.(buffer,true);
+          else flush(buffer,true);
+          device.queue.writeBuffer(buffer,offset,data);
+        },
         destroy(){flush(buffer);buffer.destroy();}};
     });
   }
@@ -289,9 +294,10 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     correct=false;
     context.unconfigure();
   }
-  return {resize,clear,resolveBackBuffer,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
+  const api={resize,clear,resolveBackBuffer,present,close,setGammaRamp,drawIndexed,setMergePasses,drawProgrammable(packet) {
     fixed?.flush();
     programs??=programRenderer(device,{batch,mergePasses});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
+  return api;
 }

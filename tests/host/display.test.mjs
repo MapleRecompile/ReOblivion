@@ -62,7 +62,7 @@ export async function fixture(t,options={batch:true,mergePasses:true}) {
     };
   }
   const context={configure(){},unconfigure(){},getCurrentTexture:()=>screen};
-  const device={lost:new Promise(()=>{}),pushErrorScope(){},popErrorScope:async()=>null,
+  const device={limits:{maxBufferSize:65536},lost:new Promise(()=>{}),pushErrorScope(){},popErrorScope:async()=>null,
     createTexture:({format,sampleCount=1})=>({format,sampleCount,createView(){return {texture:this};},destroy(){this.destroyed=true;}}),
     createBuffer:()=>({destroy(){}}),createShaderModule:()=>({}),createBindGroup:()=>({}),
     createPipelineLayout:()=>({}),createBindGroupLayout:()=>({}),
@@ -251,5 +251,20 @@ test('4x pipelines survive single-sample texture passes, gamma and same-size res
   await draw();
   await drawFixed();
   gpu.destroy();
+  target.close();
+});
+
+test('NOOVERWRITE appends preserve a batch, but ordinary writes still submit it',async t=>{
+  const {target,events,program,draw}=await fixture(t);
+  const vb=program.vertices=await ready(()=>target.createBuffer(false,128));
+  const changes=[];
+  target.beforeMutation=(resource,upload)=>changes.push([resource,upload]);
+  await draw();
+  vb.upload(64,new Uint8Array(16),true);
+  assert.deepEqual(events,[]);
+  vb.upload(0,new Uint8Array(16));
+  assert.deepEqual(events,[['program']]);
+  assert.deepEqual(changes,[[vb.buffer,true],[vb.buffer,true]]);
+  vb.destroy();
   target.close();
 });

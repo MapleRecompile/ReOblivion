@@ -1,0 +1,216 @@
+// TES4 1.0.228 NiDX9Renderer::RenderTriShape / RenderTriStrips. Both
+// virtual slots enter the same void thiscall (ret 4). The header address
+// is outside translated code, so even older players stop there before
+// executing the method. Never change the on-disk image or the Wasm.
+const table=0xa36bf0,method=0x6cdf80,marker=0x400160;
+const slots=[table+0x160,table+0x164];
+// Observed opaque, lighting and depth passes in the opening cell.
+// Leave screen-space effects, the menu itself and unknown shaders alone.
+const rigid=new Set([96,98,100,146,172,198,202,232,234,248,260,261,264,269,291,293,399]);
+const skin=new Set([101,105,154,263,266,294,401]);
+
+function snapshot(p) {
+  function bank(b,stage) {
+    const r=stage.result.reflection;
+    return {F:b.F.slice(0,r.floatRegionBytes),I:b.I.slice(0,r.intRegionBytes),B:b.B.slice(0,r.boolRegionBytes)};
+  }
+  return {...p,constants:{vs:bank(p.constants.vs,p.vs),ps:bank(p.constants.ps,p.ps)}};
+}
+
+export function characterDraws(w,rt,target) {
+  const cpu=new Uint32Array(w.memory.buffer,w.regs(),9);
+  const mem=new Uint32Array(rt.guest.buffer,rt.guest.byteOffset,rt.guest.length/4);
+  const get=p=>mem[p>>>2];
+  const valid=(p,n)=>p>=65536 && !(p&3) && p<=rt.guest.length-n;
+  const original=target.drawProgrammable;
+  const rows=[],groups=[],poses=new Map(),updated=new Set();
+  let owner=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  function invalidate() {
+    rows.length=groups.length=index=created=0;
+    updated.clear();
+    poses.clear();
+    resources=new WeakMap();
+    current=activeColor=undefined;
+    frame=0;
+  }
+  function track(row,p) {
+    function use(resource) {
+      let entries=resources.get(resource);
+      if (!entries) resources.set(resource,entries=new Set());
+      entries.add(row);
+      if (entries.dynamic) row.dynamic=true;
+    }
+    use(p.color.texture);
+    use(p.vertices.buffer);
+    use(p.indices.buffer);
+    if (p.streams) for (const s of p.streams) use(s.vertices.buffer);
+    for (const {image} of p.images) if (image) use(image.texture);
+  }
+  // Streamed buffers still need the guest upload. Run the first draw
+  // of each affected mesh normally and only reuse its later passes.
+  // Texture writes and resource destruction discard the binding itself.
+  function beforeMutation(resource,upload) {
+    const entries=resources.get(resource);
+    if (!entries) return;
+    if (upload && entries.dynamic) return;
+    entries.dynamic=upload;
+    for (const row of entries) {
+      if (upload) row.dynamic=true;
+      else row.packet=undefined;
+    }
+  }
+  function menu() {
+    if (get(0xab3104)!==1024 || get(0xab3108)!==768) return 0;
+    // Menu IDs are indexed from 1001. Check the root and the menu's
+    // back-reference, since the slot can survive a closing menu.
+    const list=get(0xabee6c);
+    if (!valid(list,144) || rt.view.getUint16(0xabee72,true)<=35) return 0;
+    const root=get(list+35*4);
+    if (!valid(root,72)) return 0;
+    const m=get(root+68);
+    return valid(m,36) && get(m)===0xa29ab4 && get(m+4)===root && get(m+32)===1036 &&
+      !rt.guest[0xae349c] && rt.guest[0xad94e4]===1 && get(get(0xae8000))===table ? m : 0;
+  }
+  function present() {
+    const next=menu();
+    if (next!==owner) {
+      if (owner) {
+        for (const p of slots) if (get(p)===marker) mem[p/4]=method;
+        target.beforeMutation=undefined;
+      }
+      invalidate();
+      owner=0;
+      if (next && slots.every(p=>get(p)===method)) {
+        for (const p of slots) mem[p/4]=marker;
+        owner=next;
+        target.beforeMutation=beforeMutation;
+      }
+    }
+    if (!owner) return;
+    rows.length=Math.min(rows.length,index);
+    current=activeColor=undefined;
+    index=0;updated.clear();
+    frame++;
+  }
+  function groupFor(start) {
+    for (const g of groups) if (g.world.every((x,i)=>x===mem[start+i])) return g;
+    const g={world:mem.slice(start,start+13),matrix:new Uint8Array(64),eye:new Uint8Array(16)};
+    groups.push(g);
+    return g;
+  }
+  // Only draws which actually completed can seed the next pass. Keep
+  // updating the pose and camera from the original game every frame.
+  function record(row,p) {
+    if (++row.draws!==1) {row.multi=true;return;}
+    const bytes=p.vs.result.reflection.floatRegionBytes;
+    if (row.multi || (row.skinned?bytes!==4096:bytes<64 || bytes>416) ||
+        p.color?.format!==113 || p.color.width!==1024 || p.color.height!==768 ||
+        p.scissor || p.stencil || p.vs.result.reflection.intRegionBytes>16 ||
+        p.vs.result.reflection.boolRegionBytes>16) return;
+    activeColor=p.color;
+    updated.add(row.obj);
+    if (!row.packet) {
+      row.packet=snapshot(p);
+      row.first=frame;
+      track(row,p);
+    }
+    const v=p.constants.vs.F;
+    if (row.skinned) {
+      if (row.pass===101 || row.pass===105 || row.pass===154) {
+        const pose=row.packet.constants.vs.F;
+        pose.set(v.length===pose.length?v:v.subarray(0,pose.length));
+        row.poseFrame=frame;
+        poses.set(row.obj,row);
+      }
+    } else {
+      const g=row.group;
+      g.matrix.set(v.subarray(0,64));
+      g.frame=frame;
+      if (p.vs.result.reflection.floatRegionBytes===416) {
+        g.eye.set(v.subarray(400,416));
+        g.eyeFrame=frame;
+      }
+    }
+  }
+  target.drawProgrammable=function(p) {
+    const result=original.call(this,p);
+    if (!result && current && get(0xb4f1a8)===current.item) record(current,p);
+    return result;
+  };
+  function replay(row) {
+    const p=row.packet;
+    if (!p || (row.dynamic && !updated.has(row.obj)) || row.multi || p.color!==activeColor || frame-row.first<3) return false;
+    const v=p.constants.vs.F;
+    if (row.skinned) {
+      const source=poses.get(row.obj);
+      if (!source?.packet || source===row || source.multi || source.poseFrame!==frame) return false;
+      const pose=source.packet.constants.vs.F;
+      // The additional light pass takes one light in c16. Match it
+      // by identity against c17/c18 in this frame's base lighting pass.
+      if (row.pass===294) {
+        const light=row.lights[0];
+        const offset=source.lights[1]===light?272:source.lights[2]===light?288:0;
+        if (!offset) return false;
+        v.set(pose.subarray(offset,offset+16),256);
+        v.set(pose.subarray(400,416),400);
+      }
+      // Camera in c1..4, bone palette from c42 onward.
+      v.set(pose.subarray(16,80),16);
+      v.set(pose.subarray(672),672);
+    } else {
+      const g=row.group;
+      if (g.frame!==frame || (v.length===416 && g.eyeFrame!==frame)) return false;
+      // Identical rigid world transforms share c0..3 and eye c25.
+      v.set(g.matrix);
+      if (v.length===416) v.set(g.eye,400);
+    }
+    return original.call(target,p)===0;
+  }
+  function resume(stop) {
+    if (!owner || stop.reason!=='unmapped' || stop.pc!==marker || cpu[8]!==marker) return false;
+    // Every failed guard re-enters the original method, with its receiver,
+    // stack and return address intact. Non-world passes share the vtable.
+    cpu[8]=method;
+    current=undefined;
+    const sp=cpu[4],renderer=cpu[1];
+    if (renderer!==get(0xae8000) || !valid(sp,44) || get(sp+16)!==0x8581b8 ||
+        (get(sp+40)!==0x85a016 && get(sp+40)!==0x85a21b) || rt.guest[renderer+0x6f0]) return true;
+    const obj=get(sp+4),item=get(0xb4f1a8),pass=get(0xb4f174);
+    const skinned=skin.has(pass);
+    if ((!skinned && !rigid.has(pass)) || !valid(item,16) || !valid(obj,0x214) ||
+        get(obj)!==(skinned?0xa3e100:0xa3e830) || get(item)!==obj ||
+        !!get(obj+0x20c)!==skinned || get(sp)!==(skinned?0x72c138:0x7316b8)) return true;
+    const count=rt.guest[item+8],list=get(item+12);
+    if (count>3 || (count && !valid(list,count*4)) || index>=1024) return true;
+    // Match the render list position as well as object identity. A
+    // single mesh can occur repeatedly with different light lists.
+    const i=index++,start=(obj+0x14c)/4;
+    let row=rows[i];
+    if (!row || row.obj!==obj || row.pass!==pass || row.flags!==get(item+4) ||
+        row.lights.length!==count || row.data!==get(obj+0x208) || row.skin!==get(obj+0x20c) ||
+        row.material!==get(obj+0x210)) {
+      if (++created>2048 || groups.length>=128) {invalidate();return true;}
+      rows[i]=row={obj,pass,skinned,flags:get(item+4),lights:mem.slice(list/4,list/4+count),
+        data:get(obj+0x208),skin:get(obj+0x20c),material:get(obj+0x210),group:groupFor(start)};
+    }
+    for (let j=0;j<count;j++) if (row.lights[j]!==get(list+j*4)) return true;
+    for (let j=0;j<13;j++) if (row.group.world[j]!==mem[start+j]) return true;
+    if (replay(row)) {
+      cpu[8]=get(sp);
+      cpu[4]=sp+8;
+    } else {
+      row.item=item;
+      row.draws=0;
+      current=row;
+    }
+    return true;
+  }
+  // Relearn material bindings after edits, even when a mesh was
+  // regenerated at the same guest address.
+  const receive=rt.receiveInput;
+  rt.receiveInput=event=>{
+    if (owner && event.type!=='mousemove') invalidate();
+    return receive(event);
+  };
+  return {present,resume};
+}

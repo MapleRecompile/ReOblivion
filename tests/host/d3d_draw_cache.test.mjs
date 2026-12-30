@@ -168,6 +168,9 @@ test('attachments, texture feedback and upload retries are checked on warm draws
   assert.deepEqual(drawCacheStats(),{hits:before.hits+4,misses:before.misses});
   for(let i=0;i<2;i++) assert.match(draw(false,color).pending,/attachments/);
   assert.deepEqual(drawCacheStats(),{hits:before.hits+4,misses:before.misses+2});
+  assert.equal(draw(false,{...color,format:114}),0);
+  assert.equal(packets.at(-1).depth,false);
+  assert.match(draw(false,color).pending,/attachments/);
   set(7,0);
   assert.equal(draw(false,color),0);
   assert.equal(packets.at(-1).depth,false);
