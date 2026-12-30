@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from tools.analyze.pe import ROOT, require
+from tools.core_loader import ROOT
 from tools.build_client import sha, snapshot
 
 OLD='9b46b6fee61617ea4f83c03427c53787bd51b89b5b4cbe714f3192e372092778'
@@ -14,12 +14,14 @@ MODULE='48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac'
 
 
 def entries(source,digest):
+    from tools.analyze.pe import require
     require(snapshot(source)['files']['source-map.json']==digest,'wrong menu source map')
     with (source/'source-map.json').open() as stream:
         return {int(line[1:11],16)+0x400000:line for line in stream if line.startswith('"')}
 
 
-def compile_menu(old,new,work):
+def export_menu(old,new,work):
+    from tools.analyze.pe import require
     # Keep pinned benchmark engines byte-identical. Extract only new entries
     # from the same generated units as a full build, never their old callers.
     original=entries(old,OLD).keys()
@@ -48,16 +50,25 @@ def compile_menu(old,new,work):
     dispatch=['extern "C" int menu(X86* c, uint8_t *base) { g_mem=base; switch (c->eip) {']
     dispatch.extend(f'case {a}: fn_{a:08x}(c); return 1;' for a in extra)
     (work/'menu.cpp').write_text('\n'.join(preamble+functions+dispatch+['default: return 0;}}']))
+
+
+def build_menu(source,include,work):
     ld=subprocess.check_output(['em++','-print-prog-name=wasm-ld'],text=True).strip()
     libc=subprocess.check_output(['em++','-print-file-name=libc.a'],text=True).strip()
-    subprocess.run(['em++','-std=c++20','-O2','-mbulk-memory','-fno-exceptions','-I'+str(new/'include'),
-                    '-c','menu.cpp','-o','menu.o'],cwd=work,check=True)
+    subprocess.run(['em++','-std=c++20','-O2','-mbulk-memory','-fno-exceptions','-I'+str(include),
+                    '-c',str(source/'menu.cpp'),'-o','menu.o'],cwd=work,check=True)
     subprocess.run([ld,'--no-entry','--import-memory','-z','stack-size=0','--global-base=0',
                     '--strip-all','--export=menu','menu.o',libc,'-o','menu.wasm'],cwd=work,check=True)
     # The reviewed module imports only memory, has no data/start sections or
     # C stack, and exports a one-block dispatch using the supplied CPU pointer.
-    require(sha(work/'menu.wasm')==MODULE,'unverified menu helper')
+    if sha(work/'menu.wasm')!=MODULE:
+        raise ValueError('unverified menu helper')
     return (work/'menu.wasm').read_bytes()
+
+
+def compile_menu(old,new,work):
+    export_menu(old,new,work)
+    return build_menu(work,new/'include',work)
 
 
 if __name__=='__main__':

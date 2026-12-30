@@ -1,7 +1,8 @@
 # Local builds, analysis and upstream checkouts
 /build/
 /analysis/
-/generated/
+/generated/*
+!/generated/release/
 /third_party/
 /local/
 .venv/
@@ -25,3 +26,7 @@ __pycache__/
 
 # Local AOT extension for legacy performance builds
 /web/host/menu_blocks_local.mjs
+
+# Local player installation
+/oblivion/
+!/vendor/zstd.wasm

@@ -1,0 +1,4 @@
+generated/release/** -text -diff
+vendor/** -text
+start.bat text eol=crlf
+start.sh text eol=lf
