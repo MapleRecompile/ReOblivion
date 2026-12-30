@@ -50,3 +50,5 @@ node tools/perf/engine_reuse.mjs build/units-probe/release build/units-probe/inl
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/units-probe/inlined --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --list-miss --check-stream
 .venv/bin/python -B -m unittest tests.test_list_miss tests.test_store_pair tests.test_play_compact tests.test_check_compact_sidecar
 ```
+
+本机回环 HTTP 复核使用最终精简版。冷缓存下引擎加三个 64 KiB 资源样本页请求 16,447,909 B，共 172 个范围，单次最大 131,072 B。滚动 100 ms 和 1 s 请求峰值分别为 262,144 B 和 2,065,539 B。热缓存下发起 0 个范围请求，只读取 18,306 B 元数据。测试目录已回收。这项检查不含进场和持续播放的游戏资源读取。
