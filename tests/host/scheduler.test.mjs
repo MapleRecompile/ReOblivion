@@ -7,13 +7,13 @@ import {semaphores} from '../../web/host/semaphore.mjs';
 
 // Single shared CPU window, as exported by the Wasm driver. The companion
 // thread_context test checks the actual switching code with a pending RDTSC.
-function fixture() {
+function fixture(threadSlots=2) {
   const memory={buffer:new ArrayBuffer(0x50000)};
   const guest=new Uint8Array(memory.buffer),view=new DataView(memory.buffer);
   const put=(p,v)=>view.setUint32(p,v,true);
   const regs=new Uint32Array(memory.buffer,0,9);
   const teb=id=>0x10000*id, sp=id=>teb(id)+0x7f00;
-  for (const id of [1,2]) {
+  for (let id=1;id<=threadSlots;id++) {
     put(teb(id),0xffffffff);
     put(teb(id)+4,teb(id)+0x8000);
     put(teb(id)+8,teb(id)+0x4000);
@@ -21,12 +21,12 @@ function fixture() {
   }
   regs[4]=sp(1);
   const w={memory,regs:()=>0,cpu_bytes:()=>424,pc:()=>regs[8],flags:()=>0x202,
-    thread_entry:()=>1,thread_prepare:()=>teb(2),thread_retire:()=>1,
+    thread_entry:()=>1,thread_prepare:slot=>teb(slot+1),thread_retire:()=>1,
     thread_switch(slot){regs[4]=sp(slot+1);return 1;}};
   let now=0,reads=0;
   const locals={teb,attach(){},detach(){}},time={microseconds:()=>{reads++;return now;}};
   const sem=semaphores(guest,time),critical=criticalSections(guest);
-  const threads=threadHandles(w,guest,{threadSlots:2,stackReserve:1<<20},locals,time,sem);
+  const threads=threadHandles(w,guest,{threadSlots,stackReserve:1<<20},locals,time,sem);
   const q=scheduler(w,guest,locals,threads,critical,time);
   const run=id=>{assert.equal(q.before(),undefined);assert.equal(q.current().id,id);};
   const call=(name,...args)=>{
@@ -244,4 +244,41 @@ test('semaphore scans observe releases without consuming a signal before retry',
   assert.equal(call('CloseHandle',h).eax,1);
   assert.equal(signal(),false);
   assert.equal(sem.watch(h),undefined);
+});
+
+test('main renews its exact quantum while workers wait, then rotates through ready peers',()=>{
+  const {q,run,start,call,sem,reads}=fixture(3);
+  const h=sem.call('CreateSemaphoreA',[0,0,2,0],1).eax;
+  start();
+  run(2);
+  start();
+  run(3);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).blocked,'wait');
+  run(1);
+  assert.equal(call('SetThreadPriority',0xfffffffe,-1).eax,1);
+  call('Sleep',0);
+  run(2);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).blocked,'wait');
+  run(1);
+  const prior=reads(),switches=q.stats().switches;
+  for (let i=0;i<3;i++) {
+    q.chargeBatch(30,i,0x410000,0x17f00);
+    run(1);
+    assert.equal(q.batchLimit(32),30);
+    assert.equal(q.stats().switches,switches);
+  }
+  q.chargeBatch(29,4,0x410000,0x17f00);
+  sem.call('ReleaseSemaphore',[h,2,0],1);
+  run(1);
+  assert.equal(q.batchLimit(32),1);
+  q.chargeBatch(1,5,0x410000,0x17f00);
+  run(2);
+  assert.equal(reads(),prior);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).eax,0);
+  call('Sleep',0);
+  run(3);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).eax,0);
+  call('Sleep',0);
+  run(1);
+  assert.equal(q.batchLimit(32),30);
 });

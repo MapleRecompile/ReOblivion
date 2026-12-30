@@ -23,14 +23,6 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     }
     turns=0;
   }
-  function runnable(t,now) {
-    if (t.suspended) return false;
-    const r=t.wait;
-    if (!r) return true;
-    if (r.reason==='io') return r.settled;
-    if (r.owner) return critical.available(r.address,t.id);
-    return now>=r.deadline || (r.signal?r.signal():threads.ready(r.handle));
-  }
   function wakeSource({thread,symbol,site,reason}) {
     return {thread,symbol,site,reason};
   }
@@ -71,17 +63,29 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     turns+=count;
   }
   function before() {
-    if (!current.wait && !current.suspended &&
-        (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
-    // Only finite waits need a time sample. Use the same instant for all deadlines in this scan.
+    const running=!current.wait && !current.suspended;
+    if (running && (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
+    // Main always owns active[0] and the lowest id. When it can continue,
+    // scan just its peers and renew its quantum if none can take over.
+    const keepMain=running && current===main;
     let now,next;
-    for (let i=0;i<active.length;i++) {
+    for (let i=keepMain?1:0;i<active.length;i++) {
       const t=active[i];
-      if (!t.suspended && t.wait?.deadline<Infinity) now??=time.microseconds();
-      if (!runnable(t,now)) continue;
+      if (t.suspended) continue;
+      const wait=t.wait;
+      if (wait) {
+        // All finite deadlines in this scan share one clock sample.
+        const expired=wait.deadline<Infinity && (now??=time.microseconds())>=wait.deadline;
+        if (wait.reason==='io') {
+          if (!wait.settled) continue;
+        } else if (wait.owner) {
+          if (!critical.available(wait.address,t.id)) continue;
+        } else if (!expired && !(wait.signal?wait.signal():threads.ready(wait.handle))) continue;
+      }
       if (t.id>current.id) { next=t; break; }
       next??=t;
     }
+    if (!next && keepMain) { turns=0; return; }
     if (!next) return idle(now);
     select(next);
     const wait=next.wait;
