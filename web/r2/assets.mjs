@@ -53,7 +53,8 @@ function descriptor(index, row, expected, schema) {
   const total = view.getUint32(64, true), offset = view.getUint32(68, true);
   const stored = view.getUint32(72, true), raw = view.getUint32(76, true);
   const group = GROUPS[bytes[80]], codec = bytes[81];
-  if (!group || codec > (schema === 2 && group === 'sounds' ? 3 : 1) || raw !== expected || !stored || stored > raw ||
+  const maxCodec = group !== 'sounds' || schema === 1 ? 1 : schema === 2 ? 3 : 4;
+  if (!group || codec > maxCodec || raw !== expected || !stored || stored > raw ||
       (codec ? stored >= raw : stored !== raw) || offset + stored > total || total > 16 * 1024 * 1024)
     throw new Error('invalid page descriptor');
   const hash = hex(bytes.subarray(0,32));
@@ -130,7 +131,7 @@ export async function openAssets({
   let restoredCatalogBytes=0,restoredIndexes=0,restoredIndexBytes=0;
   const bytes = await metadata(url,catalog,catalogBytes,'catalog',cacheCatalog && pageCache);
   const meta = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
-  if (![1, 2].includes(meta.schema) || meta.pageBytes !== PAGE || meta.indexPages !== PAGES ||
+  if (![1, 2, 3].includes(meta.schema) || meta.pageBytes !== PAGE || meta.indexPages !== PAGES ||
       JSON.stringify(meta.groups) !== JSON.stringify(GROUPS) || !Array.isArray(meta.files))
     throw new Error('unsupported catalog');
   const files = new Map();
@@ -179,8 +180,13 @@ export async function openAssets({
     return cached(path) ?? track(path,metadata(path,hash,size,'index',pageCache,options));
   }
 
+  let decodeRice;
   async function unpack(page, data) {
-    if (page.codec) {
+    if (page.codec === 4) {
+      // Existing mounts need neither the Rice module nor an extra request.
+      decodeRice ??= (await import('./sound_rice.mjs')).decodeRice;
+      data = decodeRice(data, page.raw);
+    } else if (page.codec) {
       if (!decodeZstd) throw new Error('Zstd decoder required');
       // A synchronous decoder can lend the same slab on its next call.
       // Own its output before yielding, including during digest verification.
@@ -192,7 +198,7 @@ export async function openAssets({
         data = undoDelta(data, page.codec - 1);
       }
     }
-    // Delta reconstruction already allocated a private page. Bound other
+    // Rice and delta reconstruction allocate private pages. Bound other
     // outputs before copying, and verify exactly the bytes that enter cache.
     if (page.codec <= 1) {
       if (!(data instanceof Uint8Array) || data.length !== page.raw)
@@ -219,7 +225,7 @@ export async function openAssets({
     return alternateSound(page);
   }
   function alternateSound(page,skip) {
-    if (page.codec<=1) return;
+    if (page.codec!==2 && page.codec!==3) return;
     const stored=pageCache?.soundLength?.(page,skip);
     if (Number.isInteger(stored) && stored>0 && stored<page.raw && stored!==page.stored && stored!==skip)
       return {...page,stored};

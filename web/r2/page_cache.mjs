@@ -2,7 +2,7 @@
 // The caller resolves the current catalog first and checks the decoded hash.
 const MiB=1024*1024;
 const nameOf=p=>[p.hash,p.raw,p.stored,p.codec].join('.');
-const pattern=/^[a-f0-9]{64}\.([1-9]\d{0,4})\.([1-9]\d{0,4})\.[0-3]$/;
+const pattern=/^[a-f0-9]{64}\.([1-9]\d{0,4})\.([1-9]\d{0,4})\.[0-4]$/;
 
 export async function openPageCache(storage=globalThis.navigator?.storage,{outdoor=false}={}) {
   // Keep the original diagnostic budget by default. The player also needs
