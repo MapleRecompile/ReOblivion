@@ -52,6 +52,11 @@ function audioWindow() {
     },
     issue(now,job) {
       for (let n=slots(job);n>0;n--) issued[index++&511]=now;
+    },
+    dispatched(now,job) {
+      // Transport setup can be interrupted between the permit and fetch.
+      // Slide every charged slot forward together, without charging twice.
+      for (let n=slots(job);n>0;n--) issued[(index-n)&511]=now;
     }
   };
 }
@@ -82,6 +87,7 @@ export function createPacer({
   const pending = new Map(), active = new Map(), unused = new Map();
   let rate = ceiling, tokens = 64 * KiB, speculative = tokens, debt = 0;
   let flight = 0, unusedBytes = 0, paused = false;
+  let latest;
   let last = clock();
   if (!Number.isFinite(last)) throw new RangeError('clock');
 
@@ -196,6 +202,7 @@ export function createPacer({
       } else {
         pending.delete(best.id);
         window?.issue(now, best);
+        if (audio) latest=best;
         best.controller = new AbortController();
         active.set(best.id, best);
         flight += best.bytes;
@@ -210,6 +217,16 @@ export function createPacer({
 
   return {
     enqueue, poll, stats, burst: requestLimit,
+    // A transport dispatches each permit synchronously, before polling
+    // for another. Standalone callers still charge immediately at poll.
+    dispatch(id) {
+      if (!audio) return;
+      if (!latest || latest.id!==id || active.get(id)!==latest) throw Error('stale audio permit');
+      const now=update();
+      audio.dispatched(now,latest);
+      latest=undefined;
+      return now;
+    },
     setRate(value) {
       if (!Number.isFinite(value) || value <= 0 || value > ceiling) throw new RangeError('rate');
       update(); // Account for elapsed time at the old rate, including pacing debt.
@@ -231,6 +248,7 @@ export function createPacer({
     finish(id, verified = false) {
       const job = active.get(id);
       if (!job) throw new Error('unknown active request');
+      if (latest===job) latest=undefined;
       active.delete(id);
       flight -= job.bytes;
       if (verified && !job.waiters && !job.controller.signal.aborted) {

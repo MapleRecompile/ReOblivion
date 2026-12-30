@@ -47,7 +47,7 @@ export function createPlayStream({
         signal.removeEventListener('abort',cancel);
         let draining=false;
         try {
-          const at=clock();
+          const at=pacer.dispatch(id)??clock();
           const ready=res.write(data);
           totals[kind+'Bytes']+=data.byteLength;
           totals.chunks++;

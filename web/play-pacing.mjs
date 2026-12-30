@@ -73,8 +73,8 @@ export function pacedReader(requestPage,version,{
     // Local versioned URLs support browser-private caching. Keep the
     // transport's redirect, timeout, cancellation and response checks.
     fetchImpl:(url,init)=>requestPage(url,url.startsWith('/stream/') || url.startsWith('/packs/')?init:{...init,cache:'default'}),
-    onTransfer(kind,bytes,id) {
-      const at=clock();
+    onTransfer(kind,bytes,id,dispatchTime) {
+      const at=dispatchTime??clock();
       if (kind==='request') {
         requests++;
         requested+=bytes;

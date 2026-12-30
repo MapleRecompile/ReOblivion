@@ -52,8 +52,8 @@ export function createTransport({
   let timer, serial = 0;
 
   // Observers must never influence retries or strand a pending read.
-  function notify(kind, bytes, id) {
-    try { onTransfer(kind, bytes, id); }
+  function notify(kind, bytes, id, at) {
+    try { onTransfer(kind, bytes, id, at); }
     catch (error) { console.error('transfer observer failed', error); }
   }
 
@@ -80,7 +80,7 @@ export function createTransport({
     const timeout = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs);
     let data, error, received = 0;
     try {
-      notify('request', job.bytes, job.id);
+      notify('request', job.bytes, job.id, pacer.dispatch(job.id));
       const response = await fetchImpl(job.url, {
         headers: job.headers, signal: controller.signal, redirect: 'error', cache: 'no-store'
       });

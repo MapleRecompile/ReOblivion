@@ -126,3 +126,45 @@ test('mixed sizes stay inside the token envelope for every event window', () => 
     }
   }
 });
+
+test('balanced audio counts the short window from dispatch after setup delay',()=>{
+  let now=0;
+  const p=createPacer({profile:'balanced-audio',clock:()=>now});
+  now=2000;
+  for (let i=0;i<4;i++) {
+    const id=String(i);
+    p.enqueue(id,chunk,{priority:'blocking'});
+    assert.equal(p.poll().id,id);
+    if (!i) now+=2.5;
+    assert.equal(p.dispatch(id),now);
+    assert.throws(()=>p.dispatch(id),/stale audio permit/);
+    p.finish(id);
+  }
+  now=2100.01;
+  p.enqueue('next',chunk,{priority:'blocking'});
+  assert.equal(p.poll().wakeAt,2102.501);
+  now=2102.501;
+  assert.equal(p.poll().id,'next');
+  p.finish('next');
+});
+
+test('a delayed 128 KiB charge stays in the one-second window across slot wrap',()=>{
+  let now=0;
+  const p=createPacer({profile:'balanced-audio',clock:()=>now});
+  for (let i=0;i<16;i++) {
+    now=1000+62.5*i;
+    const id=String(i);
+    p.enqueue(id,chunk*2);
+    assert.equal(p.poll().id,id);
+    if (!i) now+=1.5;
+    assert.equal(p.dispatch(id),now);
+    p.finish(id);
+  }
+  now=2000.01;
+  p.enqueue('next',chunk*2);
+  assert.equal(p.poll().wakeAt,2001.501);
+  now=2001.501;
+  assert.equal(p.poll().id,'next');
+  p.finish('next');
+  assert.throws(()=>p.dispatch('next'),/stale audio permit/);
+});

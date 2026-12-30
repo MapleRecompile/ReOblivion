@@ -305,3 +305,35 @@ for (const failure of [false,true]) test('a live window shares an evicted reply 
   assert.deepEqual([...await next],[2]);
   assert.deepEqual(calls,[0,1,2,3,1]);
 });
+
+test('audio permits and measured request windows include interrupted setup',async t=>{
+  // Inject a one-time interruption after selection, while the pacer is
+  // constructing its first controller. No real timer or network delay.
+  const original=globalThis.AbortController;
+  let delay=0;
+  const {read,events,tick,source}=setup(t,async()=>body(),{
+    profile:'balanced-audio',clock:()=>Date.now()+delay
+  });
+  await tick(1000);
+  globalThis.AbortController=class extends original {
+    constructor(){super();delay=3;}
+  };
+  let first;
+  try {first=read(0,1);}
+  finally {globalThis.AbortController=original;}
+  await first;
+  const warm=Promise.all([read(0,2),read(0,3),read(0)]);
+  await tick(32);
+  await warm;
+  // The next page fits 101 ms from the original selection but only
+  // 98 ms from dispatch. It cannot be handed to fetch yet.
+  await tick(66);
+  const next=read(1);
+  await tick(0);
+  const starts=()=>events.filter(e=>e.kind==='request').map(e=>e.at);
+  assert.deepEqual(starts(),[1003,1003,1003,1035]);
+  await tick(3);
+  await next;
+  assert.deepEqual(starts(),[1003,1003,1003,1035,1104]);
+  assert.equal(source.stats().pace.requestPeak100ms,4*page);
+});
