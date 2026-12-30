@@ -19,8 +19,8 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
 +    // once the encoder no longer needs them. Samplers belong to the device.
 +    for (const slot of hot) slot.source=slot.texture=null;
    }
-   function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
-     const ref=stage.result.reflection;
+   function uniform(row,binding,ref,bank,w,h,alphaTest,images,planes) {
+     const data=row.scratch[binding];
 @@ -646,34 +652,48 @@
      // The last group is the common case. Revisit the cache only if one of
      // the views (including mip range) or sampler descriptors changed.

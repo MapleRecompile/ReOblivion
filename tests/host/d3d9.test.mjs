@@ -1633,6 +1633,51 @@ function stripFixture() {
   return {...fixture,src,dst,sampler};
 }
 
+test('SetClipPlane owns guest equations and snapshots enabled planes for programmable draws',()=>{
+  const {guest,dev,call,get,target,src}=stripFixture();
+  const invalid=0x8876086c,addr=src+1;
+  const plane=(index,values)=>{
+    guest.set(new Uint8Array(Float32Array.from(values).buffer),addr);
+    assert.equal(dev(55,index,addr),0);
+  };
+  plane(0,[1,0,0,-0.25]);
+  plane(5,[0,-1,0,0.5]);
+  guest.fill(0,addr,addr+16);
+  assert.equal(dev(55,6,addr),invalid);
+  assert.equal(dev(55,0,0),invalid);
+  assert.equal(dev(55,0,guest.length-15),invalid);
+  assert.equal(call(get(out),55,[0,addr],1,{start:addr+15,end:addr+24}),invalid);
+  assert.equal(dev(56,0,addr),invalid);
+  let planes;
+  target.drawProgrammable=p=>{planes=p.clipPlanes;return 0;};
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,5,0,0,4,0,2);
+  assert.equal(draw(),0);
+  assert.equal(planes,undefined);
+  assert.equal(dev(57,152,33),0);
+  assert.equal(draw(),0);
+  const first=planes;
+  assert.deepEqual([...first],[1,0,0,-0.25,...Array(16).fill(0),0,-1,0,0.5]);
+  assert.equal(draw(),0);
+  assert.equal(planes,first);
+  plane(0,[0,0,1,1]);
+  assert.equal(draw(),0);
+  assert.deepEqual([...planes.slice(0,4)],[0,0,1,1]);
+  assert.equal(first[3],-0.25);
+  assert.equal(dev(57,152,1),0);
+  assert.equal(draw(),0);
+  assert.deepEqual([...planes.slice(20)],[0,0,0,0]);
+  assert.equal(dev(57,136,0),0);
+  assert.equal(draw(),0);
+  assert.equal(planes,undefined);
+  assert.equal(dev(57,136,1),0);
+  assert.equal(dev(57,152,63),0);
+  assert.equal(draw(),0);
+  assert.equal(planes[23],0.5);
+  assert.equal(dev(57,152,64),0);
+  assert.match(draw().pending,/programmable render state/);
+});
+
 test('programmable draws share texture descriptors until LOD or GPU storage changes',()=>{
   const {dev,call,get,target,dst}=stripFixture();
   let gpu;

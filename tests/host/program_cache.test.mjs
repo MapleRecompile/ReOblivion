@@ -71,6 +71,36 @@ function setup(t,options) {
   return {draw,renderer,packet,device,translator,layouts,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
+test('clip planes specialize both stages and update vertex uniforms within a merged pass',async t=>{
+  const {draw,renderer,device,translator,packet,writes,dynamic,pipelines}=setup(t,{batch:true,mergePasses:true});
+  const modules=[];
+  device.createShaderModule=({code})=>{modules.push(code);return {code};};
+  translator.specializeShader=({reflection},options)=>{
+    assert.deepEqual(options,{clipPlaneCount:6});
+    const {kind,uniformBytes}=reflection;
+    return {ok:true,wgsl:kind,reflection:kind==='vertex'?
+      {...reflection,clipPlanesOffset:uniformBytes,uniformBytes:uniformBytes+96}:reflection};
+  };
+  await draw();
+  packet.clipPlanes=new Float32Array(24);
+  packet.clipPlanes[23]=-2;
+  await draw();
+  packet.clipPlanes[23]=3;
+  await draw();
+  packet.clipPlanes=undefined;
+  await draw();
+  renderer.flush();
+  assert.equal(pipelines.length,2);
+  assert.deepEqual(modules.sort(),['pixel','vertex']);
+  const data=new Float32Array(writes[0].bytes.buffer);
+  const constants=i=>data.slice(dynamic[i][0]/4+4,dynamic[i][0]/4+8);
+  assert.deepEqual([...constants(1)],[640,480,0,0]);
+  assert.equal(data[dynamic[1][0]/4+8+23],-2);
+  assert.equal(data[dynamic[2][0]/4+8+23],3);
+  assert.deepEqual([...constants(3)],[640,480,0,0]);
+  renderer.close();
+});
+
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
   const {draw,renderer,packet,textures,groups}=setup(t);
   await draw();
@@ -1067,6 +1097,30 @@ function packedLinks(t) {
   };
   return {...fixture,declaration,locations,variants,bindLayouts:groups,pipelineLayouts:layouts};
 }
+
+test('clipped packed colors preserve swizzling and have separate cached shader variants',async t=>{
+  const {packet,draw,renderer,translator,variants}=packedLinks(t);
+  const options=[];
+  translator.specializeShader=({reflection},flags)=>{
+    options.push(flags);
+    const clipped=reflection.kind==='vertex' && flags.clipPlaneCount;
+    return {ok:true,wgsl:reflection.kind,reflection:clipped?
+      {...reflection,clipPlanesOffset:32,uniformBytes:128}:reflection};
+  };
+  await draw();
+  packet.clipPlanes=new Float32Array(24);
+  await draw();
+  packet.write=false;
+  await draw();
+  packet.clipPlanes=undefined;
+  await draw();
+  assert.deepEqual(options,[{bgraInputLocations:[1]},{clipPlaneCount:6},
+    {bgraInputLocations:[1],clipPlaneCount:6}]);
+  assert.notEqual(variants[0],variants[1]);
+  assert.equal(variants[1],variants[2]);
+  assert.equal(variants[0],variants[3]);
+  renderer.close();
+});
 
 test('packed vertex modules follow the shader and BGRA locations, not render state',async t=>{
   const {packet,draw,renderer,declaration,locations,variants,bindLayouts,pipelineLayouts}=packedLinks(t);

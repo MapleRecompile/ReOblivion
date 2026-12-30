@@ -101,7 +101,7 @@ export function characterDraws(w,rt,target) {
   // Only draws which actually completed can seed the next pass. Keep
   // updating the pose and camera from the original game every frame.
   function record(row,p) {
-    if (++row.draws!==1) {row.multi=true;return;}
+    if (++row.draws!==1 || p.clipPlanes) {row.multi=true;return;}
     const bytes=p.vs.result.reflection.floatRegionBytes;
     if (row.multi || (row.skinned?bytes!==4096:bytes<64 || bytes>416) ||
         p.color?.format!==113 || p.color.width!==1024 || p.color.height!==768 ||

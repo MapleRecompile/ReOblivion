@@ -1,5 +1,9 @@
 import {attachmentView} from './texture.mjs';
 
+// A single D9WG variant covers all six D3D9 planes. Disabled planes
+// contribute zero distance and never discard a fragment.
+const clipPlaneCount=6;
+
 // D3DCOLOR is only usable with the matching BGRA program variant.
 export function floatLayout(elements,streams,inputs) {
   return attributeLayout(elements,streams,inputs,false);
@@ -66,7 +70,7 @@ export function packConstants(target,reflection,bank,width,height,alphaTest,imag
   return pack(packingViews(target),reflection,bank,width,height,alphaTest,images);
 }
 
-function pack(views,reflection,bank,width,height,alphaTest,images) {
+function pack(views,reflection,bank,width,height,alphaTest,images,planes) {
   const {target,words,floats}=views;
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
@@ -77,7 +81,8 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
   if (bias && (vertex || !images || reflection.samplerLodBiasOffset!==trailing ||
       !(count>=4 && count<=16 && count%4===0))) throw Error('unsupported sampler bias layout');
   if (alpha!==!!alphaTest || (alpha && (vertex || reflection.alphaTestOffset!==f+i+b)) ||
-      target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
+      target.length!==uniformBytes || trailing+4*count+(planes?planes.byteLength:0)!==uniformBytes ||
+      (planes && (!vertex || planes.length!==clipPlaneCount*4 || reflection.clipPlanesOffset!==trailing)) ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
   if (f) {
@@ -130,6 +135,7 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
     floats[p]=width;
     floats[p+1]=height;
     floats[p+2]=floats[p+3]=0;
+    if (planes) floats.set(planes,reflection.clipPlanesOffset/4);
   }
   if (alpha) {
     const {reference,func}=alphaTest;
@@ -163,8 +169,9 @@ export function alphaProgram(translator,ps) {
   return pixelProgram(translator,ps,true,false);
 }
 
-export function pixelProgram(translator,ps,alpha,bias,cubeMask=0) {
+export function pixelProgram(translator,ps,alpha,bias,cubeMask=0,clip=false) {
   const options=alpha?{alphaTestUniform:true,alphaTestDiscard}:{};
+  if (clip) options.clipPlaneCount=clipPlaneCount;
   if (bias) options.samplerLodBiasUniform=true;
   if (cubeMask) {
     options.legacySamplerTypes={};
@@ -213,8 +220,6 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
   return layout;
 }
 
-// This changes only vertex input conversion. Never change constant offsets
-// or the sampler bindings established when the guest created the shader.
 function packedLocations(layout) {
   const locations=[];
   for (const {attributes} of layout) for (const a of attributes)
@@ -222,11 +227,17 @@ function packedLocations(layout) {
   return locations;
 }
 
-export function vertexProgram(translator,vs,layout,bgraInputLocations=packedLocations(layout)) {
-  if (!bgraInputLocations.length) return vs.result;
-  const result=translator.specializeShader(vs.result,{bgraInputLocations});
-  if (!result.ok || result.reflection.uniformBytes!==vs.result.reflection.uniformBytes)
-    throw Error(result.error??'invalid D3DCOLOR vertex variant');
+// D9WG appends clip equations after the viewport and computes distances
+// from homogeneous oPos. Existing register offsets must not move.
+export function vertexProgram(translator,vs,layout,bgraInputLocations=packedLocations(layout),clip=false) {
+  if (!clip && !bgraInputLocations.length) return vs.result;
+  const options=bgraInputLocations.length?{bgraInputLocations}:{};
+  if (clip) options.clipPlaneCount=clipPlaneCount;
+  const result=translator.specializeShader(vs.result,options);
+  const bytes=vs.result.reflection.uniformBytes;
+  if (!result.ok || result.reflection.uniformBytes!==bytes+(clip?clipPlaneCount*16:0) ||
+      (clip && result.reflection.clipPlanesOffset!==bytes))
+    throw Error(result.error??'invalid vertex variant');
   return result;
 }
 
@@ -283,12 +294,13 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
       layout.some(({slot},i)=>slot!==streams[i].slot)))
     throw Error('vertex stream layout mismatch');
   const locations=packedLocations(layout);
-  const variant=cache && locations.length?cache.id(vs)+':'+locations.join(','):undefined;
+  const variant=cache && (locations.length || state.clip)?
+    cache.id(vs)+(state.clip?':clip:':':')+locations.join(','):undefined;
   let vertex=variant && cache.vertices.get(variant);
   if (!vertex || vertex.translator!==translator || vertex.source!==vs.result) {
-    const program=vertexProgram(translator,vs,layout,locations);
+    const program=vertexProgram(translator,vs,layout,locations,state.clip);
     const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
-    vertex={source:vs.result,translator,module,entryPoint:program.reflection.entryPoint};
+    vertex={source:vs.result,translator,module,reflection:program.reflection};
   }
   const p=ps.result.reflection;
   const {format,indexSize,cull,mask,blend}=state;
@@ -301,7 +313,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
   const bindings=cache?.layouts.get(key)??bindingLayout(device,p,state);
   const pipeline=await device.createRenderPipelineAsync({
     layout:bindings.layout,multisample:{count:state.sampleCount??1},
-    vertex:{module:vertex.module,entryPoint:vertex.entryPoint,
+    vertex:{module:vertex.module,entryPoint:vertex.reflection.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask,
       blend:blend?{color:component,alpha:component}:undefined}]},
@@ -316,20 +328,20 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
     if (variant) remember(cache.vertices,variant,vertex);
     remember(cache.layouts,key,bindings);
   }
-  return {pipeline,layout,group:bindings.group};
+  return {pipeline,layout,group:bindings.group,vertexReflection:vertex.reflection};
 }
 
 export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false}={}) {
   const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   const links={vertices:new Map(),layouts:new Map(),id};
-  function pixelVariant(translator,ps,alpha,bias,cubeMask=0) {
-    const key=Number(!!alpha)+2*Number(!!bias)+4*cubeMask;
+  function pixelVariant(translator,ps,alpha,bias,cubeMask=0,clip) {
+    const key=Number(!!alpha)+2*Number(!!bias)+4*Number(clip)+8*cubeMask;
     if (!key) return ps;
     if (!variants.has(ps)) variants.set(ps,Object.create(null));
     const cache=variants.get(ps);
     if (!cache[key]) {
-      const result=pixelProgram(translator,ps,alpha,bias,cubeMask);
+      const result=pixelProgram(translator,ps,alpha,bias,cubeMask,clip);
       cache[key]={result,module:device.createShaderModule({code:result.wgsl})};
     }
     return cache[key];
@@ -350,7 +362,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     return a.vertex===vertex && a.pixel===pixel && a.decl===decl && a.stride===stride &&
       a.streamKey===streamKey && a.format===format && a.sampleCount===sampleCount && a.indexSize===packet.indexSize &&
       a.cull===packet.cull && a.mask===packet.mask && a.compare===packet.compare &&
-      a.write===packet.write && a.depth===depth && a.strip===strip &&
+      a.write===packet.write && a.clip===!!packet.clipPlanes && a.depth===depth && a.strip===strip &&
       a.alpha===!!packet.alphaTest && a.bias===!!packet.lodBias && a.cube===(packet.cubeMask??0) &&
       a.src===blend?.src && a.dst===blend?.dst && a.stencil===!!s &&
       (!s || a.fail===s.fail && a.depthFail===s.depthFail && a.pass===s.pass &&
@@ -425,10 +437,9 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     enc=open=undefined;
     used.clear();
   }
-  function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
-    const ref=stage.result.reflection;
+  function uniform(row,binding,ref,bank,w,h,alphaTest,images,planes) {
     const data=row.scratch[binding];
-    pack(row.views[binding],ref,bank,w,h,alphaTest,images);
+    pack(row.views[binding],ref,bank,w,h,alphaTest,images,planes);
     const values=row.views[binding].words,last=previous[binding];
     let i=0;
     if (lengths[binding]===values.length) {
@@ -587,12 +598,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     }
     return key;
   }
-  // Capture row and vs only on insertion. Keeping the callbacks inside
+  // Capture row only on insertion. Keeping the callbacks inside
   // draw requires a closure context even on pipeline cache hits in V8.
-  function finishLink(row,vs,promise) {
-    row.ready=promise.then(({pipeline,group})=>{
+  function finishLink(row,promise) {
+    row.ready=promise.then(({pipeline,group,vertexReflection})=>{
+      row.vertexReflection=vertexReflection;
       row.layout=group;
-      row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+      row.scratch=[new Uint8Array(vertexReflection.uniformBytes),
+        new Uint8Array(row.pixel.result.reflection.uniformBytes)];
       row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
       if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
       row.views=row.scratch.map(packingViews);
@@ -635,14 +648,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       // on insertion, excluding the dynamic stencil reference.
       const fields={vertex,pixel,decl,stride,streamKey,
         format,sampleCount,indexSize,cull,mask,
-        compare,write,depth,strip,
+        compare,write,depth,strip,clip:!!packet.clipPlanes,
         alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
         dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
         pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
-      try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
+      try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask,fields.clip)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
-      finishLink(row,vs,linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
-        {format,sampleCount,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links));
+      finishLink(row,linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
+        {format,sampleCount,indexSize,cull,mask,compare,write,depth,strip,blend,batch,clip:fields.clip,stencil:s,exactStreams:!!streams},links));
       bucket.push(row);
       pipelines.add(row);
       if (pipelines.size>256) {
@@ -673,8 +686,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       lengths.fill(0);
       cursor=uploaded=0;
     }
-    uniform(row,0,vs,constants.vs,width,height);
-    uniform(row,1,row.pixel,constants.ps,width,height,alphaTest,packet.images);
+    uniform(row,0,row.vertexReflection,constants.vs,width,height,undefined,undefined,packet.clipPlanes);
+    uniform(row,1,row.pixel.result.reflection,constants.ps,width,height,alphaTest,packet.images);
     // The last group is the common case. Revisit the cache only if one of
     // the views (including mip range) or sampler descriptors changed.
     const entries=row.entries;

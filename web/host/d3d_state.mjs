@@ -30,6 +30,7 @@ const validTransform=k=>k===2 || k===3 || (k>=16 && k<=23) || (k>=256 && k<=511)
 
 export function deviceState(com,width,height) {
   const transforms=new Map();
+  const clipPlanes=new Float32Array(6*4);
   // D3DMATERIAL9 in SDK order, with immediate ownership of all 17 floats.
   const state=defaults(),{material}=state;
   // Keep the sparse map for validating keys and producing snapshots.
@@ -73,6 +74,18 @@ export function deviceState(com,width,height) {
     slot.bias=bias;
     slot.valid=true;
     return slot;
+  }
+  // Draw packets retain the active equations even if the guest edits
+  // a plane or the enable mask before the batch reaches the GPU.
+  let activePlanes,activeMask;
+  function drawClipPlanes() {
+    const mask=renderWords[152];
+    if (!mask || !renderWords[136]) return;
+    if (activePlanes && mask===activeMask) return activePlanes;
+    activeMask=mask;
+    activePlanes=clipPlanes.slice();
+    for (let i=0;i<6;i++) if (!(mask&(1<<i))) activePlanes.fill(0,4*i,4*i+4);
+    return activePlanes;
   }
   const materialBytes=new Uint8Array(material.buffer);
   let viewport=[0,0,width,height,0,one],scissor=[0,0,width,height];
@@ -168,6 +181,12 @@ export function deviceState(com,width,height) {
       case 'SetTransform': return matrix(a,b,frame,false);
       case 'MultiplyTransform': return matrix(a,b,frame,true);
       case 'GetTransform': return invalid;
+      case 'SetClipPlane':
+        if (!Number.isInteger(a) || a<0 || a>=6 || !com.span(b,16,frame)) return invalid;
+        activePlanes=undefined;
+        for (let i=0;i<4;i++) clipPlanes[4*a+i]=com.view.getFloat32(b+4*i,true);
+        return 0;
+      case 'GetClipPlane': return invalid; // pure-device profile
       case 'SetLight': return light(a,b,undefined,frame);
       case 'LightEnable': return light(a,undefined,b,frame);
       case 'GetLight': case 'GetLightEnable': return invalid;
@@ -233,6 +252,7 @@ export function deviceState(com,width,height) {
   // Only the synchronous draw decoder reads these live tables. Nothing in
   // the submitted packet may retain them across another guest call.
   return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
+    drawClipPlanes,
     drawViewport:()=>[viewport[0],viewport[1],viewport[2],viewport[3],minDepth,maxDepth],
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({

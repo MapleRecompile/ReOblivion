@@ -137,7 +137,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         reference:render[57]&255,readMask:render[58]&255,writeMask:render[59]&255};
     }
     if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
-        render[28] || render[152] || render[175] || render[194] || render[195] || render[206])
+        render[28] || (render[152]&~63) || render[175] || render[194] || render[195] || render[206])
       return unsupported('programmable render state');
     const samplers=program.ps.result.reflection.samplers,images=new Array(samplers.length);
     let lodBias=false,cubeMask=0;
@@ -188,7 +188,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     const viewport=state.drawViewport();
     const {vs,ps,elements,constants}=program;
     return target.drawProgrammable({vs,ps,elements,constants,images,lodBias,cubeMask,alphaTest,blend,strip,streams,vertices:vb.gpu,indices:ib.gpu,color,
-      offset,stride,start,base,primitives,indexSize,viewport,
+      offset,stride,start,base,primitives,indexSize,viewport,clipPlanes:render[152]?state.drawClipPlanes():undefined,
       scissor:state.drawScissor(),cull:render[22],compare:!zEnable && stencil?8:render[23],
       stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render[14],
       mask:render[168]&(color?.opaque?7:15)});

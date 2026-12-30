@@ -78,6 +78,13 @@ test('reuses only the current camera and drops cached draws before a resource mu
   assert.equal(frame(14),false);
 });
 
+test('a mesh with guest clip planes always uses live state',()=>{
+  const {frame,packet}=fixture();
+  frame(1);
+  packet.clipPlanes=new Float32Array(24);
+  for (let i=2;i<7;i++) assert.equal(frame(i),false);
+});
+
 test('a mesh producing two draw calls never takes the single draw shortcut',()=>{
   const {frame,calls}=fixture();
   for (let i=0;i<6;i++) assert.equal(frame(i,true),false);
