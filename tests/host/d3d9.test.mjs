@@ -218,8 +218,8 @@ function textureFixture(profile) {
   return {...f,texture,uploads,destroyed:()=>destroyed};
 }
 
-test('frequent device updates preserve lost-device precedence and sampler validation',()=>{
-  const {dev,target,get,put,call}=textureFixture();
+test('frequent device updates preserve lost-device precedence and state validation',()=>{
+  const {dev,target,get,put,call,graphics}=textureFixture();
   const src=p+65,dst=out+25,lost=0x88760868;
   for (const setter of [94,109]) {
     put(src,0x7f800000+setter);
@@ -235,6 +235,14 @@ test('frequent device updates preserve lost-device precedence and sampler valida
   assert.equal(dev(65,16,42),lost);
   assert.equal(dev(69,0,5,2),0);
   assert.equal(dev(69,16,5,2),invalid);
+  assert.equal(dev(57,22,1),0);
+  assert.equal(dev(57,0,1),invalid);
+  assert.equal(dev(67,7,2,3),0);
+  assert.equal(dev(67,8,2,3),invalid);
+  assert.equal(graphics.stateStats().writes,3);
+  const snapshot=graphics.drawSnapshot();
+  assert.equal(snapshot.render.get(22),1);
+  assert.equal(snapshot.stage.get(7*64+2),3);
   target.lost=()=>false;
   assert.equal(dev(65,16,42),invalid);
   for (const setter of [94,109]) {

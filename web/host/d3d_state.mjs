@@ -145,6 +145,26 @@ export function deviceState(com,width,height) {
   }
   function call(op,a,b,c,frame) {
     switch (op) {
+      case 'SetSamplerState': {
+        if (!Number.isInteger(a) || a<0 || a>=samplerCount || !Number.isInteger(b) || b<1 || b>lastSamplerKey) return invalid;
+        const key=a*16+b;
+        writes++;
+        if (samplerWords[key]!==c) {
+          samplerWords[key]=c;
+          drawSamplers[a].valid=false;
+          changes++;
+        }
+        return 0;
+      }
+      case 'SetRenderState':
+        // D3DRS_DEBUGMONITORTOKEN is an event, not a pipeline property.
+        if (a===165) {
+          debugTokens++;
+          if (b===0 || b===1) debugMonitor=b===0;
+          return 0;
+        }
+        return set(state.render,a,b);
+      case 'SetTextureStageState': return a>=8 || b>=64?invalid:set(state.stage,a*64+b,c);
       case 'SetTransform': return matrix(a,b,frame,false);
       case 'MultiplyTransform': return matrix(a,b,frame,true);
       case 'GetTransform': return invalid;
@@ -172,26 +192,6 @@ export function deviceState(com,width,height) {
         if (!com.span(a,16,frame)) return invalid;
         scissor.forEach((v,i)=>com.put(a+4*i,v));
         return 0;
-      case 'SetRenderState':
-        // D3DRS_DEBUGMONITORTOKEN is an event, not a pipeline property.
-        if (a===165) {
-          debugTokens++;
-          if (b===0 || b===1) debugMonitor=b===0;
-          return 0;
-        }
-        return set(state.render,a,b);
-      case 'SetTextureStageState': return a>=8 || b>=64?invalid:set(state.stage,a*64+b,c);
-      case 'SetSamplerState': {
-        if (!Number.isInteger(a) || a<0 || a>=samplerCount || !Number.isInteger(b) || b<1 || b>lastSamplerKey) return invalid;
-        const key=a*16+b;
-        writes++;
-        if (samplerWords[key]!==c) {
-          samplerWords[key]=c;
-          drawSamplers[a].valid=false;
-          changes++;
-        }
-        return 0;
-      }
       // The only supported creation flags include D3DCREATE_PUREDEVICE.
       case 'GetRenderState': case 'GetTextureStageState': case 'GetSamplerState': return invalid;
     }

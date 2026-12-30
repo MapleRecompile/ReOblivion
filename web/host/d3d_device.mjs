@@ -183,7 +183,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     }
     function run(method,args,t,frame) {
       // indexedDraw already unpacks the complete six-word draw frame.
-      // Sampler state remains writable even while the display is lost.
+      // State writes remain valid even while the display is lost.
       switch (method) {
         case 'SetVertexShaderConstantF':
         case 'SetPixelShaderConstantF':
@@ -191,6 +191,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'SetTexture':
           return target.lost()?lost:textures.bind(args[0],args[1]);
         case 'SetSamplerState':
+        case 'SetRenderState':
+        case 'SetTextureStageState':
           return state.call(method,args[0],args[1],args[2],frame);
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
