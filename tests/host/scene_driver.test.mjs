@@ -19,7 +19,7 @@ function fixture(stops,active=true) {
   }};
   const driver=sceneDriver(w,()=>handler);
   assert.equal(driver.memory,w.memory);
-  return {runs,pcs,run:driver.run};
+  return {runs,pcs,handler,run:driver.run};
 }
 
 test('short scene calls stop at the first import, fault or unrecognized guest address',()=>{
@@ -62,4 +62,26 @@ test('only opening cell gameplay uses the grouped engine, including its continua
   assert.equal(driver.run(65536),2);
   assert.deepEqual(calls,[['regular',65536],['regular',1],
     ['scene',65536],['scene',1024],['scene',65536],['regular',65536]]);
+});
+
+test('only a recognized allocator entry may resume across an import',()=>{
+  const {run,handler,runs}=fixture([[2,0xc00160],[2,0xc00160],[2,0xc00180]]);
+  let calls=0;
+  handler.allocate=cpu=>{
+    assert.equal(cpu[8],0xc00160);
+    return ++calls===1;
+  };
+  assert.equal(run(65536),2);
+  assert.equal(run(65536),2);
+  assert.deepEqual([calls,...runs],[2,65536,1024,65536]);
+});
+
+test('a temporary reference can resume at increment only, with ordinary releases still reported',()=>{
+  const {run,handler,runs}=fixture([[2,0xc00190],[2,0xc001a0]]);
+  handler.temporary=cpu=>{
+    assert.equal(cpu[8],0xc00190);
+    return true;
+  };
+  assert.equal(run(65536),2);
+  assert.deepEqual(runs,[65536,1024]);
 });

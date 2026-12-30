@@ -147,3 +147,26 @@ test('only detached bodies with the completed blend skip the secondary collision
     put(p,saved);
   }
 });
+
+test('upward propagation reads live child spheres and commits only a complete fold',()=>{
+  const mem=new Uint32Array(0xc00000/4),f=new Float32Array(mem.buffer);
+  const get=p=>mem[p/4],put=(p,v)=>mem[p/4]=v;
+  const valid=(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength;
+  const {fold}=prisonBounds({mem,get,valid});
+  put(obj,0xa3af90);put(obj+0x204,data);put(obj+0x208,4<<16);
+  mem.set([skin,0,root,bones],data/4);
+  f.set([1,2,3,2],skin/4+66);f.set([7,2,3,2],bones/4+66);
+  const sphere=()=>Array.from(f.slice(obj/4+66,obj/4+70));
+  assert.ok(fold(obj));
+  assert.deepEqual(sphere(),[4,2,3,5]);
+  f[skin/4+66]=4;
+  put(data+12,1);
+  assert.equal(fold(obj),false);
+  assert.deepEqual(sphere(),[4,2,3,5]);
+  put(data+12,bones);
+  assert.ok(fold(obj));
+  assert.deepEqual(sphere(),[5.5,2,3,3.5]);
+  put(obj+0x208,0);
+  assert.ok(fold(obj));
+  assert.deepEqual(sphere(),[5.5,2,3,0]);
+});

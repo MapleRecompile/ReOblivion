@@ -30,7 +30,7 @@ function fixture(retainVertices) {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,260:16,263:16,374:112,375:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,235:64,236:64,260:16,263:16,374:112,375:112})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -987,5 +987,73 @@ for (const pass of [232,234]) test(`pass ${pass} transforms a live empty second 
       const actual=new Float32Array(packets.at(-1).constants.vs.F.buffer);
       assert.deepEqual([...actual.slice(68,72)],[9,8,7,Math.fround(0.001)]);
     }
+  }
+});
+
+test('extra skin lights follow both moving lamps and publish current colors to later passes',()=>{
+  for (const pass of [235,236]) {
+    const {scene,rt,write,draw,packet,packets}=fixture();
+    const instance=0x31000,info=0x32000,root=0x33000,lamp=0x34000,other=light+1024;
+    const f=new Float32Array(rt.guest.buffer);
+    write(b+0x20c,instance);
+    write(instance,0xa2499c);write(instance+8,info);write(instance+16,root);
+    write(instance+36,3);write(instance+40,0x35000);
+    for (const p of [info+12,root+332,b+332]) f.set([1,0,0,0,1,0,0,0,1,0,0,0,1],p/4);
+    for (const j of [0,1]) {
+      write(light+1024*j+0x100,lamp+1024*j);write(lamp+1024*j,0x9fef54);
+    }
+    const second=pass===236 && {...packet,vertices:{buffer:{}},indices:{buffer:{}},constants:structuredClone(packet.constants)};
+    const parts=second?[packet,second]:[packet];
+    for (let i=1;i<=6;i++) {
+      scene.present();
+      packet.vs.result.reflection.floatRegionBytes=304;
+      const ps=packet.constants.ps.F;
+      ps.fill(0);ps[48]=i;ps[64]=i+1;
+      if (i!==6) draw(a,96,[1,light,other]);
+      packet.vs.result.reflection.floatRegionBytes=4096;
+      for (const [j,p] of parts.entries()) {
+        p.constants.vs.F.fill(0);p.constants.vs.F[672]=i+10+j;
+        p.constants.ps.F.fill(0);
+      }
+      draw(b,105,[1,2,3],second);
+      for (const j of [0,1]) {
+        const k=lamp/4+j*256;
+        f[k+92]=i+j;f[k+167]=20+i+j;
+        for (const p of parts) {
+          const values=new Float32Array(p.constants.vs.F.buffer);
+          p.constants.vs.F[672]=0;
+          if (i<=3) {
+            values[64+j*4]=i+j;values[67+j*4]=20+i+j;
+            p.constants.ps.F[32+j*16]=i+j;
+          }
+        }
+      }
+      const hit=i>=4 && i<6;
+      assert.equal(draw(b,pass,[light,other],second),hit);
+      if (!hit && i===6) break;
+      if (hit) for (const [j,p] of packets.slice(-parts.length).entries()) {
+        const v=new Float32Array(p.constants.vs.F.buffer);
+        assert.deepEqual([v[64],v[67],v[68],v[71],p.constants.vs.F[672]],[i,20+i,i+1,21+i,10+i+j]);
+        assert.deepEqual([p.constants.ps.F[32],p.constants.ps.F[48]],[i,i+1]);
+      }
+      assert.equal(draw(b,294,[light],second),hit);
+      if (hit) assert.equal(packets.at(-1).constants.ps.F[32],i);
+    }
+    assert.equal(scene.stats().extraLights,2);
+  }
+});
+
+test('transform buckets still distinguish scales and find an earlier match after a collision',()=>{
+  const {scene,write,draw,packet,packets}=fixture();
+  write(c+0x14c+48,0x40000000);
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    packet.constants.vs.F[0]=i;
+    draw(a,98,[1,2,light]);
+    packet.constants.vs.F[0]=50;
+    draw(c,98,[1,3,4]);
+    packet.constants.vs.F[0]=0;
+    assert.equal(draw(b,293,[light]),i>=4);
+    if (i>=4) assert.equal(packets.at(-1).constants.vs.F[0],i);
   }
 });

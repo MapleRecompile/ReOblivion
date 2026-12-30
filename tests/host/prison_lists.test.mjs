@@ -27,7 +27,7 @@ test('unlinked pass nodes are cleared and returned in LIFO order, leaving the co
   resume(cpu,false);
   assert.deepEqual([cpu[8],cpu[4],cpu[0],get(free)],[0x856308,sp+4,node,head]);
   assert.deepEqual([...mem.slice(node/4,node/4+3)],[0,0,0]);
-  assert.deepEqual(stats(),{taken:1,dropped:1,cleaned:0});
+  assert.deepEqual(stats(),{taken:1,dropped:1,cleaned:0,lightDrops:0,allocated:0});
 });
 
 test('locked, recursive, unknown or growing pools leave the original call intact',()=>{
@@ -79,5 +79,72 @@ test('a failed heap guard leaves both allocations and the list count for the ori
     resume(cpu,true);
     assert.deepEqual([cpu[8],get(free),stats().cleaned],[0x8881ef,node,0]);
     assert.deepEqual(state(),before);
+  }
+});
+
+function allocationFixture() {
+  const f=fixture(),{cpu,mem,put}=f;
+  cpu.set([9,0xad4980,0,16,sp,0,0xaae940,0,0xc00160]);
+  mem.set([0x401a67,0xad4980,0,0,0,0x401eb1,16,1,0x901675,16],sp/4);
+  put(0xad4984,0xffffffff);put(0xad4a20,pool);
+  put(pool+64,item);put(pool+68,item);put(pool+0x108,pages);
+  put(pool+0x110,4096);put(pool+0x114,2);put(pages,0x12340005);
+  put(item+4,extra);put(extra,item);
+  return f;
+}
+
+test('a renderer allocation unlinks one idle block and preserves the adjacent page count',()=>{
+  const {cpu,allocate,get,stats}=allocationFixture();
+  assert.ok(allocate(cpu));
+  assert.deepEqual([...cpu],[0,0xad4980,pages,16,sp+8,0,0xaae940,item,0x401a9e]);
+  assert.deepEqual([get(pool+68),get(extra),get(pool+0x114),get(pages),stats().allocated],
+    [extra,0,1,0x12340006,1]);
+});
+
+test('other callers, busy locks and unavailable heap blocks still enter the real critical section',()=>{
+  for (const [addr,value] of [[sp,0],[sp+32,0x637377],[sp+36,24],[0xad4984,0],[0xad498c,1],
+      [0x9eb074,0],[pool+68,0],[pool+0x114,0],[extra,0],[item+4,item],[pages,0xffff]]) {
+    const {cpu,get,put,allocate}=allocationFixture();
+    put(addr,value);
+    const state=()=>[...cpu,get(pool+68),get(extra),get(pool+0x114),get(pages)];
+    const before=state();
+    assert.equal(allocate(cpu),false);
+    assert.deepEqual(state(),before);
+  }
+});
+
+const owner=0x16000,obj=0x17000,link=0x18000,shader=list-0x200,objects=owner+0xe4;
+function removalFixture(ret) {
+  const f=fixture(),{cpu,mem,put}=f;
+  cpu[5]=owner;cpu[6]=list;cpu[7]=owner;put(sp+32,0x1a000);
+  put(list,0xa5a69c);put(node+8,owner);put(shader+0x188,1);
+  put(0xa58da0,0x86a430);put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);
+  put(obj+4,2);mem.set([0xa58d98,link,link+24,3],objects/4);
+  mem.set([link+12,0,1,link+24,link,obj,0,link+12,2],link/4);
+  put(sp,0x6d2912);put(sp+16,0x5b2ce7);put(sp+20,sp+44);put(sp+36,obj);put(sp+40,0x880753);
+  put(sp+48,shader);put(sp+52,0x86b9ff);put(sp+56,owner);put(sp+80,0x98edf8);
+  put(sp+84,0xffffffff);put(sp+88,ret);put(sp+92,obj);
+  return f;
+}
+
+test('detaching a light also unlinks its middle mesh node and releases one reference',()=>{
+  for (const ret of [0x86413d,0x864115,0x86bab3]) {
+    const {cpu,get,resume,stats}=removalFixture(ret);
+    resume(cpu,true);
+    assert.equal(cpu[5],0x1a000);
+    assert.deepEqual([cpu[8],cpu[4],get(sp+72),get(obj+4),stats().lightDrops],[0x86ba76,sp+60,obj,1,1]);
+    assert.deepEqual([get(list+12),get(shader+0x188),get(objects+12),get(link),get(link+28)],
+      [0,0,2,link+24,link]);
+    assert.deepEqual([get(free),get(link+12),get(node)],[link+12,node,head]);
+  }
+});
+
+test('a possible destructor or broken mesh chain leaves the second removal to the game',()=>{
+  for (const [p,v] of [[sp+88,1],[obj+4,1],[link+28,0],[objects,1],[0x9eb078,0]]) {
+    const {cpu,put,get,resume}=removalFixture(0x86413d);
+    put(p,v);
+    resume(cpu,true);
+    assert.deepEqual([cpu[8],cpu[4],get(free),get(objects+12),get(list+12),get(link)],
+      [0x6d2912,sp+8,node,3,1,link+12]);
   }
 });

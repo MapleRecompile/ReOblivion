@@ -175,5 +175,32 @@ export function prisonBounds({mem,get,valid}) {
     remaining=256;
     return eligible(obj,controllers,0) && descend(obj);
   }
-  return {shape,world,children};
+  // 0x7006e0 propagates changed bounds to the root. 0x700b60
+  // only folds existing child spheres. Commit after the last child
+  // and let the original caller select the next parent method.
+  let folded=0;
+  function fold(obj) {
+    if (!valid(obj,0x20c) || get(obj)!==0xa3af90 || get(0xa60f94)) return false;
+    const count=get(obj+0x208)>>>16,children=get(obj+0x204);
+    if (count>256 || (count && !valid(children,count*4))) return false;
+    sphere[3]=0;
+    for (let i=0;i<count;i++) {
+      const child=get(children+4*i);
+      if (!child) continue;
+      if (!valid(child,0x118) || child===obj) return false;
+      const b=child/4+66;
+      if (f[b+3]===0) continue;
+      if (!(f[b+3]>0) || !Number.isFinite(f[b]+f[b+1]+f[b+2]+f[b+3])) return false;
+      if (!sphere[3]) for (let j=0;j<4;j++) sphere[j]=f[b+j];
+      else merge(sphere,0,f,b,f[0xad0e74/4]);
+    }
+    if (!sphere[3]) f[obj/4+69]=0;
+    else {
+      if (!Number.isFinite(sphere[0]+sphere[1]+sphere[2]+sphere[3])) return false;
+      f.set(sphere,obj/4+66);
+    }
+    folded++;
+    return true;
+  }
+  return {shape,world,children,fold,folded:()=>folded};
 }

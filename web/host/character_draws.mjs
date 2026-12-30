@@ -17,8 +17,9 @@ const supportMarker=0x400180,lightMarker=0x400184;
 const cullMarker=0x400188,stateMarker=0x40018c;
 const sortMarker=0x400190,materialMarker=0x400198;
 const textureMarker=0x40019c,constantMarker=0x4001a0;
-const actorMarker=0x4001a4;
+const actorMarker=0x4001a4,foldMarker=0x4001a8;
 const prisonSlots=[
+  [0xa3af90+0x78,0x700b60,foldMarker],
   [0xa2c51c+0x1f0,0x5d6850,actorMarker],
   [0xa2d9ac+0x1f0,0x5d6850,actorMarker],
   [0xa386c0,0x6dfae0,textureMarker],
@@ -252,6 +253,12 @@ export function characterDraws(w,rt,target) {
           cpu[8]=get(sp);
           cpu[4]=sp+4;
         }
+      } else if (stop.pc===foldMarker) {
+        cpu[8]=0x700b60;
+        if (valid(sp,4) && get(sp)===0x7006ec && bounds.fold(cpu[1])) {
+          cpu[8]=0x7006ec;
+          cpu[4]=sp+4;
+        }
       } else if (stop.pc===worldMarker) {
         cpu[8]=0x706ab0;
         if (!valid(sp,4)) return true;
@@ -368,5 +375,10 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
-  return {present,resume,active:()=>owner===prison,stats:()=>({...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits(),actorScans:queries.skipped()})};
+  function stats() {
+    return {...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits(),
+      actorScans:queries.skipped(),lightInserts:queries.inserted(),temporaries:queries.temporaries(),
+      moved:queries.moved(),folded:bounds.folded()};
+  }
+  return {present,resume,allocate:lists.allocate,temporary:queries.temporary,active:()=>owner===prison,stats};
 }

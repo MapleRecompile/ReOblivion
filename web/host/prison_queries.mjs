@@ -1,4 +1,6 @@
-// Opening-cell hot loops. Both queries read the current guest inputs,
+import {takeMarker} from './prison_lists.mjs';
+
+// Opening-cell hot loops. Queries read the current guest inputs,
 // including moving bodies and the plane mask inherited from the parent.
 export function prisonQueries({mem,get,valid}) {
   const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length),round=Math.fround;
@@ -86,6 +88,9 @@ export function prisonQueries({mem,get,valid}) {
         get(sp+72)!==obj || get(sp+76)!==cpu[1] || get(cpu[1]+4)<=1 ||
         get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0 ||
         get(0x9fef58)!==0x400184) return;
+    skipLights(cpu,start);
+  }
+  function skipLights(cpu,start) {
     let link=cpu[5];
     for (let i=0;i<64 && valid(link,12);i++) {
       const owner=get(link+8),next=get(link);
@@ -100,6 +105,43 @@ export function prisonQueries({mem,get,valid}) {
       } else if (point(node,start)!==0) break;
       cpu[5]=link=next;
     }
+  }
+  // A visible geometry leaf calls 0x86a870 directly when +8 returns
+  // null and +16 returns this. In 0x8641f0 a mesh after the cursor is
+  // moved immediately before it. Leave re-sorting and new links to the
+  // material method, and always return through the parent's mask restore.
+  let moved=0;
+  function moveVisible(owner,obj) {
+    const vt=get(obj);
+    if ((vt!==0xa3e100 && vt!==0xa3e830) || !valid(obj,0x214) ||
+        get(vt+8)!==0x818730 || get(vt+16)!==0x4cd130 ||
+        !(get(owner+0xf4)&255) || get(owner+0xe4)!==0xa58d98 ||
+        get(0xa59734)!==0x400198 || get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0) return false;
+    const property=materialProperty(obj);
+    if (!property || !standardShader(get(property+24))) return false;
+    const list=owner+0xe4,cursor=get(owner+0x144),count=get(list+12);
+    if (!valid(cursor,12) || !count || count>1024 || get(cursor+8)===obj) return false;
+    const before=get(cursor+4);
+    if (before ? !valid(before,12) || get(before)!==cursor : get(list+4)!==cursor) return false;
+    let prev=cursor,link=get(cursor);
+    for (let i=1;i<count && i<128 && link;i++) {
+      if (!valid(link,12) || get(link+4)!==prev || link===cursor || link===before) return false;
+      const next=get(link);
+      if (get(link+8)===obj) {
+        if (next ? !valid(next,12) || get(next+4)!==link || next===cursor : get(list+8)!==link) return false;
+        mem[prev/4]=next;
+        mem[next?next/4+1:list/4+2]=prev;
+        mem[link/4]=cursor;
+        mem[link/4+1]=before;
+        mem[before?before/4:list/4+1]=link;
+        mem[cursor/4+1]=link;
+        moved++;
+        return true;
+      }
+      prev=link;
+      link=next;
+    }
+    return false;
   }
   // At the type query, 0x868150 has saved ESI and EBX. Its two
   // callers consume only AL. Keep their cleanup and refcounts intact.
@@ -122,22 +164,26 @@ export function prisonQueries({mem,get,valid}) {
     cpu[3]=get(sp+8);
     cpu[4]=sp+40;
     cpu[8]=ret;
+    if (inside && ret===0x86aabd && cpu[7]===obj && cpu[3]===mask &&
+        valid(sp,60) && get(sp+52)===0x86ab76 && get(sp+56)===obj &&
+        moveVisible(owner,obj)) cpu[8]=0x86abac;
     return true;
   }
   // NiCullingProcess::Process (0x7088c0) orders the camera dot
   // product Z,X,Y. Unlike the light test, a tangent rejects the
   // object immediately and the parent mask survives the call.
-  function outside(owner,obj,mask) {
+  function cameraMask(owner,obj,mask) {
     const at=obj/4+66,x=f[at],y=f[at+1],z=f[at+2],r=f[at+3];
-    if (!(r>=0) || !Number.isFinite(x+y+z+r)) return false;
+    if (!(r>=0) || !Number.isFinite(x+y+z+r)) return -2;
     for (let i=0;i<6;i++) {
       if (!(mask&(1<<i))) continue;
       const k=owner/4+11+4*i;
       const d=z*f[k+2]+x*f[k]+y*f[k+1]-f[k+3];
-      if (!Number.isFinite(d)) return false;
-      if (d<=-r) return true;
+      if (!Number.isFinite(d)) return -2;
+      if (d<=-r) return -1;
+      if (d>=r) mask&=~(1<<i);
     }
-    return false;
+    return mask;
   }
   // 0x701370 walks the children. Advance ESI across empty, hidden
   // or rejected siblings only. Stop before any OnVisible callback.
@@ -148,15 +194,181 @@ export function prisonQueries({mem,get,valid}) {
     const obj=get(sp+4),mask=get(owner+0x8c),list=get(parent+0x204),count=get(parent+0x208)>>>16;
     let i=cpu[6];
     if (!mask || mask>63 || i>=count || count>1024 || !valid(list,count*4) ||
-        get(list+4*i)!==obj || !valid(obj,0x118) || !outside(owner,obj,mask)) return false;
+        get(list+4*i)!==obj || !valid(obj,0x118)) return false;
+    const remaining=cameraMask(owner,obj,mask);
+    if (remaining===-2) return false;
+    if (remaining>=0) {
+      // Recreate 0x7088c0's four pushes and resume at its virtual
+      // OnVisible call. The guest restores the parent mask on return.
+      if (cpu[2]!==0xa3b66c || !valid(sp-16,16)) return false;
+      mem[sp/4-1]=cpu[5];
+      mem[sp/4-2]=i;
+      mem[sp/4-3]=owner;
+      mem[sp/4-4]=parent;
+      mem[owner/4+35]=remaining;
+      cpu[1]=6;
+      cpu[3]=obj;
+      cpu[4]=sp-16;
+      cpu[5]=mask;
+      cpu[6]=owner;
+      cpu[7]=owner+0x90;
+      cpu[8]=0x708964;
+      return true;
+    }
     while (i+1<count) {
       const next=get(list+4*(i+1));
-      if (next && (!valid(next,0x118) || (!(get(next+0x100)&1) && !outside(owner,next,mask)))) break;
+      if (next && (!valid(next,0x118) || (!(get(next+0x100)&1) && cameraMask(owner,next,mask)!==-1))) break;
       i++;
     }
     cpu[6]=i;
     cpu[8]=0x701383;
     cpu[4]=sp+8;
+    return true;
+  }
+  // The light loop would take one reference, test the sphere and
+  // release the reference immediately before branching on BL.
+  function testLight(cpu,frame,owner,node) {
+    if (get(frame+20)!==0x98e848 || get(frame+24)!==0xffffffff ||
+        get(frame-16)!==owner || !valid(owner,0x1b4) || !valid(node,0x2a0) ||
+        get(node)!==0x9fef54 || get(0x9fef58)!==0x400184) return false;
+    const obj=get(frame+32),at=obj/4+66;
+    if (!valid(obj,0x118) || !(f[at+3]>0) || !Number.isFinite(f[at+3])) return false;
+    const inside=get(owner+0x14c)?planes(owner,at,get(owner+0x1b0),true):point(node,at);
+    if (inside<0) return false;
+    if (!inside) skipLights(cpu,at);
+    cpu[0]=get(node+4);
+    cpu[3]=(cpu[3]&0xffffff00)|inside;
+    cpu[4]=frame;
+    cpu[6]=owner;
+    cpu[7]=node;
+    cpu[8]=0x864b25;
+    temporaries++;
+    return true;
+  }
+  // 0x405060 / 0x405670 return a temporary smart pointer. Only
+  // consume a pair if the caller releases it without any callback.
+  // These sites have already stored the pointer in a caller local.
+  let temporaries=0;
+  function temporary(cpu) {
+    const sp=cpu[4],frame=sp+24;
+    if (!valid(sp,68)) return false;
+    const ret=get(sp),site=get(sp+16);
+    if ((ret!==0x405084 && ret!==0x405694) || get(sp+12) ||
+        get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0) return false;
+    const owner=cpu[1],out=cpu[6],offset=ret===0x405084?0x200:0x100;
+    if (!valid(owner,offset+4) || !valid(out,4) || out!==get(sp+20)) return false;
+    const value=get(owner+offset);
+    if (!valid(value,8) || value+4!==get(sp+4) || get(out)!==value ||
+        !get(value+4) || get(value+4)>=0x7fffffff) return false;
+    if (ret===0x405084) {
+      if (owner!==cpu[5]) return false;
+      if (site===0x85cbb1 && out===frame+40) {
+        cpu[6]=cpu[7]=value;
+        cpu[8]=0x85cbd7;
+      } else if (site===0x87c4f9 && out===frame+24) {
+        cpu[6]=get(sp+8);
+        cpu[3]=cpu[7]=mem[frame/4+4]=value;
+        cpu[8]=0x87c523;
+      } else return false;
+      cpu[1]=0;
+    } else if (site===0x864ae0 && out===frame+36) {
+      return testLight(cpu,frame,owner,value);
+    } else if (site===0x87f93f && owner===cpu[7] && out===frame+16) {
+      cpu[1]=0;
+      cpu[3]=cpu[6]=value;
+      cpu[8]=0x87f965;
+    } else {
+      // The four light iterators repeat the visibility test on the
+      // selected light. Hidden lights continue at the original loop.
+      if (owner!==cpu[7] || out!==frame+20 || get(frame+16) ||
+          !valid(owner,0x11c) || (get(owner+0x118)&65535)===255 || !valid(value,0x104)) return false;
+      let loop,end,filter=false;
+      switch (site) {
+        case 0x87f388: loop=0x87f3da; end=0x87f444; break;
+        case 0x87f3fd: end=0x87f444; break;
+        case 0x87f4b8: loop=0x87f513; end=0x87f586; filter=true; break;
+        case 0x87f536: end=0x87f586; filter=true; break;
+        case 0x87f5ef: loop=0x87f641; end=0x87f6ab; break;
+        case 0x87f664: end=0x87f6ab; break;
+        case 0x87f70f: loop=0x87f76a; end=0x87f7dd; filter=true; break;
+        case 0x87f78d: end=0x87f7dd; filter=true; break;
+        default: return false;
+      }
+      const hidden=(get(value+0x100)&1) || (filter && (get(owner+0xf4)&255)===1);
+      const again=loop && hidden;
+      cpu[1]=value+4;
+      cpu[2]=again?1:2;
+      cpu[3]=(cpu[3]&0xffffff00)|Number(hidden);
+      cpu[6]=value;
+      if (!again) mem[frame/4+4]=2;
+      cpu[8]=again?loop:end;
+    }
+    cpu[0]=get(value+4);
+    cpu[4]=frame;
+    temporaries++;
+    return true;
+  }
+  // 0x87ee60 ranks point lights by distance from the sphere's
+  // surface divided by the light radius. Round before comparing.
+  function rank(light,at) {
+    if (!valid(light,0x104)) return NaN;
+    const node=get(light+0x100);
+    if (!valid(node,0x2a0) || !get(node+4) || get(node+4)>=0x7fffffff) return NaN;
+    const k=node/4+92,r=f[node/4+167];
+    const x=f[k]-f[at],y=f[k+1]-f[at+1],z=f[k+2]-f[at+2];
+    return r>0 ? round((Math.sqrt(z*z+y*y+x*x)-f[at+3])/r) : NaN;
+  }
+  let inserted=0;
+  // 0x8802e0 inserts the light in the shader's ordered list, then
+  // 0x86a3a0 prepends the mesh to the light's list with one strong
+  // reference. Preflight both allocations before changing either list.
+  function insertLight(shader,owner,obj) {
+    const lights=shader+0x200,objects=owner+0xe4,free=0xad7ef0;
+    if (get(lights)!==0xa5a69c || get(objects)!==0xa58d98 ||
+        get(0xa5a6a0)!==takeMarker || get(0xa58d9c)!==takeMarker ||
+        get(0xad7f04)!==0xffffffff || get(0xad7f08) || get(0xad7f0c) ||
+        get(0xad7f78) || get(0xad7f7c) || get(0x9eb06c)!==0xc00160 ||
+        get(0x9eb074)!==0xc00180 || get(0x9eb0d0)!==0xc002f0 ||
+        !get(obj+4) || get(obj+4)>=0x7ffffffe) return false;
+    const head=get(objects+4),n=get(objects+12),count=get(lights+12);
+    if (n>=1024 || count>16 || (n ? !valid(head,12) || get(head+4) || !valid(get(objects+8),12)
+        : head || get(objects+8))) return false;
+    const a=get(free),b=get(a),next=get(b);
+    if (!valid(a,12) || !valid(b,12) || a===b || a===next || b===next ||
+        (next && !valid(next,12)) || a===head || b===head) return false;
+    const at=obj/4+66,score=rank(owner,at);
+    if (!Number.isFinite(score)) return false;
+    let link=get(lights+4),previous=0,before=0;
+    for (let i=0;i<count;i++) {
+      if (!valid(link,12) || link===a || link===b || get(link+4)!==previous) return false;
+      const other=get(link+8);
+      if (!other || other===owner) return false;
+      if (!before) {
+        const value=rank(other,at);
+        if (!Number.isFinite(value)) return false;
+        if (score<value) before=link;
+      }
+      previous=link;
+      link=get(link);
+    }
+    if (link || previous!==get(lights+8)) return false;
+    const after=before?get(before+4):previous;
+    mem[free/4]=next;
+    mem[a/4]=before;
+    mem[a/4+1]=after;
+    mem[a/4+2]=owner;
+    mem[after?after/4:lights/4+1]=a;
+    mem[before?before/4+1:lights/4+2]=a;
+    mem[lights/4+3]=count+1;
+    mem[shader/4+98]=0;
+    mem[b/4]=head;
+    mem[b/4+1]=0;
+    mem[b/4+2]=obj;
+    mem[head?head/4+1:objects/4+2]=b;
+    mem[objects/4+1]=b;
+    mem[objects/4+3]=n+1;
+    mem[obj/4+1]++;
+    inserted++;
     return true;
   }
   // 0x86a870 checks the same material hierarchy twice, then obtains
@@ -165,28 +377,58 @@ export function prisonQueries({mem,get,valid}) {
   function material(cpu) {
     const sp=cpu[4],mat=cpu[1];
     if (!valid(sp,72) || get(sp)!==0x850796 || get(sp+8)!==0x86a89e ||
-        get(sp+56)!==0x98edf8 || get(sp+64)!==0x86abab ||
+        get(sp+56)!==0x98edf8 || (get(sp+64)!==0x86abab && get(sp+64)!==0x864b35) ||
         !valid(mat,8) || get(mat)!==0xa59730 || cpu[6]!==mat || cpu[3] ||
         get(0x9eb078)!==0xc00190 || get(0x9eb07c)!==0xc001a0) return;
     const obj=get(sp+4);
     if (obj!==get(sp+12) || obj!==get(sp+68) || !valid(obj,0x214) ||
         (get(obj)!==0xa3e100 && get(obj)!==0xa3e830) || get(obj+0x210)!==mat) return;
+    const property=materialProperty(obj);
+    if (!property) return;
+    mem[sp/4+8]=mem[sp/4+17]=property;
+    cpu[6]=obj;
+    cpu[7]=property;
+    cpu[3]=get(property+24);
+    cpu[0]=get(property+4);
+    cpu[4]=sp+16;
+    cpu[8]=0x86a92d;
+    const shader=cpu[3],owner=cpu[5];
+    if (!valid(owner,0x148) || !standardShader(shader)) return;
+    // Type 5 always reaches 0x86a955. Keep existing links on
+    // the guest's move-before path, including its re-sort callback.
+    const cursor=get(owner+0x144);
+    let link=cursor;
+    for (let i=0;i<128 && link;i++) {
+      if (!valid(link,12)) return;
+      if (get(link+8)===obj) {
+        cpu[0]=get(link);
+        cpu[1]=link+8;
+        cpu[2]=link;
+        cpu[7]=cursor;
+        cpu[8]=0x86aa06;
+        return;
+      }
+      link=get(link);
+    }
+    if (!link && !(get(shader+0x180)&0x1000) && insertLight(shader,owner,obj)) {
+      mem[sp/4+17]=obj;
+      cpu[0]=get(obj+4);
+      cpu[8]=0x86a9f1;
+    }
+  }
+  function standardShader(shader) {
+    return valid(shader,0x210) && get(shader)===0xa5a3c0 && get(0xa5a414)===0x7a3c10;
+  }
+  function materialProperty(obj) {
+    const mat=get(obj+0x210);
+    if (!valid(mat,8) || get(mat)!==0xa59730) return;
     const property=get(obj+0x200);
     if (!valid(property,28) || !get(property+4) || get(property+4)>=0x7fffffff) return;
     let first=false,second=false,type=0xb5173c;
     for (let n=0;n<16 && valid(type,8);n++,type=get(type+4)) {
       if (type===0xae7224) first=true;
       if (type===0xae6f24) second=true;
-      if (first && second) {
-        mem[sp/4+8]=mem[sp/4+17]=property;
-        cpu[6]=obj;
-        cpu[7]=property;
-        cpu[3]=get(property+24);
-        cpu[0]=get(property+4);
-        cpu[4]=sp+16;
-        cpu[8]=0x86a92d;
-        return;
-      }
+      if (first && second) return property;
     }
   }
   // 0x65e310 scans the low-process actor list. For actors whose last
@@ -225,5 +467,5 @@ export function prisonQueries({mem,get,valid}) {
       link=get(link+4);
     }
   }
-  return {light,support,cull,material,actors,skipped:()=>skipped};
+  return {light,support,cull,material,actors,temporary,moved:()=>moved,temporaries:()=>temporaries,inserted:()=>inserted,skipped:()=>skipped};
 }

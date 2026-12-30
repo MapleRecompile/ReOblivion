@@ -8,7 +8,7 @@ import {prisonSkin} from './prison_skin.mjs';
 // [light slots, vertex constant bytes, pixel constant bytes]. The
 // 4096-byte vertex bank contains a skinned mesh's bone palette.
 const facePasses=new Set([260,263,266,294,374,375,399,401]);
-const splitPasses=new Set([8,101,105,125,154,263,266,294,375,401]);
+const splitPasses=new Set([8,101,105,125,154,236,263,266,294,375,401]);
 const layouts=new Map([
   [6,[1,272,16]], [7,[1,272,16]], [8,[1,4096,16]],
   [96,[3,304,80]], [98,[3,416,80]], [100,[3,416,80]],
@@ -24,10 +24,10 @@ const layouts=new Map([
 ]);
 
 export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
-  const meshes=new Map(),worlds=[],poses=new Map();
+  const meshes=new Map(),worlds=[],poses=new Map(),buckets=new Uint32Array(512);
   const skin=prisonSkin({get,valid,mem});
   const casters=prisonCasters({get,valid,mem,skin,retain,draw});
-  let skinHits=0,skinShadows=0,maskedShadows=0;
+  let extraLights=0,skinHits=0,skinShadows=0,maskedShadows=0;
   const skinLights=new Map(),skinMaps=new Map(),model=new Float32Array(13);
   const faces=prisonFaces({get,valid,mem,retain});
   let faceLights=0;
@@ -207,7 +207,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     return valid(cell,16) && get(cell+12)===0x1fbb9;
   }
   function clear() {
-    meshes.clear();worlds.length=0;poses.clear();created=frame=used=0;
+    meshes.clear();buckets.fill(0);worlds.length=0;poses.clear();created=frame=used=0;
     casters.reset();
     streams.clear();
     uploads.clear();
@@ -219,7 +219,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     streams.clear();
     uploads.clear();
     skinLights.clear();skinMaps.clear();shadows.clear();colors.clear();color=undefined;
-    poses.clear();used=0;
+    poses.clear();buckets.fill(0);used=0;
   }
   function groupFor(obj,previous) {
     const start=(obj+0x14c)>>>2;
@@ -228,12 +228,18 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       while (j<13 && previous.world[j]===mem[start+j]) j++;
       if (j===13) return previous;
     }
-    outer:for (let i=0;i<used;i++) {
-      const g=worlds[i];
+    // Translation and two rotation entries select candidates only.
+    // The entire transform must still match bit for bit this frame.
+    const key=mem[start]^mem[start+5]^mem[start+9]^mem[start+10]^mem[start+11];
+    const slot=Math.imul(key,0x9e3779b1)>>>23;
+    outer:for (let i=buckets[slot];i;i=worlds[i-1].next) {
+      const g=worlds[i-1];
       for (let j=0;j<13;j++) if (g.world[j]!==mem[start+j]) continue outer;
       return g;
     }
     const g=worlds[used++]??={world:new Uint32Array(13),lights:new Map()};
+    g.next=buckets[slot];
+    buckets[slot]=used;
     g.frame=frame;
     g.transform??=new Float32Array(g.world.buffer);
     for (let j=0;j<13;j++) g.world[j]=mem[start+j];
@@ -576,6 +582,8 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         poses.set(obj,row);
         row.sources??=new Map();
         row.sources.clear();
+      } else if (pass===235 || pass===236) {
+        row.extra=extraSkin(row,true);
       }
     } else {
       const w=g.transform;
@@ -726,6 +734,30 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     faceLights++;
     return true;
   }
+  // Additional lighting uses the same point colors as the rigid pass.
+  // Its c16/c17 positions and unscaled radii belong to this skeleton.
+  // Verify both slots against the game before using a cross-mesh source.
+  function extraSkin(row,verify) {
+    if (!skin.transform(row,model) || !skin.prepare(model)) return false;
+    const ps=row.packet.constants.ps.F;
+    for (let j=0;j<2;j++) {
+      const id=row.lights[j],light=colors.get(id);
+      if (!light?.row.packet || light.row.multi || !valid(id,0x104)) return false;
+      const node=get(id+0x100),at=64+4*j;
+      if (!valid(node,0x2a0) || get(node)!==0x9fef54 ||
+          !skin.position(node/4+92,scratch,0)) return false;
+      scratch[3]=floats[node/4+167];
+      if (!(scratch[3]>0) || !Number.isFinite(scratch[3])) return false;
+      const start=32+16*light.i,rgba=light.row.packet.constants.ps.F.subarray(start,start+16);
+      if (verify) {
+        if (!matches(row.values,at,4) || !equalBytes(rgba,ps.subarray(32+16*j,48+16*j))) return false;
+      } else {
+        row.values.set(scratch.subarray(0,4),at);
+        ps.set(rgba,32+16*j);
+      }
+    }
+    return true;
+  }
   function replay(row) {
     const {pass,group:g,packet:p,obj,skinned}=row;
     const v=p.constants.vs.F,ps=p.constants.ps.F;
@@ -747,7 +779,11 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (skinned) {
       if (pass<232) return skinBase(row);
       const pose=poses.get(obj);
-      if (!pose?.packet || pose.multi || pose===row || pass<260) return false;
+      if (!pose?.packet || pose.multi || pose===row) return false;
+      if (pass<260 && (!row.extra || pose.skin!==row.skin || pose.group!==g ||
+          pose.data!==row.data || pose.draws!==row.draws || pose.packet.primitives!==p.primitives ||
+          pose.packet.vertices.buffer!==p.vertices.buffer || pose.packet.indices.buffer!==p.indices.buffer ||
+          !extraSkin(row,false))) return false;
       if (row.dynamic && (pose.packet.vertices.buffer!==p.vertices.buffer ||
           pose.packet.indices.buffer!==p.indices.buffer || pose.packet.base!==p.base)) return false;
       if (pose.draws===2 || row.second || pose.second) {
@@ -805,7 +841,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       else p.images=src.packet.images;
       p.clipPlanes=src.packet.clipPlanes;
       ps.set(src.packet.constants.ps.F);
-    } else if (row.lights.length) {
+    } else if (row.lights.length && !row.extra) {
       const first=pass<232?1:0;
       if (first) {
         if (g.sun?.packet && !g.sun.multi && g.sun.lights[0]===row.lights[0])
@@ -861,10 +897,15 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       if (draw(q)!==0) row.packet=undefined;
       else partitions++;
     }
+    if (row.extra && row.packet) {
+      const sources=poses.get(obj).sources;
+      for (let j=0;j<2;j++) sources.set(row.lights[j],row.refs[j]);
+      extraLights++;
+    }
     if (pass===375 && row.shadowProject) skinShadows++;
     if (pass===374 && p.images.length===2) maskedShadows++;
     if (row.dynamic) streamHits++;
     return true;
   }
-  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,faceLights,recycled,partitions,skinHits,skinShadows,maskedShadows,...casters.stats()})};
+  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,faceLights,recycled,partitions,extraLights,skinHits,skinShadows,maskedShadows,...casters.stats()})};
 }
