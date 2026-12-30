@@ -58,3 +58,39 @@ class TurnDelays(unittest.TestCase):
         self.assertEqual(after['reload']['music']['underruns'], 0)
         self.assertEqual(measured['gates'], dict.fromkeys(
             ['fps', 'worst10sFps', 'p99Ms', 'low1Fps'], 'fail'))
+
+    def test_music_parks_are_inside_yields_and_may_repeat(self):
+        from unittest.mock import patch
+        windows = [dict(frame=0), dict(frame=4,
+            parks=[[1,32000,1],[1,33000,0],[2,20000,0],[3,50001,1]],
+            frameRows=[[101000,0,0,66000],[101000,0,0,80000],
+                       [100002,0,0,50001],[100000,0,0,0]], locks=[0]*4,
+            demand=dict(rows=[]), boundary=dict(setupMs=0))]
+        with patch.object(turn,'check_wakes'):
+            self.assertEqual(turn.stalls(windows),
+                             dict(wait=[],music=[1],otherYield=[2],residual=[],tie=[3]))
+            windows[1]['parks'][0][1] = 50000
+            with self.assertRaisesRegex(ValueError,'park exceeds'):
+                turn.stalls(windows)
+
+    def test_packed_object_turn(self):
+        import os
+        from pathlib import Path
+        from tools.perf import sound_reads, sound_receipts
+        data = json.loads((REPORT/'outdoor-object-list-compact-sound-io3-120s-1920x1080-f7d07887f563-local.json').read_bytes())
+        measured = turn.summarize(data, 'object-list')
+        self.assertEqual(measured['intervals'],7053)
+        self.assertEqual(measured['thresholds']['100']['intervals'],18)
+        self.assertEqual(measured['residualTop'][0]['frame'],6024)
+        self.assertEqual(data['reload']['music']['underruns'],0)
+        self.assertEqual(sound_reads.summarize(data),dict(reads=84,frames=36,longestUs=221500))
+        groups = turn.stalls(data['reload']['soak'])
+        self.assertEqual({key:len(v) for key,v in groups.items()},
+                         dict(wait=9,music=8,otherYield=0,residual=1,tie=0))
+        self.assertIn(3030, groups['music'])
+        self.assertIn(6552, groups['music'])
+        self.assertEqual(groups['residual'],[6024])
+        if directory := os.environ.get('REOBLIVION_COMPACT_PACKS'):
+            proof = sound_receipts.compare(data,Path(directory))
+            self.assertEqual((proof['unique'],proof['deliveries'],proof['smaller']),(170,170,169))
+            self.assertEqual(proof['compact'],dict(bytes=6343329,peak=453262,frame=132,over256KiB=8))

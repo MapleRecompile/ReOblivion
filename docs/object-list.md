@@ -43,3 +43,38 @@ node tools/perf/store_pair_check.mjs build/units-probe/inlined-lean build/units-
 node tools/perf/engine_reuse.mjs build/units-probe/inlined-lean build/units-probe/objects-lean --stream --anchor build/fps-stack-single/candidate --parent build/units-probe/objects --previous-parent build/units-probe/inlined
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/units-probe/objects --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --store-pair --list-miss --object-chain --check-stream
 ```
+
+## 1080p 室外实测
+
+[本地 Chrome 159 回放](../reports/tes4-1.0.228-cb6aa2fb/outdoor-object-list-compact-sound-io3-120s-1920x1080-f7d07887f563-local.json)使用冷缓存、压缩资源、三路分页、音乐定时提升、短视距、简化光照和后台寻路。进场 193.58 秒，之后转镜 120 秒。音乐补页和声音资源的读取均保持开启。浏览器回放使用自己的打包入口，前文升级缓存另由试玩器验证。
+
+| 全部 7,053 帧间隔 | 实测 | 验收 |
+|---|---:|---:|
+| 平均 FPS | 58.76 | ≥ 59.4 |
+| 最差连续 10 秒 FPS | 54.1 | ≥ 59 |
+| P99 帧间隔 | 30.20 ms | ≤ 18 ms |
+| 1% low FPS | 12.95 | ≥ 55 |
+
+四个连续 30 秒窗口分别为 59.06、57.37、58.33 和 60.29 FPS。与[早先的链表回放](sound-compact-turn.md)相机路径匹配，最大水平偏差 0.686 以内。两次宿主脚本摘要和音效页需求不同，本轮还包含提交前复用 2D 纹理视图的 WebGPU 改动。只有一次新回放，无法归因单项优化的帧率增益。
+
+### 长帧与音乐
+
+[逐帧归类](../tools/perf/turn_delays.py)将一帧内所有音乐补页让出时长相加，从总让出中扣掉，再与其他让出、显式等待和剩余墙钟比较。同一帧只计一次，相同最大值单列。它能定位等待阶段，无法判断这段时间内浏览器在执行什么。
+
+- 28 帧超过 50 ms，18 帧超过 100 ms。其中 9 帧以显式等待为主，全部收到音效页。第 6,686 帧总计 247.301 ms，等待 228.4 ms，收到 5 页音效。
+- 8 帧以音乐让出为主。第 6,552 帧为全程最长的 287.401 ms，音乐让出占 270.6 ms。全程音乐让出 69 次共 2,095.8 ms，其中 13 次超过 20 ms。最低音乐余量 2,665 ms，音乐欠载计数为零。未做外放试听。
+- 另 1 帧出现在第 6,024 帧，115,820 次锁命中，未收到资源页。扣除等待和让出后仍有 117.701 ms。全程扣掉两项后平均 16.446 ms，仍有 2,271 帧超过 1/60 秒。这一剩余时间含宿主调度等开销。
+- 下一步优先在音乐补页中分开记录读页完成、任务进入与游戏恢复。保留同步音效读取时就绪线程的执行机会。风声和鸟鸣的原版记录仅给目录，避免为一次随机选择下载整个目录。
+
+### 资源流量
+
+进场请求 194,320,680 B，之后转镜至排空另请求 9,026,141 B。滚动请求峰值为 262,144 B / 100 ms 和 1,999,768 B / 秒，到达峰值分别为 424,697 B 和 2,079,639 B。本机回环 HTTP 的到达峰值不能用作公网保证。84 次异步音效读取分布在 36 帧，交付 170 个不同页。按同一批页重算，原差分 7,016,446 B，双块差分 6,343,329 B。该载荷比较不包含目录或音乐请求。
+
+已有上述构建时，使用未占用的输出路径重测。回归测试读取入库记录并可额外核对临时压缩包。
+
+```sh
+.venv/bin/python -B -m tools.pack.assets --image ../retro-gaming-site/game/oblivion.img --sound-compact --output build/turn-sound-compact
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.sound_reads --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --engine object-list --music-timer --build build/units-probe/objects-lean --output build/units-probe/turn.json --packs build/turn-sound-compact
+.venv/bin/python -B -m tools.perf.sound_receipts build/units-probe/turn.json --packs build/turn-sound-compact
+REOBLIVION_COMPACT_PACKS=build/turn-sound-compact .venv/bin/python -B -m unittest tests.test_turn_delays
+```

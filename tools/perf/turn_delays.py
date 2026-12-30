@@ -52,6 +52,31 @@ def frames(samples):
     return result
 
 
+def stalls(samples, limit=100000):
+    """Group long Present intervals by the largest observed wall-time component.
+
+    Music parks are a subset of yields, not extra pauses. Several parks may
+    land in one interval. This doesn't identify what ran during a yield.
+    """
+    path_resume.summarize(samples)
+    music = {}
+    for sample in samples[1:]:
+        for frame, us, _ in sample['parks']:
+            music[frame] = music.get(frame, 0) + us
+    groups = {key:[] for key in ('wait', 'music', 'otherYield', 'residual', 'tie')}
+    for row in frames(samples):
+        if row['us'] <= limit:
+            continue
+        # The combined yield and individual events round independently.
+        parked = min(row['park'], music.get(row['frame'], 0))
+        parts = dict(wait=row['wait'], music=parked, otherYield=row['park']-parked,
+                     residual=row['residual'])
+        peak = max(parts.values())
+        keys = [key for key, us in parts.items() if us == peak]
+        groups[keys[0] if len(keys) == 1 else 'tie'].append(row['frame'])
+    return groups
+
+
 def summarize(data, engine):
     verified = outdoor_io.evidence(data, engine)
     rows = frames(data['reload']['soak'])
