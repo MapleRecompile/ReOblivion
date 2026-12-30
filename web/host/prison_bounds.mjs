@@ -95,5 +95,48 @@ export function prisonBounds({mem,get,valid}) {
     } else mem.copyWithin(local+13,local,local+13);
     return true;
   }
-  return {shape,world};
+  // After the root's controller and transform, 0x7008e0 recursively
+  // updates children and folds their nonempty bounds in list order.
+  // Validate the entire subtree before changing a child. A controller,
+  // collision callback, specialized node or skin needs the guest loop.
+  let remaining;
+  function eligible(obj,controllers,depth) {
+    if (depth>32 || !valid(obj,0x20c)) return false;
+    const count=get(obj+0x208)>>>16,children=get(obj+0x204);
+    if ((remaining-=count)<0 || (count && !valid(children,count*4))) return false;
+    for (let i=0;i<count;i++) {
+      const child=get(children+4*i);
+      if (!child) continue;
+      if (!valid(child,0x210) || get(child+0x104)!==obj || get(child+0x190) ||
+          (controllers && (get(child+12) || get(child+0x184)))) return false;
+      const vt=get(child);
+      if (vt===0xa3af90) {
+        if (get(vt+0x60)!==0x7008c0 || (get(vt+0x74)!==0x400170 && get(vt+0x74)!==0x706ab0) ||
+            !eligible(child,controllers,depth+1)) return false;
+      } else if ((vt!==0xa3e100 && vt!==0xa3e830) || get(vt+0x60)!==0x6fd390 ||
+                 get(vt+0x74)!==0x706ab0 || (get(vt+0x78)!==0x400168 && get(vt+0x78)!==0x741880) ||
+                 get(child+0x20c) || !valid(get(child+0x208),28)) return false;
+    }
+    return true;
+  }
+  function descend(obj) {
+    const count=get(obj+0x208)>>>16,children=get(obj+0x204),at=obj/4+66;
+    f[at+3]=0;
+    for (let i=0;i<count;i++) {
+      const child=get(children+4*i);
+      if (!child) continue;
+      const b=child/4+66;
+      compose(f,at+17,f,b+4,f,b+17);
+      if (!(get(child)===0xa3af90?descend(child):shape(child))) return false;
+      if (!f[b+3]) continue;
+      if (!f[at+3]) mem.copyWithin(at,b,b+4);
+      else merge(f,at,f,b,f[0xad0e74/4]);
+    }
+    return true;
+  }
+  function children(obj,controllers) {
+    remaining=256;
+    return eligible(obj,controllers,0) && descend(obj);
+  }
+  return {shape,world,children};
 }

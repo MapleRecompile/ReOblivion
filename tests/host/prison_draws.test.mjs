@@ -38,7 +38,7 @@ function fixture() {
     if (cpu[8]===method) {
       assert.equal(cpu[4],sp);
       target.drawProgrammable(packet);
-      if (multi) target.drawProgrammable(packet);
+      if (multi) target.drawProgrammable(multi===true?packet:multi);
       return false;
     }
     assert.equal(cpu[8],get(sp));assert.equal(cpu[4],sp+8);
@@ -387,9 +387,12 @@ test('single-node shader cleanup checks both pools before returning either objec
 test('unrecognized methods and changed slots survive scene install and removal',()=>{
   const {scene,cpu,write,get}=fixture();
   const node=0xa3af90+0x74,shape=0xa3e100+0x78,strip=0xa3e830+0x78;
-  write(node,0x706ab0);write(shape,0x741880);write(strip,0x400168);
+  const checks=[[node,0x706ab0,0x7008e0],[shape,0x741880,0x6fd3b5],
+    [0xa48530,0x808880,0x831efd],[0xa4f158,0x808880,0x831efd],[0x9fef58,0x4a8d60,0x868170]];
+  for (const [slot,method] of checks) write(slot,method);
+  write(strip,0x400168);
   scene.present();
-  for (const [slot,method,ret] of [[node,0x706ab0,0x7008e0],[shape,0x741880,0x6fd3b5]]) {
+  for (const [slot,method,ret] of checks) {
     const pc=get(slot);
     assert.notEqual(pc,method);
     cpu[4]=sp;cpu[8]=pc;cpu[1]=3;
@@ -398,5 +401,54 @@ test('unrecognized methods and changed slots survive scene install and removal',
     assert.deepEqual([cpu[8],cpu[4],get(sp)],[method,sp,ret]);
   }
   write(node,0x700000);write(list+40,1);scene.present();
-  assert.deepEqual([get(node),get(shape),get(strip)],[0x700000,0x741880,0x400168]);
+  assert.deepEqual([get(node),get(strip)],[0x700000,0x400168]);
+  for (const [slot,method] of checks.slice(1)) assert.equal(get(slot),method);
+});
+
+test('two skinned partitions retain their own live palettes and require both base draws',()=>{
+  const {scene,write,draw,packet,packets,target}=fixture();
+  write(a+0x20c,0x31000);
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  const second={...packet,vertices:{buffer:{}},indices:{buffer:{}},constants:structuredClone(packet.constants)};
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    for (const [j,p] of [packet,second].entries()) {
+      const {vs,ps}=p.constants;
+      vs.F[272]=i;ps.F[48]=i+1;
+      vs.F[672]=i+2+j;vs.F[4095]=i+4+j;
+    }
+    assert.equal(draw(a,105,[1,light,2],second),false);
+    for (const p of [packet,second]) {
+      p.constants.vs.F.fill(0);
+      p.constants.ps.F.fill(0);
+    }
+    assert.equal(draw(a,294,[light],second),i>=4);
+    if (i>=4) for (const [j,p] of [packet,second].entries()) {
+      const q=packets.at(j-2),{vs,ps}=q.constants;
+      assert.equal(q.vertices.buffer,p.vertices.buffer);
+      assert.equal(q.indices.buffer,p.indices.buffer);
+      assert.deepEqual([vs.F[256],ps.F[32],vs.F[672],vs.F[4095]],[i,i+1,i+2+j,i+4+j]);
+    }
+  }
+  scene.present();
+  draw(a,105,[1,light,2]);
+  assert.equal(draw(a,294,[light],second),false);
+  target.beforeMutation(second.indices.buffer);
+  scene.present();
+  draw(a,105,[1,light,2],second);
+  assert.equal(draw(a,294,[light],second),false);
+});
+
+test('two skinned draws with different material constants cannot seed a replay',()=>{
+  const {scene,write,draw,packet}=fixture();
+  write(a+0x20c,0x31000);
+  packet.vs.result.reflection.floatRegionBytes=4096;
+  const second={...packet,vertices:{buffer:{}},indices:{buffer:{}},constants:structuredClone(packet.constants)};
+  for (let i=1;i<=5;i++) {
+    scene.present();
+    second.constants.ps.F[16]=0;
+    draw(a,105,[1,light,2],second);
+    second.constants.ps.F[16]=1;
+    assert.equal(draw(a,294,[light],second),false);
+  }
 });

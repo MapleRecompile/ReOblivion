@@ -1,3 +1,5 @@
+import {prisonVertices} from './prison_vertices.mjs';
+import {prisonQueries} from './prison_queries.mjs';
 import {prisonHud} from './prison_hud.mjs';
 import {prisonBounds} from './prison_bounds.mjs';
 import {prisonDraws} from './prison_draws.mjs';
@@ -9,7 +11,11 @@ import {prisonDraws} from './prison_draws.mjs';
 const table=0xa36bf0,method=0x6cdf80,marker=0x400160;
 const passMarker=0x400164,boundMarker=0x400168,poolMarker=0x40016c,worldMarker=0x400170;
 const recycleMarker=0x400174;
+const supportMarker=0x400180,lightMarker=0x400184;
 const prisonSlots=[
+  [0xa48530,0x808880,supportMarker],
+  [0xa4f158,0x808880,supportMarker],
+  [0x9fef58,0x4a8d60,lightMarker],
   [0xa585e0+0x60,0x859af0,passMarker],
   [0xa3e100+0x78,0x741880,boundMarker],
   [0xa3e830+0x78,0x741880,boundMarker],
@@ -47,8 +53,11 @@ export function characterDraws(w,rt,target) {
     return result;
   };
   const bounds=prisonBounds({mem,get,valid});
+  const vertices=prisonVertices({mem,get,valid});
+  const queries=prisonQueries({mem,get,valid});
   const installed=new Set();
   function hookPrison(install) {
+    vertices.hook(install);
     for (const [slot,method,pc] of prisonSlots) {
       if (install && get(slot)===method) {
         mem[slot/4]=pc;
@@ -223,7 +232,7 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===worldMarker) {
         cpu[8]=0x706ab0;
         if (valid(sp,4) && get(sp)===0x7008e0 && bounds.world(cpu[1])) {
-          cpu[8]=get(sp);
+          cpu[8]=cpu[7]===cpu[1] && bounds.children(cpu[1],cpu[3]&255)?0x70096d:get(sp);
           cpu[4]=sp+4;
         }
       } else if (stop.pc===recycleMarker) {
@@ -236,7 +245,11 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===poolMarker) {
         cpu[8]=0x4f1fe0;
         prison.append(cpu);
-      } else return false;
+      } else if (stop.pc===supportMarker) {
+        if (!queries.support(cpu)) cpu[8]=0x808880;
+      } else if (stop.pc===lightMarker) {
+        if (!queries.light(cpu)) cpu[8]=0x4a8d60;
+      } else return vertices.resume(cpu);
       return true;
     }
     if (stop.pc!==marker) return false;

@@ -18,7 +18,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
   const meshes=new Map(),worlds=[],poses=new Map();
   const streams=new Map();
   const uploads=new Map();
-  let streamHits=0,recycled=0;
+  let streamHits=0,recycled=0,partitions=0;
   // The fixed-function shader drops two references to the same pass
   // (0x6df840). Before its first callback the destructor returns one
   // state node and its list to two large free arrays (0x6d7c60).
@@ -114,14 +114,20 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     colors.clear();color=undefined;
     poses.clear();used=0;
   }
-  function groupFor(obj) {
+  function groupFor(obj,previous) {
     const start=(obj+0x14c)>>>2;
+    if (previous?.frame===frame) {
+      let j=0;
+      while (j<13 && previous.world[j]===mem[start+j]) j++;
+      if (j===13) return previous;
+    }
     outer:for (let i=0;i<used;i++) {
       const g=worlds[i];
       for (let j=0;j<13;j++) if (g.world[j]!==mem[start+j]) continue outer;
       return g;
     }
     const g=worlds[used++]??={world:new Uint32Array(13),lights:new Map()};
+    g.frame=frame;
     g.transform??=new Float32Array(g.world.buffer);
     for (let j=0;j<13;j++) g.world[j]=mem[start+j];
     g.matrix=g.eye=g.shadow=g.sun=undefined;
@@ -261,7 +267,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
       entries.push(row={obj,pass,skinned,layout,flags:get(item+4),lights:mem.slice(list/4,list/4+count),
         data:get(obj+0x208),skin:get(obj+0x20c),material:get(obj+0x210)});
     }
-    row.group=groupFor(obj);
+    row.group=groupFor(obj,row.group);
     if (row.frame===frame) row.multi=true;
     row.frame=frame;
     if (row.packet && !row.multi && frame-row.first>=3 && row.packet.color===color &&
@@ -330,9 +336,48 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     }
     return true;
   }
+  // Some skins split the draw across two bone palettes. Verify that
+  // only the palette and geometry bindings change within this pass.
+  // The first lighting pass must upload both palettes again every frame.
+  function partition(row,p) {
+    const a=row.packet;
+    if (!a || row.multi || !row.skinned || (row.pass!==105 && row.pass!==266 &&
+        row.pass!==294 && row.pass!==401) || a.streams || p.streams ||
+        a.vertices.buffer===p.vertices.buffer || a.indices.buffer===p.indices.buffer ||
+        a.vs!==p.vs || a.ps!==p.ps || a.elements!==p.elements || a.color!==p.color ||
+        a.stride!==p.stride || a.offset!==p.offset || a.start!==p.start || a.base!==p.base ||
+        a.primitives!==p.primitives || a.strip!==p.strip || a.indexSize!==p.indexSize ||
+        a.depth!==p.depth || a.compare!==p.compare || a.cull!==p.cull || a.write!==p.write ||
+        a.mask!==p.mask || a.blend?.src!==p.blend?.src || a.blend?.dst!==p.blend?.dst ||
+        a.lodBias!==p.lodBias || a.cubeMask!==p.cubeMask || a.alphaTest || p.alphaTest ||
+        p.scissor || p.stencil || p.clipPlanes || a.images.length!==p.images.length ||
+        p.constants.vs.F.length<4096) return false;
+    for (let i=0;i<6;i++) if (a.viewport?.[i]!==p.viewport?.[i]) return false;
+    for (const stage of ['vs','ps']) for (const key of ['I','B']) {
+      const bank=a.constants[stage][key],live=p.constants[stage][key];
+      for (let i=0;i<bank.length;i++) if (bank[i]!==live[i]) return false;
+    }
+    for (let i=0;i<a.images.length;i++) {
+      const x=a.images[i],y=p.images[i];
+      if (x.image!==y.image || x.mip!==y.mip || x.bias!==y.bias || x.u!==y.u || x.v!==y.v ||
+          x.mag!==y.mag || x.min!==y.min) return false;
+    }
+    for (let i=0;i<672;i++) if (a.constants.vs.F[i]!==p.constants.vs.F[i]) return false;
+    if (!equalBytes(a.constants.ps.F,p.constants.ps.F.subarray(0,a.constants.ps.F.length))) return false;
+    if (!row.second) {
+      row.second=snapshot(p);
+      row.first=frame;
+      track(row,p);
+    } else {
+      if (row.second.vertices.buffer!==p.vertices.buffer || row.second.indices.buffer!==p.indices.buffer) return false;
+      row.second.constants.vs.F.set(p.constants.vs.F.subarray(0,4096));
+    }
+    return true;
+  }
   function record(row,p) {
     const {pass,group:g,obj,skinned}=row;
-    if (++row.draws!==1) row.multi=true;
+    if (++row.draws===2 && partition(row,p)) return;
+    if (row.draws!==1) row.multi=true;
     const bytes=p.vs.result.reflection.floatRegionBytes;
     if (row.multi || bytes!==row.layout[1] || p.ps.result.reflection.floatRegionBytes!==row.layout[2] ||
         p.constants.vs.F.length<bytes || p.constants.ps.F.length<row.layout[2] ||
@@ -351,6 +396,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
     }
     color=p.color;
     if (!row.packet) {
+      row.second=undefined;
       row.packet=snapshot(p);
       row.first=frame;
       const bank=row.packet.constants.vs.F;
@@ -425,9 +471,17 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
           q.strip!==p.strip || q.stride!==p.stride || get(row.data+44)!==0x80000001) return false;
       p.base=q.base;
     }
+    let second;
     if (skinned) {
       const pose=poses.get(obj);
       if (!pose?.packet || pose.multi || pose===row || pass<260) return false;
+      if (pose.draws===2 || row.second || pose.second) {
+        if (pose.pass!==105 || row.draws!==2 || pose.draws!==2 || !row.second || !pose.second ||
+            pose.packet.vertices.buffer!==p.vertices.buffer || pose.packet.indices.buffer!==p.indices.buffer ||
+            pose.second.vertices.buffer!==row.second.vertices.buffer ||
+            pose.second.indices.buffer!==row.second.indices.buffer) return false;
+        second=pose.second.constants.vs.F;
+      }
       const source=pose.packet.constants.vs.F;
       v.set(source.subarray(16,80),16);
       v.set(source.subarray(672),672);
@@ -481,8 +535,18 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,draw}) {
       }
     }
     if (draw(p)!==0) return false;
+    if (second) {
+      // Same pipeline as the successful first draw. Never retry the
+      // whole pair on failure, which would double-blend the first half.
+      const q=row.second;
+      q.constants.vs.F.set(v.subarray(0,672));
+      q.constants.vs.F.set(second.subarray(672),672);
+      q.constants.ps.F.set(ps);
+      if (draw(q)!==0) row.packet=undefined;
+      else partitions++;
+    }
     if (row.dynamic && !skinned) streamHits++;
     return true;
   }
-  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,recycled})};
+  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,recycled,partitions})};
 }

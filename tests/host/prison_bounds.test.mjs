@@ -71,3 +71,34 @@ test('ordinary nodes compose parent and local transforms but leave collision cal
   assert.equal(bounds.world(obj),false);
   assert.equal(world()[12],1);
 });
+
+test('subtree updates merge rigid children in order and stop before any child callback',()=>{
+  const mem=new Uint32Array(0xc00000/4),f=new Float32Array(mem.buffer);
+  const put=(p,v)=>mem[p/4]=v;
+  const bounds=prisonBounds({mem,get:p=>mem[p/4],valid:(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength});
+  const node=0xa3af90,rigid=0xa3e830,other=obj+0x400,branch=obj+0x800;
+  put(node+0x60,0x7008c0);put(rigid+0x60,0x6fd390);put(rigid+0x74,0x706ab0);
+  put(node+0x74,0x400170);put(rigid+0x78,0x400168);
+  put(root,node);put(root+0x204,records);put(root+0x208,3<<16);
+  mem.set([branch,0,other],records/4);
+  put(branch,node);put(branch+0x104,root);put(branch+0x204,records+16);put(branch+0x208,1<<16);
+  put(records+16,obj);
+  f.set([...identity,1,2,3,1],root/4+83);
+  f.set([...identity,0,0,0,1],branch/4+70);
+  f.set([0,0,0,1],data/4+3);
+  for (const a of [obj,other]) {
+    put(a,rigid);put(a+0x104,a===obj?branch:root);put(a+0x208,data);
+    f.set([...identity,a===obj?0:4,0,0,1],a/4+70);
+  }
+  for (const offset of [12,0x184,0x190,0x20c]) {
+    put(other+offset,data);
+    assert.equal(bounds.children(root,true),false);
+    assert.equal(f[obj/4+92],0);
+    put(other+offset,0);
+  }
+  assert.ok(bounds.children(root,true));
+  assert.deepEqual([...f.slice(root/4+66,root/4+70)],[3,2,3,3]);
+  assert.deepEqual([...f.slice(branch/4+66,branch/4+70)],[1,2,3,1]);
+  put(root+0x208,257<<16);
+  assert.equal(bounds.children(root,false),false);
+});

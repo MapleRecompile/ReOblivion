@@ -1,0 +1,103 @@
+// Opening-cell hot loops. Both queries read the current guest inputs,
+// including moving bodies and the plane mask inherited from the parent.
+export function prisonQueries({mem,get,valid}) {
+  const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length),round=Math.fround;
+  // hkConvexVerticesShape::getSupportingVertex (0x808880). The SSE
+  // comparison selects the last maximum in a four-lane group, but
+  // only replaces the winning group on a strict improvement.
+  function support(cpu) {
+    const sp=cpu[4],shape=cpu[1];
+    if (!valid(sp,12) || !valid(shape,56) || (get(shape)!==0xa4850c && get(shape)!==0xa4f134)) return false;
+    const p=get(shape+48),count=get(shape+52),dir=get(sp+4),out=get(sp+8);
+    if (!count || count>128 || p%16 || !valid(p,count*48) || !valid(dir,12) || !valid(out,16)) return false;
+    const x=f[dir/4],y=f[dir/4+1],z=f[dir/4+2];
+    let best=-3.4028234663852886e38,winner=-1;
+    for (let i=0;i<count;i++) {
+      let max=-Infinity,lane=0;
+      for (let j=0;j<4;j++) {
+        const k=p/4+12*i+j;
+        const d=round(round(round(x*f[k])+round(y*f[k+4]))+round(z*f[k+8]));
+        if (!Number.isFinite(d)) return false;
+        if (d>=max) {max=d;lane=j;}
+      }
+      if (max>best) {best=max;winner=4*i+lane;}
+    }
+    if (winner<0) return false;
+    const at=p/4+12*(winner>>>2)+(winner&3);
+    mem[out/4]=mem[at];
+    mem[out/4+1]=mem[at+4];
+    mem[out/4+2]=mem[at+8];
+    mem[out/4+3]=cpu[0]=0x3f000000|winner;
+    cpu[8]=get(sp);
+    cpu[4]=sp+12;
+    return true;
+  }
+  // 0x868150 / 0x4763a0. A child inherits its parent's plane
+  // mask. Test every enabled plane, even after the first rejection.
+  function planes(owner,start,mask,commit) {
+    const x=f[start],y=f[start+1],z=f[start+2],r=f[start+3];
+    let inside=1;
+    for (let i=0;i<6;i++) {
+      if (!(mask&(1<<i))) continue;
+      const k=owner/4+84+4*i;
+      const d=z*f[k+2]+y*f[k+1]+x*f[k]-f[k+3];
+      if (!Number.isFinite(d)) return -1;
+      if (d<=-r) inside=0;
+      else if (d>=r) mask&=~(1<<i);
+    }
+    if (commit) mem[owner/4+108]=mask;
+    return inside;
+  }
+  function point(node,start) {
+    const k=node/4+92,dx=f[k]-f[start],dy=f[k+1]-f[start+1],dz=f[k+2]-f[start+2];
+    const radius=f[node/4+167];
+    if (!Number.isFinite(dx+dy+dz+radius)) return -1;
+    return Math.sqrt(dz*dz+dy*dy+dx*dx)-f[start+3]<radius?1:0;
+  }
+  // 0x86ab43 visits siblings with the original mask. On a miss only,
+  // advance the saved index past other misses, stopping before the
+  // next visible object (which may invoke arbitrary callbacks).
+  function siblings(sp,owner,obj,mask) {
+    if (!valid(sp,60) || get(sp+52)!==0x86ab76 || get(sp+56)!==obj ||
+        get(sp+48)!==owner || get(sp+8)!==mask || !get(0xb4f240)) return;
+    const parent=get(sp+4);
+    if (!valid(parent,0x20c) || get(parent)!==0xa3af90) return;
+    const list=get(parent+0x204),count=get(parent+0x208)>>>16;
+    let i=get(sp+40);
+    if (i>=count || count>512 || !valid(list,count*4) || get(list+4*i)!==obj) return;
+    while (i+1<count) {
+      const next=get(list+4*(i+1));
+      if (next) {
+        if (!valid(next,0x118)) break;
+        const at=next/4+66,r=f[at+3];
+        if (r!==0 && !(get(next+0x100)&1) &&
+            (!(r>0) || !Number.isFinite(r) || planes(owner,at,mask,false)!==0)) break;
+      }
+      i++;
+    }
+    mem[sp/4+10]=i;
+  }
+  // At the type query, 0x868150 has saved ESI and EBX. Its two
+  // callers consume only AL. Keep their cleanup and refcounts intact.
+  function light(cpu) {
+    const sp=cpu[4],owner=cpu[3],node=cpu[1];
+    if (!valid(sp,40) || get(sp)!==0x868170 ||
+        !valid(owner,0x1b4) || cpu[6]!==node || get(sp+36)!==node ||
+        !valid(node,0x2a0) || get(node)!==0x9fef54 || get(owner+0x100)!==node) return false;
+    const obj=get(sp+32),ret=get(sp+28);
+    if (!valid(obj,0x118) || (ret===0x86aabd?cpu[5]!==owner:ret!==0x864af7 || get(sp+4)!==owner)) return false;
+    const start=obj/4+66,x=f[start],y=f[start+1],z=f[start+2],r=f[start+3];
+    if (!(r>0) || !Number.isFinite(x+y+z+r)) return false;
+    const mask=get(owner+0x1b0),frustum=get(owner+0x14c);
+    const inside=frustum?planes(owner,start,mask,true):point(node,start);
+    if (inside<0) return false;
+    if (!inside && frustum && ret===0x86aabd) siblings(sp,owner,obj,mask);
+    cpu[0]=inside;
+    cpu[6]=get(sp+4);
+    cpu[3]=get(sp+8);
+    cpu[4]=sp+40;
+    cpu[8]=ret;
+    return true;
+  }
+  return {light,support};
+}
