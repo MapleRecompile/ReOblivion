@@ -43,7 +43,7 @@ if (process.env.REOBLIVION_ENGINE_PARENT) {
 const engine=playEngine(acquire,root,reference);
 async function mountPacks(directory) {
   const reports=root+'reports/tes4-1.0.228-cb6aa2fb/';
-  for (const name of ['packs.json','packs-sound.json','packs-sound-compact.json']) {
+  for (const name of ['packs.json','packs-sound.json','packs-sound-compact.json','packs-sound-rice.json']) {
     const release=JSON.parse(await readFile(reports+name));
     if (existsSync(join(directory,'catalog',release.catalog+'.json')))
       return playPacks(directory,files,release);

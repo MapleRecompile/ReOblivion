@@ -40,6 +40,19 @@ class SoundStages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'train itself'):
             sound_capacity.analyze(data,[data])
 
+    def test_first_blocked_poll(self):
+        block = [20,60,0,48,16]
+        d = dict(soundTiming=[[2,1,20000,13,14,15,16,63,64,65,66,67,68,69]],
+                 soundReceipts=[[1,1,65536]],soundBlocks=[block])
+        samples = [{},dict(demand=d)]
+        row, = sound_stages.pressure(samples)
+        self.assertTrue(row['musicMatters'])
+        self.assertEqual((row['predictedUs'],row['afterWakeUs']),(40,3))
+        for bad in ([15,60,0,48,16],[20,19,0,48,16],[20,60,1,48,16],[20,60,0]):
+            d['soundBlocks'] = [bad]
+            with self.assertRaises(ValueError):
+                sound_stages.pressure(samples)
+
     def test_whole_page_minimum(self):
         from tools.perf.sound_capacity import capacity
         from itertools import combinations

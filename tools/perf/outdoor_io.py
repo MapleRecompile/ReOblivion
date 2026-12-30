@@ -21,7 +21,7 @@ def traffic(game, *, warm=False):
         pace = last['pace']
         engine = pace['engine']
         allowed = [json.loads((REPORT/name).read_bytes()) for name in
-                   ('packs.json', 'packs-sound.json', 'packs-sound-compact.json')]
+                   ('packs.json', 'packs-sound.json', 'packs-sound-compact.json', 'packs-sound-rice.json')]
         require(any(last['release'] == {k: row[k] for k in ('catalog', 'catalogBytes')}
                     for row in allowed), 'unexpected asset release')
         ranges = last['ranges']

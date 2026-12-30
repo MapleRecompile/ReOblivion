@@ -41,9 +41,12 @@ def unpack(row):
 def checked_sizes(game, root):
     from tools.pack import assets
     from tools.perf.sound_demand import SOUNDS
-    release = json.loads((REPORT/'packs-sound-compact.json').read_bytes())
-    require(game['assets']['release']=={k:release[k] for k in ('catalog','catalogBytes')},
-            'expected compact sound catalog')
+    for name in ('packs-sound-compact.json','packs-sound-rice.json'):
+        release = json.loads((REPORT/name).read_bytes())
+        if game['assets']['release']=={k:release[k] for k in ('catalog','catalogBytes')}:
+            break
+    else:
+        raise ValueError('expected compact or Rice sound catalog')
     reader = assets.Reader(root,release['catalog'])
     def checked(page):
         reader.page(reader.files[SOUNDS.casefold()],page)
@@ -94,6 +97,36 @@ def read_rows(samples, checked=None):
         require(pos==len(timing), 'unclaimed sound receipt')
 
 
+def pressure(samples):
+    """Compare the first deferred poll with the eventual dispatch.
+
+    The short window is full for this page when existing slots plus this
+    page exceed 64. A projected wake may also reflect tokens or a long window.
+    """
+    blocked = []
+    for sample in samples[1:]:
+        demand = sample['demand']
+        blocks = demand['soundBlocks']
+        timing = demand['soundTiming']
+        require(len(blocks)==len(timing)==len(demand['soundReceipts']), 'missing sound poll rows')
+        for row,receipt,block in zip(timing,demand['soundReceipts'],blocks):
+            if block is None:
+                continue
+            p,_ = unpack(row)
+            require(len(block)==5 and all(type(n) is int and n>=0 for n in block)
+                    and p['wire'] is not None and p['page']==receipt[1], 'invalid deferred poll')
+            now,wake,other,sound,music = block
+            used = other+sound+music
+            require(p['queue']<=now<=p['dispatch'] and now<=wake and used<=64,
+                    'impossible deferred poll')
+            cost = (p['wire']+4095)//4096
+            blocked.append(dict(frame=receipt[0],page=p['page'],queueUs=p['dispatch']-p['queue'],
+                                predictedUs=wake-now,afterWakeUs=p['dispatch']-wake,
+                                slots=cost,other=other,sound=sound,music=music,
+                                over=used+cost>64,musicMatters=used+cost>64>=used+cost-music))
+    return blocked
+
+
 def analyze(data, root=None):
     reads = sound_reads.summarize(data)
     game = data['reload']
@@ -105,7 +138,10 @@ def analyze(data, root=None):
         totals.update(stages)
         if row['us']>20000:
             dominant[max(stages,key=stages.get)]+=1
-    return dict(**reads, withPages=len(rows), pages=sum(r['pages'] for r in rows),
+    extra = {}
+    if any('soundBlocks' in s['demand'] for s in game['soak'][1:]):
+        extra['blockedPolls'] = pressure(game['soak'])
+    return dict(**reads, **extra, withPages=len(rows), pages=sum(r['pages'] for r in rows),
                 network=sum(r['network'] for r in rows), bytes=sum(r['bytes'] for r in rows),
                 totalUs=sum(r['us'] for r in rows), stagesUs=dict(totals), longestStageOver20ms=dict(dominant),
                 slowest=sorted(rows,key=lambda row:-row['us'])[:10])

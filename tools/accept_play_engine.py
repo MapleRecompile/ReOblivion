@@ -92,7 +92,7 @@ def validate(body,sizes,release,pace,warm,io_window=False,metadata=None):
 
 def pack_routes(routes,ranges,directory,metadata):
     from tools.pack.assets import GROUPS
-    for name in ('packs.json', 'packs-sound.json', 'packs-sound-compact.json'):
+    for name in ('packs.json', 'packs-sound.json', 'packs-sound-compact.json', 'packs-sound-rice.json'):
         release=json.loads((REPORT/name).read_bytes())
         if (directory/'catalog'/(release['catalog']+'.json')).exists():
             break
@@ -105,7 +105,7 @@ def pack_routes(routes,ranges,directory,metadata):
     for key in list(routes):
         if key.startswith('/asset/'):
             del routes[key]
-    for name in ('play-packed','r2/assets','r2/page_cache'):
+    for name in ('play-packed','r2/assets','r2/page_cache','r2/sound_rice'):
         routes[f'/web/{name}.mjs']=('text/javascript',(ROOT/f'web/{name}.mjs').read_bytes)
     catalog=directory/'catalog'/(release['catalog']+'.json')
     require(digest(catalog)==release['catalog'],'wrong asset catalog')
