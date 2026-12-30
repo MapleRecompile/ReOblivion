@@ -43,9 +43,10 @@ def encode(data, *, level=1):
 
 
 CODECS = ('raw', 'zstd', 'delta1', 'delta2')
+RICE_CODECS = CODECS + ('rice',)
 
 
-def encode_sound(data, *, compact=False):
+def encode_sound(data, *, compact=False, rice=False):
     """Keep the legacy frame unless a reversible predictor beats it."""
     best = encode(data)
     for stride in (1, 2):
@@ -55,7 +56,7 @@ def encode_sound(data, *, compact=False):
     # The low and high planes have very different symbol distributions.
     # Flush one block at their boundary, but keep one ordinary Zstd frame
     # with a declared size, and retain the original bytes on a tie.
-    if compact and best[0] >= 2:
+    if (compact or rice) and best[0] >= 2:
         planes = sound_delta.encode(data, best[0] - 1)
         boundary = 1 + (len(planes) - 1) // 2
         compressor = zstd.ZstdCompressor(level=15)
@@ -63,7 +64,12 @@ def encode_sound(data, *, compact=False):
         candidate = (compressor.compress(planes[:boundary], compressor.FLUSH_BLOCK) +
                      compressor.compress(planes[boundary:], compressor.FLUSH_FRAME))
         if len(candidate) < len(best[1]):
-            return best[0], candidate
+            best = (best[0], candidate)
+    if rice:
+        from tools.pack import sound_rice
+        candidate = sound_rice.encode(data)
+        if len(candidate) < len(best[1]):
+            return 4, candidate
     return best
 
 
@@ -113,7 +119,7 @@ def scan(source, lock):
     return files, unique
 
 
-def write_objects(source, unique, root, *, delta=False, compact=False):
+def write_objects(source, unique, root, *, delta=False, compact=False, rice=False):
     records = {}
     codecs = Counter()
     for number, label in enumerate(GROUPS):
@@ -134,9 +140,10 @@ def write_objects(source, unique, root, *, delta=False, compact=False):
             data = source.read_at(name, pos, PAGE)
             if hashlib.sha256(data).digest() != key:
                 raise ValueError(f'Changed input {name} at {pos}')
-            transform = (delta or compact) and label == 'sounds' and name.casefold() == 'data/oblivion - sounds.bsa'
-            codec, stored = encode_sound(data, compact=compact) if transform else encode(data)
-            codecs[CODECS[codec]] += 1
+            transform = ((delta or compact or rice) and label == 'sounds' and
+                         name.casefold() == 'data/oblivion - sounds.bsa')
+            codec, stored = encode_sound(data, compact=compact, rice=rice) if transform else encode(data)
+            codecs[RICE_CODECS[codec]] += 1
             if len(blob) + len(stored) > OBJECT:
                 flush()
             pending.append((key, len(blob), len(stored), len(data), codec))
@@ -145,11 +152,12 @@ def write_objects(source, unique, root, *, delta=False, compact=False):
     return records, codecs
 
 
-def build(source, lock, root, *, delta=False, compact=False):
+def build(source, lock, root, *, delta=False, compact=False, rice=False):
     files, unique = scan(source, lock)
     root.mkdir(parents=True, exist_ok=False)
-    records, codecs = write_objects(source, unique, root, delta=delta, compact=compact)
-    catalog = dict(schema=2 if delta or compact else 1, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
+    records, codecs = write_objects(source, unique, root, delta=delta, compact=compact, rice=rice)
+    schema = 3 if rice else 2 if delta or compact else 1
+    catalog = dict(schema=schema, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
     for item, pages in files:
         indexes = []
         for i in range(0, len(pages), PAGES):
@@ -166,8 +174,8 @@ def build(source, lock, root, *, delta=False, compact=False):
                    pages=sum(len(p) for _, p in files), uniquePages=len(unique),
                    sourceBytes=sum(item['bytes'] for item, _ in files),
                    zstd=zstd.zstd_version, pageBytes=PAGE, indexPages=PAGES)
-    if delta or compact:
-        summary['schema'] = 2
+    if schema > 1:
+        summary['schema'] = schema
     for label, pattern in [('index', 'index/*.bin'), ('assets', 'assets/*/*.pack')]:
         sizes = [p.stat().st_size for p in root.glob(pattern)]
         summary[label] = dict(count=len(sizes), bytes=sum(sizes), maxBytes=max(sizes, default=0))
@@ -186,6 +194,9 @@ def checked(path, digest, size):
 def decode(data, codec, raw):
     if codec == 0:
         return data
+    if codec == 4:
+        from tools.pack import sound_rice
+        return sound_rice.decode(data, raw)
     if codec not in (1, 2, 3):
         raise ValueError('Unknown codec')
     decoder = zstd.ZstdDecompressor()
@@ -210,7 +221,7 @@ class Reader:
         catalog = json.loads(checked(path, digest, size))
         files = catalog.pop('files')
         self.schema = catalog.pop('schema', None)
-        if (type(self.schema) is not int or self.schema not in (1, 2) or
+        if (type(self.schema) is not int or self.schema not in (1, 2, 3) or
                 catalog != dict(groups=list(GROUPS), pageBytes=PAGE, indexPages=PAGES)):
             raise ValueError('Unsupported catalog')
         self.files = {}
@@ -235,8 +246,8 @@ class Reader:
             self.cached = digest, size
         key, obj, total, offset, stored, raw, group_id, codec = RECORD.unpack_from(
             self.index, row * RECORD.size)
-        sound = self.schema == 2 and group_id == GROUPS.index('sounds')
-        if (group_id >= len(GROUPS) or codec > (3 if sound else 1) or not 0 < stored <= raw
+        max_codec = {1: 1, 2: 3, 3: 4}[self.schema] if group_id == GROUPS.index('sounds') else 1
+        if (group_id >= len(GROUPS) or codec > max_codec or not 0 < stored <= raw
                 or (stored >= raw if codec else stored != raw)
                 or raw != min(PAGE, item['bytes'] - number * PAGE)
                 or offset + stored > total or total > OBJECT):
@@ -291,8 +302,8 @@ def verify(source, lock, root, digest):
         checked(path, path.stem, path.stat().st_size)
 
 
-def run(source, lock, root, *, delta=False, compact=False):
-    report = build(source, lock, root, delta=delta, compact=compact)
+def run(source, lock, root, *, delta=False, compact=False, rice=False):
+    report = build(source, lock, root, delta=delta, compact=compact, rice=rice)
     verify(source, lock, root, report['catalog'])
     return report
 
@@ -306,12 +317,14 @@ def main():
     mode.add_argument('--output', type=Path)
     mode.add_argument('--check', action='store_true')
     sounds = parser.add_mutually_exclusive_group()
+    sounds.add_argument('--sound-rice', action='store_true',
+                        help='emit schema 3 and use Rice for Sounds.bsa pages smaller than compact encoding')
     sounds.add_argument('--sound-compact', action='store_true',
                         help='try separate Zstd blocks for schema 2 sound delta planes')
     sounds.add_argument('--sound-delta', action='store_true',
                         help='emit a schema 2 catalog with independent lossless sound page predictors')
     args = parser.parse_args()
-    options = dict(delta=args.sound_delta, compact=args.sound_compact)
+    options = dict(delta=args.sound_delta, compact=args.sound_compact, rice=args.sound_rice)
     lock = json.loads((ROOT / 'profiles' / PROFILE / 'inputs.lock.json').read_bytes())
     if lock['profile'] != PROFILE or lock['schema'] != 1:
         parser.error('Profile mismatch')
