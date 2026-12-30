@@ -67,6 +67,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='use guarded REP STOSD zero fills (implies --cold-spike)')
         parser.add_argument('--lean-engine',action='store_true',
                             help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
+        parser.add_argument('--store-pair',action='store_true',
+                            help='pair adjacent store guard checks in the private --combined-transform --lean-engine build')
         parser.add_argument('--merge-passes',action='store_true',
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
@@ -91,13 +93,19 @@ def add_modes(parser,*,allow_scan=False):
 
 
 def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
-                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False):
+                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
+                store_pair=False):
+    require(not store_pair or (combined_transform and lean_engine),
+            '--store-pair requires --combined-transform and --lean-engine')
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
     if combined_transform:
         from tools.perf.compose_cold import COMBINED_TRANSFORM,LEAN_COMBINED_TRANSFORM
         require(scan and not (planes or zero_stos or frontier or watch_pair or bitmap_wrappers or combined),
                 '--combined-transform requires a compatible scan engine')
+        if store_pair:
+            from tools.perf.store_release import LEAN
+            return LEAN
         return LEAN_COMBINED_TRANSFORM if lean_engine else COMBINED_TRANSFORM
     if combined:
         from tools.perf.combined import INLINE,LEAN_INLINE
@@ -243,7 +251,8 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,music_timer=False,lean_engine=False,cold_spike=False,
-               zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,reduced_graphics=False,short_distance=False,
+               zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,combined_transform=False,
+               store_pair=False,reduced_graphics=False,short_distance=False,
                background_pathing=False,reduced_lighting=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
@@ -252,9 +261,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
     cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers or combined or combined_transform
     variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier,watch_pair=watch_pair,
                  bitmap_wrappers=bitmap_wrappers,combined=combined,combined_transform=combined_transform)
-    digest=engine_hash(virtual,lookup,setters,scan,**variant)
-    if lean_engine:
-        reduced=engine_hash(virtual,lookup,setters,scan,lean_engine=True,**variant)
+    expected=engine_hash(virtual,lookup,setters,scan,lean_engine=lean_engine,store_pair=store_pair,**variant)
+    # Reused builds must be the original full engine before any private post-link step.
+    digest=engine_hash(virtual,lookup,setters,scan,**variant) if lean_engine else expected
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
@@ -307,10 +316,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                     'expected original cold spike build')
         verify_visits(original,scan_objects(trial,**variant) if scan else trial)
         if lean_engine:
-            from tools.perf.lean_engine import strip_build
             output=Path(folder)/'lean'
-            strip_build(build,output)
-            measured(output,reduced)
+            if store_pair:
+                from tools.perf.store_release import release
+                release(build,output)
+            else:
+                from tools.perf.lean_engine import strip_build
+                strip_build(build,output)
+            measured(output,expected)
             build=output
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
@@ -373,7 +386,7 @@ def main():
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,music_timer=args.music_timer,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
-                    bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,
+                    bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,combined_transform=args.combined_transform,store_pair=args.store_pair,
                     reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
         profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'

@@ -356,6 +356,31 @@ class CompactPlayer(unittest.TestCase):
             self.assertIs(session.call_args.kwargs['planes'],True)
             self.assertIs(session.call_args.kwargs['merge_passes'],True)
 
+    def test_store_pair_checks_full_input_and_private_release(self):
+        from tools.perf import cold_spike, compose_cold, store_release
+        base=compose_cold.COMBINED_TRANSFORM
+        driver=dict(source='driver.cpp',sha256=compose_cold.COMBINED_TRANSFORM_DRIVER)
+        prefix=dict(source='prefix.cpp',sha256=cold_spike.COLD_PREFIX)
+        original=dict(objects=[dict(source='driver.cpp',sha256='stack')])
+        trial=dict(latePrefix=True,objects=[driver,prefix],wasm=dict(path='oblivion.wasm',sha256=base))
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp).resolve()), \
+                patch.object(player,'private_scripts',return_value='helper'), \
+                patch.object(player,'measured',side_effect=[original,trial,{},original,dict(trial,postLink={})]) as measure, \
+                patch.object(store_release,'release') as release,patch.object(player.subprocess,'run') as run, \
+                patch('sys.argv',['player','--build','saved','--lock-cache','--lean-engine','--combined-transform','--store-pair']):
+            (Path(tmp)/'build').mkdir()
+            player.main()
+            output=Path(run.call_args.kwargs['env']['REOBLIVION_PLAY_DISPATCH'])
+            self.assertEqual(output.name,'lean')
+            self.assertFalse(output.parent.exists())
+            release.assert_called_once_with(Path('saved'),output)
+            self.assertEqual(measure.call_args_list[1].args,(Path('saved'),base))
+            self.assertEqual(measure.call_args_list[2].args,(output,store_release.LEAN))
+            with self.assertRaisesRegex(ValueError,'original cold spike'):
+                player.main()
+            self.assertEqual(release.call_count,1)
+            self.assertEqual(run.call_count,1)
+
     def test_lean_cli_passes_the_selection_to_the_player(self):
         with patch('sys.argv',['player','--lock-cache','--lean-engine','--cold-spike']),patch.object(player,'player_env') as session, \
                 patch.object(player.subprocess,'run'):

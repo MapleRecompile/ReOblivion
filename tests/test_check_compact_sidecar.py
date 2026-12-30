@@ -158,15 +158,21 @@ class CompactGraphics(unittest.TestCase):
                 probe.check(planes=True,cold_spike=True)
             with self.assertRaisesRegex(ValueError,'--zero-stos requires'):
                 probe.check(planes=True,zero_stos=True)
+            for opts in ({},{'lean_engine':True},{'combined_transform':True}):
+                with self.assertRaisesRegex(ValueError,'--store-pair requires'):
+                    probe.check(scan=True,store_pair=True,**opts)
+            with self.assertRaisesRegex(ValueError,'compatible scan engine'):
+                probe.check(planes=True,lean_engine=True,combined_transform=True,store_pair=True)
             socket.assert_not_called()
             socket.return_value.__enter__.return_value.getsockname.return_value=('127.0.0.1',1234)
-            for extra in (['--lean-engine'],['--cold-spike'],['--lean-engine','--cold-spike'],
+            for extra in (['--combined-transform','--lean-engine','--store-pair'],
+                          ['--lean-engine'],['--cold-spike'],['--lean-engine','--cold-spike'],
                           ['--zero-stos'],['--lean-engine','--zero-stos'],['--cold-spike','--zero-stos']):
                 args=['probe','--lock-cache',*extra,'--build','original']
                 with patch('sys.argv',args),self.assertRaisesRegex(RuntimeError,'mock launch'):
                     probe.main()
                 command=launch.call_args.args[0]
-                for flag in ('--lean-engine','--cold-spike','--zero-stos'):
+                for flag in ('--lean-engine','--cold-spike','--zero-stos','--combined-transform','--store-pair'):
                     self.assertEqual(command.count(flag),int(flag in extra))
                 self.assertIn('--lock-cache',command)
                 self.assertEqual(command[command.index('--build')+1],str(Path('original').resolve()))
