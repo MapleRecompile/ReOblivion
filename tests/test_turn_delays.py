@@ -35,3 +35,26 @@ class TurnDelays(unittest.TestCase):
         samples[1]['demand']['wakes']['slow'][0][1] = -1
         with self.assertRaisesRegex(ValueError,'invalid slow wake'):
             turn.frames(samples)
+
+    def test_list_turn_and_camera(self):
+        before, after, stored = [json.loads((REPORT / name).read_bytes()) for name in (
+            'outdoor-store-pair-registers-io3-120s-1920x1080-ae8bf5ca791f-local.json',
+            'outdoor-list-miss-io3-120s-1920x1080-7059923b76d0-local.json',
+            'turn-delays-store-list-7059923b76d0-local.json')]
+        result = turn.compare(before, after)
+        self.assertEqual(result, stored)
+        self.assertTrue(result['camera']['comparable'])
+        measured = result['after']
+        self.assertEqual(measured['intervals'], 6298)
+        self.assertEqual(measured['thresholds']['50']['intervals'], 35)
+        self.assertEqual(measured['receiptAndWait50'], 23)
+        self.assertEqual(measured['slow20WithPages'], 18)
+        self.assertEqual(measured['residual20WithPages'], 0)
+        peak = measured['elapsedTop'][0]
+        self.assertEqual((peak['frame'], peak['us'], peak['wait']), (142, 369200, 348600))
+        self.assertEqual(peak['pages'], [983040, 0, 0, 0])
+        self.assertEqual(len(peak['slowWakes']), 4)
+        self.assertEqual(measured['residualTop'][0]['frame'], 5370)
+        self.assertEqual(after['reload']['music']['underruns'], 0)
+        self.assertEqual(measured['gates'], dict.fromkeys(
+            ['fps', 'worst10sFps', 'p99Ms', 'low1Fps'], 'fail'))

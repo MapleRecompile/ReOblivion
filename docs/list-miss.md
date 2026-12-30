@@ -52,3 +52,37 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m t
 ```
 
 本机回环 HTTP 复核使用最终精简版。冷缓存下引擎加三个 64 KiB 资源样本页请求 16,447,909 B，共 172 个范围，单次最大 131,072 B。滚动 100 ms 和 1 s 请求峰值分别为 262,144 B 和 2,065,539 B。热缓存下发起 0 个范围请求，只读取 18,306 B 元数据。测试目录已回收。这项检查不含进场和持续播放的游戏资源读取。
+
+## 同一存档的 1080p 室外回放
+
+原版 1.0.228，HeadlessChrome 159，本机回环 HTTP。两版使用相同的宿主脚本、短视距、简化光照、后台寻路、合并渲染通道、锁缓存、异步音乐定时器和 balanced-audio 三路分页。进场后计时 120 秒。首次基线在第二个检查点的位置偏差达 52.486，超过 10 的限制，已中止。重跑的[写监视版](../reports/tes4-1.0.228-cb6aa2fb/outdoor-store-pair-registers-io3-120s-1920x1080-ae8bf5ca791f-local.json)和[链表内联版](../reports/tes4-1.0.228-cb6aa2fb/outdoor-list-miss-io3-120s-1920x1080-7059923b76d0-local.json)通过镜头检查，最大平面偏差 3.65。各有一次有效试验，不能把全部差值归因于内联。
+
+| 指标 | 写监视版 | 链表内联版 | 稳定 60 FPS 的验收线 |
+| --- | ---: | ---: | ---: |
+| 平均 FPS | 50.36 | 52.47 | ≥ 59.4 |
+| 最差连续 10 秒 FPS | 43.2 | 48.6 | ≥ 59 |
+| P99 帧间隔 | 36.7 ms | 33.6 ms | ≤ 18 ms |
+| 1% low | 10.21 FPS | 9.94 FPS | ≥ 55 FPS |
+| 超过 16.67 ms 的间隔 | 4,572 / 6,044 | 5,380 / 6,298 | — |
+| 最长连续超过 16.67 ms | 3,009 | 579 | — |
+| 超过 50 ms / 100 ms | 43 / 23 | 35 / 28 | — |
+| 收到资源页且显式等待至少 50 ms | 22 | 23 | — |
+
+两版四项均未达标，保留可选开关。内联版平均间隔 19.059 ms，平均显式等待 0.579 ms，主动让出 0.222 ms。逐帧扣除两项后仍有 18.258 ms，距每帧 16.667 ms 还差 1.591 ms。因此，消除读取停顿也需要同时降低常规帧耗时。
+
+[逐帧对照](../reports/tes4-1.0.228-cb6aa2fb/turn-delays-store-list-7059923b76d0-local.json)跨采样边界连续计算 Present 间隔，不能据此推算实际显示器丢帧数。检查点的 `setupUs` 计入下一间隔，验收保留这段耗时。按总时长排序，最慢 20 帧中两版分别有 19 和 18 帧收到页。扣除显式等待与让出时间后重新排序，两版前 20 帧分别只有 1 和 0 帧收到页。剩余时长仍含宿主调度等成本。
+
+- 内联版第 142 帧耗时 369.2 ms，显式等待 348.6 ms，收到 960 KiB 音效页。四次慢速 ReadFile 唤醒分别耗时 98.7、100.1、99.3、36.1 ms。下一步应跟踪首次知道文件和偏移量的时点，验证能否提前分批读取，维持现有带宽上限。
+- 第 5,370 帧耗时 131.801 ms，记录 95,599 次锁操作，无显式等待或收页，主动让出 0.2 ms。应单独采样该类帧的调用点，确认锁操作和寻路各占多少时间。
+- `pages` 依次表示音效、语音、音乐、其他资源的交付字节。交付与等待同时出现只能说明相关性。`slowWakes` 只收录至少 8 ms 的唤醒，依次给出符号、调用点和微秒数。
+
+进场请求量分别为 215,958,081 B 和 214,254,145 B。120 秒内交付资源页 15,372,748 B 和 16,079,643 B。两版滚动 100 ms / 1 s 请求峰值均为 256 KiB / 2 MiB，到达峰值均为 448 KiB / 2.0625 MiB。两次音乐缓冲欠载均为 0，最短提前量分别为 2,680 和 2,699 ms。未做听感验收，也未测试 R2 公网延迟。引擎缓存数据见上文，单独测量。
+
+完成上节构建后，依次运行以下命令。对照工具只读原始报告，输出使用新路径。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.outdoor_io --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --engine store-pair --music-timer --build build/units-probe/release --output build/units-probe/before.json
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.outdoor_io --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --engine list-miss --music-timer --build build/units-probe/inlined-lean --output build/units-probe/after.json
+.venv/bin/python -B -m tools.perf.turn_delays build/units-probe/before.json build/units-probe/after.json --output build/units-probe/delays.json
+.venv/bin/python -B -m unittest tests.test_turn_delays
+```
