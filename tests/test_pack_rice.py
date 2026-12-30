@@ -75,6 +75,13 @@ class RicePacks(unittest.TestCase):
             with patch.object(sound_rice, 'encode', return_value=bytes(len(best[1]) + extra)):
                 self.assertEqual(assets.encode_sound(self.page, rice=True), best)
 
+    def test_parallel_matches_single_process(self):
+        (self.game / SOUNDS).write_bytes(b''.join(bytes([n])+self.page[1:] for n in range(7)))
+        self.assertEqual(self.build('single',rice=True)[1],self.build('parallel',rice=True,jobs=2)[1])
+        for jobs in (0,-1,17,True):
+            with self.assertRaises(ValueError):
+                self.build('invalid',rice=True,jobs=jobs)
+
     def test_descriptor_limits(self):
         reader, report = self.build('rice', rice=True)
         root = reader.root

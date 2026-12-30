@@ -119,7 +119,36 @@ def scan(source, lock):
     return files, unique
 
 
-def write_objects(source, unique, root, *, delta=False, compact=False, rice=False):
+def _encode_page(item):
+    key,data,transform,compact,rice = item
+    codec,stored = encode_sound(data,compact=compact,rice=rice) if transform else encode(data)
+    return key,len(data),codec,stored
+
+
+def _pages(source, unique, label, delta, compact, rice):
+    for key, (owner, name, pos) in unique.items():
+        if owner != label:
+            continue
+        data = source.read_at(name, pos, PAGE)
+        if hashlib.sha256(data).digest() != key:
+            raise ValueError(f'Changed input {name} at {pos}')
+        transform = ((delta or compact or rice) and label == 'sounds' and
+                     name.casefold() == 'data/oblivion - sounds.bsa')
+        yield key,data,transform,compact,rice
+
+
+def _encoded(pages, jobs):
+    # Keep archive access, hashing and object layout on the parent. Only
+    # bounded, ordered pages cross the process boundary, never file handles.
+    if jobs == 1:
+        yield from map(_encode_page,pages)
+    else:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            yield from pool.map(_encode_page,pages,buffersize=2*jobs)
+
+
+def write_objects(source, unique, root, *, delta=False, compact=False, rice=False, jobs=1):
     records = {}
     codecs = Counter()
     for number, label in enumerate(GROUPS):
@@ -134,28 +163,23 @@ def write_objects(source, unique, root, *, delta=False, compact=False, rice=Fals
             pending.clear()
             blob.clear()
 
-        for key, (owner, name, pos) in unique.items():
-            if owner != label:
-                continue
-            data = source.read_at(name, pos, PAGE)
-            if hashlib.sha256(data).digest() != key:
-                raise ValueError(f'Changed input {name} at {pos}')
-            transform = ((delta or compact or rice) and label == 'sounds' and
-                         name.casefold() == 'data/oblivion - sounds.bsa')
-            codec, stored = encode_sound(data, compact=compact, rice=rice) if transform else encode(data)
+        pages = _pages(source,unique,label,delta,compact,rice)
+        for key, raw, codec, stored in _encoded(pages, jobs if label == 'sounds' else 1):
             codecs[RICE_CODECS[codec]] += 1
             if len(blob) + len(stored) > OBJECT:
                 flush()
-            pending.append((key, len(blob), len(stored), len(data), codec))
+            pending.append((key, len(blob), len(stored), raw, codec))
             blob.extend(stored)
         flush()
     return records, codecs
 
 
-def build(source, lock, root, *, delta=False, compact=False, rice=False):
+def build(source, lock, root, *, delta=False, compact=False, rice=False, jobs=1):
+    if type(jobs) is not int or not 1 <= jobs <= 16:
+        raise ValueError("expected 1 to 16 sound workers")
     files, unique = scan(source, lock)
     root.mkdir(parents=True, exist_ok=False)
-    records, codecs = write_objects(source, unique, root, delta=delta, compact=compact, rice=rice)
+    records, codecs = write_objects(source, unique, root, delta=delta, compact=compact, rice=rice, jobs=jobs)
     schema = 3 if rice else 2 if delta or compact else 1
     catalog = dict(schema=schema, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
     for item, pages in files:
@@ -302,8 +326,8 @@ def verify(source, lock, root, digest):
         checked(path, path.stem, path.stat().st_size)
 
 
-def run(source, lock, root, *, delta=False, compact=False, rice=False):
-    report = build(source, lock, root, delta=delta, compact=compact, rice=rice)
+def run(source, lock, root, *, delta=False, compact=False, rice=False, jobs=1):
+    report = build(source, lock, root, delta=delta, compact=compact, rice=rice, jobs=jobs)
     verify(source, lock, root, report['catalog'])
     return report
 
@@ -323,8 +347,9 @@ def main():
                         help='try separate Zstd blocks for schema 2 sound delta planes')
     sounds.add_argument('--sound-delta', action='store_true',
                         help='emit a schema 2 catalog with independent lossless sound page predictors')
+    parser.add_argument('--sound-jobs',type=int,default=1,help='parallel sound encoders (1 to 16)')
     args = parser.parse_args()
-    options = dict(delta=args.sound_delta, compact=args.sound_compact, rice=args.sound_rice)
+    options = dict(delta=args.sound_delta, compact=args.sound_compact, rice=args.sound_rice, jobs=args.sound_jobs)
     lock = json.loads((ROOT / 'profiles' / PROFILE / 'inputs.lock.json').read_bytes())
     if lock['profile'] != PROFILE or lock['schema'] != 1:
         parser.error('Profile mismatch')
