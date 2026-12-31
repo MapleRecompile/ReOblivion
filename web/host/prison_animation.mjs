@@ -3,16 +3,11 @@ export const neutralMarker=0x4001b8;
 // TES4 1.0.228, NiMultiTargetTransformController::Update (0x4757e0).
 // A single active interpolator with no key data returns its stored
 // transform. Still normalize the live quaternion and apply it every time.
-export function prisonAnimation({mem,get,valid,w:engine}) {
+export function prisonAnimation({mem,get,valid}) {
   const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length);
   const round=Math.fround,missing=0xff7fffff;
   let updates=0;
   function apply(cpu) {
-    if (engine?.scene_animation && cpu.buffer===engine.memory.buffer && cpu.byteOffset===engine.regs()) {
-      if (!engine.scene_animation()) return false;
-      updates++;
-      return true;
-    }
     const sp=cpu[4],owner=cpu[7],obj=cpu[6],i=cpu[3];
     if (!valid(sp,84) || get(sp)!==0x475880 || get(sp+64)!==0x977a58 ||
         get(sp+68)!==0xffffffff || get(sp+72)!==0x475aa1 ||

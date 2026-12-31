@@ -47,7 +47,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?9153:3762);
+  assert.equal(pcs.length,n===1?9149:3759);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -198,33 +198,6 @@ function exercise(w,run,pc,n,k) {
       f[3]=1;
       if (k) f[128+11*7]=k===1?1:NaN;
       break;
-    case 0x4755c4:
-      r[3]=0xabcdef01;
-      r[4]=base+3072+8*(k&1);
-      r[6]=src;
-      u[128]=base+1024;
-      u[130]=k===2?0:8;
-      u[140]=k===3?0:base+1280;
-      u[256+21]=k===4?0x775f20:0x7527b0;
-      break;
-    case 0x6e3ff0:
-      r[0]=0x7fffffff;
-      r[2]=0xabcdef80;
-      r[6]=src;
-      for (let i=1;i<32;i++) bytes[512+i]=(i*73)&255;
-      break;
-    case 0x7caac8:
-    case 0x7cab26: {
-      const back=pc===0x7cab26;
-      r[0]=back?src+124:src;
-      r[1]=0x19;
-      r[3]=back?src:src+128;
-      r[6]=k===2?src:base+1024;
-      r[7]=42;
-      for (let i=0;i<32;i++) u[128+i]=((i*3)<<16)|(back?43:42);
-      if (k===1) u[back?144:143]=back?42:43;
-      break;
-    }
     case 0x712680:
       r[1]=7;
       r[5]=0;
@@ -238,9 +211,7 @@ function exercise(w,run,pc,n,k) {
         bytes[1550+64*i]=7;
         bytes[1551+64*i]=i;
       }
-      if (k===2) u[262]=0; // second channel absent after a successful match
-      if (k===3) u[266]=0;
-      if (k===1) {
+      if (k) {
         bytes[1550]=0;
         u[389]=base+2048;
       }
@@ -341,9 +312,6 @@ function exercise(w,run,pc,n,k) {
       u[45]=u[46]=u[47]=4;
       bytes[47]=16;
       for (let i=0;i<16;i++) u[128+i]=((i+1)<<16)|3;
-      if (k===1) bytes[1027]=0x60; // threshold reached on the third mask
-      if (k===2) r[6]=src; // endpoint storage doubles as the mask table
-      if (k===3) u[131]+=1;
       break;
     case 0x7ac310:
       r[2]=0;
@@ -456,12 +424,10 @@ function exercise(w,run,pc,n,k) {
 for (const [pc,limits] of [
   [0x82deb0,Array(6).fill(1)], [0x7a4c50,Array(6).fill(1)],
   [0x8065b4,[12,12]], [0x4c1220,[3,2]], [0x614080,[3,2]],
-  [0x4755c4,[6,6,5,4,2]], [0x6e3ff0,[32]],
-  [0x7caac8,[16,7,11]], [0x7cab26,[16,7,11]],
-  [0x564c40,[400,23,23]], [0x712680,[27,7,20,20]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
+  [0x564c40,[400,23,23]], [0x712680,[27,7]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
   [0x7ce0a0,[47,5,5]], [0x666fc5,[48,47]], [0x667256,[8,4,4]],
   [0x66720c,[78,79,48,828,200,48,78,78,78,81,77,80]],
-  [0x666ec0,[27,19,189,83,120,27,108]], [0x7584a0,[6,6]], [0x7cb1a0,[49,12,7,13]], [0x7ac310,[15]],
+  [0x666ec0,[27,19,189,83,120,27,108]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
   [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],
   [0x7a59e0,[1,1]], [0x716f30,[1,1]], [0x749d40,[1,1]],
   [0x691e70,[98,98,55]], [0x4024a0,[96,57]], [0x744c16,Array(29).fill(4)],
@@ -473,7 +439,7 @@ for (const [pc,limits] of [
       if (pc===0x66720c && [0,1,3,9,10,11].includes(k)) assert.equal(expected.last,0x666fe3);
       const exits=new Map([[0x666ec0,k?0x5d8488:0x666fa9],[0x7cb1a0,0x7cb254],
         [0x7584a0,0x7584b5],[0x7ac310,0x7ac463],[0x759831,0x759831],[0x7eb7a0,0x7eb7a0]]);
-      if (exits.has(pc) && !(pc===0x666ec0 && k>=2) && !(pc===0x7cb1a0 && k)) assert.equal(expected.last,exits.get(pc),pc.toString(16));
+      if (exits.has(pc) && !(pc===0x666ec0 && k>=2)) assert.equal(expected.last,exits.get(pc),pc.toString(16));
     }
     assert.deepEqual(exercise(b,b.run_scene,pc,n,k),expected,`${pc.toString(16)} seed ${k} budget ${n}`);
   }
@@ -505,78 +471,3 @@ function support(w,fast,count,k) {
 }
 for (const n of [1,2,7,128,129]) for (let k=0;k<8;k++)
   assert.deepEqual(support(b,true,n,k),support(a,false,n,k));
-
-// Compare the Wasm partition and controller arithmetic against the host
-// paths, including the intermediate stores and camera-relative translation.
-{
-  const {compose}=await import('../web/host/prison_bounds.mjs');
-  const f=new Float32Array(b.memory.buffer,b.guest(),0x10000000/4);
-  const u=new Uint32Array(f.buffer,f.byteOffset,f.length);
-  const map=new Uint16Array(f.buffer,f.byteOffset+0x9000000,18);
-  const records=0x9001000,bones=0x9002000;
-  const matrix=new Float32Array(13),expected=new Float32Array(216);
-  let seed=19;
-  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2**31-1);
-  for (let n=0;n<128;n++) {
-    for (let j=0;j<3;j++) f[0xae8004/4+j]=random()*10000;
-    for (let i=0;i<18;i++) {
-      const index=map[i]=(i*7+n)%36;
-      const bone=u[bones/4+index]=0x9004000+512*index;
-      const a=bone/4+83,k=records/4+19*index;
-      for (let j=0;j<13;j++) {
-        f[a+j]=random()*4;
-        f[k+j]=random()*4;
-      }
-      compose(f,a,f,k,matrix,0);
-      for (let j=0;j<3;j++) {
-        for (let l=0;l<3;l++) expected[12*i+4*j+l]=matrix[3*j+l]*matrix[12];
-        expected[12*i+4*j+3]=matrix[9+j]-f[0xae8004/4+j];
-      }
-    }
-    const ptr=b.scene_palette(bones,records,0x9000000,36,18);
-    assert.ok(ptr);
-    assert.deepEqual(new Float32Array(f.buffer,ptr,216),expected);
-  }
-  map[17]=36;
-  assert.equal(b.scene_palette(bones,records,0x9000000,36,18),0);
-}
-
-// Replay the same controller against both the host and Wasm. Compare
-// timestamps, caller temporaries, normalized rotation and register state.
-{
-  const {prisonAnimation}=await import('../web/host/prison_animation.mjs');
-  const mem=new Uint32Array(b.memory.buffer,b.guest(),0xc00000/4);
-  const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length);
-  const get=p=>mem[p/4],put=(p,v)=>mem[p/4]=v;
-  const valid=(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength;
-  const cpu=new Uint32Array(b.memory.buffer,b.regs(),9);
-  const sp=0x11000,obj=0x12000,owner=0x13000,source=0x14000,blend=0x15000,targets=0x16000;
-  const missing=0xff7fffff;
-  put(0x9eb4e0,0x3f800000);put(0x9ebfbc,0x3ff00000);
-  put(0xa3dae0,missing);put(0xa3a9dc,0x7f7fffff);
-  put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);
-  put(0xa3d8fc,0x724350);put(0xa42444,0x776430);
-  put(sp,0x475880);put(sp+4,obj+4);put(sp+24,obj);put(sp+64,0x977a58);
-  put(sp+68,0xffffffff);put(sp+72,0x475aa1);f[sp/4+19]=4;
-  put(owner,0xa3c828);put(owner+8,72);put(owner+60,blend);put(owner+64,targets);put(owner+68,1);
-  put(targets,obj);put(obj,0xa3af90);put(obj+4,2);put(obj+256,2);
-  put(blend,0xa3d8b0);put(blend+12,0x10205);put(blend+24,source);f[blend/4+8]=3;
-  put(source,0xa423f8);f.set([10,11,12,0,0,2,0],source/4+3);put(source+40,missing);
-
-  const state=mem.subarray(sp/4,(targets+4)/4),base=state.slice();
-  function apply(n,fast) {
-    state.set(base);
-    cpu.set([0,obj+4,0,0,sp,0,obj,owner,0xc00190]);
-    for (let j=0;j<4;j++) f[source/4+6+j]=Math.sin(n+j);
-    if (n===0) f.fill(0,source/4+6,source/4+10);
-    if (n===1) f[source/4+2]=3;
-    if (n===2) put(source+44,1);
-    if (n===3) f[blend/4+8]=NaN;
-    if (n===4) put(source+12,missing);
-    if (n===5) put(owner+8,8);
-    const ok=fast?!!b.scene_animation():prisonAnimation({get,valid,mem}).apply(cpu);
-    assert.equal(ok,n>=4);
-    return {cpu:cpu.slice(),data:state.slice()};
-  }
-  for (let n=0;n<132;n++) assert.deepEqual(apply(n,true),apply(n,false));
-}
