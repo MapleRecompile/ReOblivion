@@ -11,6 +11,10 @@ from tools.scene_routes import slot, validate
 def group(trace, mapping):
     counts = Counter(trace)
     edges = Counter(zip(trace, trace[1:]))
+    return group_counts(counts, edges, mapping)
+
+
+def group_counts(counts, edges, mapping):
     # Greedily join the busiest edges first. Break ties in trace order.
     owners = {p: {p} for p, n in counts.items()
               if n >= 3 and f'0x{p-0x400000:08X}' in mapping}

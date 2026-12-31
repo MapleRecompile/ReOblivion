@@ -12,10 +12,12 @@ const {w:a}=await load(dir),{w:b}=await load(dir);
 assert.equal(typeof b.run_scene,'function');
 const source='generated/release/engine/';
 const plan=JSON.parse(readFileSync('tools/perf/opening_routes.json'));
-const market=JSON.parse(readFileSync('tools/perf/market_routes.json'));
-const groups=new Map(plan.map(([heads,rows])=>[rows[0][0],heads]));
-for (const [first,...entries] of market.entries) groups.get(first).push(...entries);
-plan.push(...market.groups);
+for (const name of ['market','actor']) {
+  const extra=JSON.parse(readFileSync(`tools/perf/${name}_routes.json`));
+  const groups=new Map(plan.map(([heads,rows])=>[rows[0][0],heads]));
+  for (const [first,...entries] of extra.entries) groups.get(first).push(...entries);
+  plan.push(...extra.groups);
+}
 const map=JSON.parse(readFileSync(source+'source-map.json'));
 const bounded=new Set();
 let file,lines;
@@ -43,7 +45,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?4655:1689);
+  assert.equal(pcs.length,n===1?9139:3750);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -141,3 +143,79 @@ function voiceSize(w,run,cut,fast) {
 }
 for (let cut=0;cut<=96;cut++)
   assert.deepEqual(voiceSize(b,b.run_scene,cut,true),voiceSize(a,a.run,cut,false));
+
+// Cut each batch at every block boundary, including a mid-loop side exit.
+// Compare physical x87 slots as well as live registers and guest memory.
+function exercise(w,run,pc,n,k) {
+  const base=0x9000000,src=base+512;
+  w.enter(pc);
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const r=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+  const bytes=new Uint8Array(cpu.buffer,w.guest()+base,4096);
+  const u=new Uint32Array(cpu.buffer,bytes.byteOffset,1024);
+  const f=new Float32Array(cpu.buffer,bytes.byteOffset,1024);
+  bytes.fill(0);
+  r[4]=base;
+  switch (pc) {
+    case 0x691e70:
+      r[3]=k===1?src+1:base+1024;
+      r[5]=0;
+      u[29]=src;
+      u[30]=src+(k===2?27:64);
+      u[9]=49;
+      for (let i=0;i<64;i++) bytes[512+i]=i+1;
+      break;
+    case 0x4024a0:
+      r[0]=src;
+      r[3]=0;
+      r[6]=base;
+      u[67]=48;
+      if (k) u[142]=0xffff;
+      break;
+    case 0x744c16:
+      r[0]=(k===1?src:base+1024)+20;
+      r[1]=src+32;
+      r[2]=4;
+      r[6]=src+20-r[0];
+      cpu[208]=k;
+      cpu[213]=(cpu[213]&~12)|((k&3)<<2); // x87 rounding control
+      f[9]=k===2?-0:0.375;
+      for (let i=128;i<320;i++) f[i]=(i-190)/13;
+      if (k===3) u[131]=0x7fc01234;
+      if (k===4) u[130]=0x7f800001;
+      if (k===5) r[6]+=32;
+      if (k===6) u[9]=0x7f800000;
+      if (k===7) r[0]=base+20;
+      break;
+    case 0x713c37:
+      r[0]=0x10000;
+      r[1]=48;
+      r[2]=src;
+      r[6]=42;
+      if (k) u[156]=42;
+      break;
+    case 0x626601:
+      r[0]=0;
+      r[1]=src;
+      r[6]=42;
+      for (let i=0;i<24;i++) u.set([src+i*12+8,i===23?0:src+i*12+12,k&&i===14?42:1],128+i*3);
+      break;
+    case 0x7c98f0:
+      r[0]=src+48*4;
+      r[1]=33;
+      for (let i=1;i<=48;i++) u[128+i]=i+32;
+      if (k) u[148]=32;
+      break;
+  }
+  const status=run(n);
+  return {status,pc:w.pc(),last:w.last(),cpu,bytes};
+}
+for (const [pc,limits] of [
+  [0x691e70,[98,98,55]], [0x4024a0,[96,57]], [0x744c16,Array(8).fill(4)],
+  [0x713c37,[96,57]], [0x626601,[96,59]], [0x7c98f0,[48,28]]
+]) {
+  for (const [k,end] of limits.entries()) for (let n=0;n<=end;n++) {
+    const expected=exercise(a,a.run,pc,n,k);
+    assert.deepEqual(exercise(b,b.run_scene,pc,n,k),expected,`${pc.toString(16)} seed ${k} budget ${n}`);
+  }
+}

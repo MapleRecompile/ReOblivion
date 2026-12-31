@@ -9,10 +9,11 @@ export function sceneDriver(w,scene) {
   function run(budget) {
     if (budget!==65536) return w.run(budget);
     const handler=scene();
-    if (!handler?.active()) return w.run(budget);
     // Older engines expose only run. Use one dispatcher for the entire
     // synchronous chain, including the short continuations.
     const execute=w.run_scene??w.run;
+    // Grouped guest blocks are independent of the rendering profile.
+    if (!handler?.active()) return execute(budget);
     let status=execute(budget);
     for (let i=0;i<32;i++) {
       if (status===unmapped) {

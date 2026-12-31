@@ -47,7 +47,7 @@ test('the scene driver leaves inactive scenes and diagnostic budgets alone and b
   assert.deepEqual(stretch.runs,[65536,1024,65536]);
 });
 
-test('only opening cell gameplay uses the grouped engine, including its continuations',()=>{
+test('all scenes use grouped dispatch but only active handlers resume continuations',()=>{
   let active=false;
   const calls=[],memory=new WebAssembly.Memory({initial:1});
   const driver=sceneDriver({memory,regs:()=>0,
@@ -60,8 +60,8 @@ test('only opening cell gameplay uses the grouped engine, including its continua
   assert.equal(driver.run(65536),2);
   active=false;
   assert.equal(driver.run(65536),2);
-  assert.deepEqual(calls,[['regular',65536],['regular',1],
-    ['scene',65536],['scene',1024],['scene',65536],['regular',65536]]);
+  assert.deepEqual(calls,[['scene',65536],['regular',1],
+    ['scene',65536],['scene',1024],['scene',65536],['scene',65536]]);
 });
 
 test('only a recognized allocator entry may resume across an import',()=>{

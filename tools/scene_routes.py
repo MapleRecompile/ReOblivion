@@ -1,5 +1,6 @@
-"""Group frequently adjacent guest blocks without rewriting their instructions."""
+"""Group frequently adjacent guest blocks and batch verified inner loops."""
 from functools import lru_cache
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -9,17 +10,41 @@ from tools.build_client import sha, snapshot
 PLAN = Path(__file__).with_name('perf') / 'opening_routes.json'
 MULTIPLIER = 2654435769
 SHIFT = 15
+BATCH = {
+    0x691e70: 'copy_bytes', 0x4024a0: 'scan_words', 0x626601: 'find_object',
+    0x713c37: 'find_pointer', 0x7c98f0: 'shift_suffix',
+}
+
+# Batches depend on the exact translated instructions, including side exits.
+LOOP_HASHES = {
+    0x4024a0: '3b20f8dec7889be680bc91afc82e69610a8abb768237475f6829db138f18fba6',
+    0x4024a7: '9767fe149be7cce4ca4307529c236c6d21a9246d0bae4cf103d59215afd0001b',
+    0x626601: '883e93f1f881f671628e08985b0bcc09019e7d813c0c36ed9ea6f13e1099633a',
+    0x626607: '689983c9ef1c98ec067543fb72db80c63e708e3e8d5bc5f71594aee39b9a9b6a',
+    0x62660b: '872a371b3403efd88defcc874dfaaf18989dffd2c06912f858a370a75b73f5c2',
+    0x626611: 'c39cc48035939413d044f31f1353061af39e2d2490b6a28e7d5f0f00a13b1b76',
+    0x691e70: 'b5f116afd03e47773ce161b1470ecfaac56bd22d5f0e3505b172d4eab6fd531d',
+    0x691e90: 'e7ef0e05498587d2c69994a276bbfae687c5055cf4935255913e2b73e8c8ad4d',
+    0x713c37: '898f0205da4f1f2d6046e2bef48ddc5edc622c89ae7a34781f2799ad8f6db332',
+    0x713c3f: 'e81fc335e4bb55542625575a5795b01ed1d56e7948c0483dbcf466c5872fd739',
+    0x744c16: '05bc2aa883b82dcaf784ce44b956797bcd22f7a8ffd7b0e8d94005263688df6d',
+    0x7c98f0: 'c5e5d4a5657341b4125334951258909ccb0b8960c71745920b5fbf18e3473bfc',
+}
 
 
-def release_plan():
+def release_plan(*, actors=True):
     plan = json.loads(PLAN.read_bytes())
-    market = json.loads(PLAN.with_name('market_routes.json').read_bytes())
-    # Some market paths enter the middle of existing groups. Identify
+
+    # Some paths enter the middle of existing groups. Identify
     # each by its lowest block PC so plan reordering cannot misroute it.
     groups = {rows[0][0]: heads for heads, rows in plan}
-    for first, *entries in market['entries']:
-        groups[first].extend(entries)
-    return plan + market['groups']
+    for name in ('market_routes.json', 'actor_routes.json') if actors else ('market_routes.json',):
+        routes = json.loads(PLAN.with_name(name).read_bytes())
+        for first, *entries in routes['entries']:
+            groups[first].extend(entries)
+        plan.extend(routes['groups'])
+        groups.update({rows[0][0]: heads for heads, rows in routes['groups']})
+    return plan
 
 
 def slot(pc):
@@ -64,6 +89,10 @@ def instructions(source, mapping, pcs):
         if (row['guestVA'] != f'0x{pc:08X}' or row['entry'] != f'fn_{pc:08x}'
                 or not 0 <= i < len(unit) or not unit[i].startswith(marker)):
             raise ValueError('wrong scene block')
+        if pc in LOOP_HASHES:
+            body = '\n'.join(unit[i+1:unit.index('}', i+1)])
+            if hashlib.sha256(body.encode()).hexdigest() != LOOP_HASHES[pc]:
+                raise ValueError(f'changed scene loop at {pc:#x}')
         yield unit[i].replace(marker, f'__attribute__((always_inline)) static void step_{pc:08x}(')
         yield from unit[i+1:unit.index('}', i+1)+1]
 
@@ -84,7 +113,11 @@ def groups(plan):
         yield '    default: __builtin_unreachable();'
         yield '    }'
         for pc, *targets in rows:
-            yield f'L_{pc:x}: step_{pc:08x}(c);'
+            yield f'L_{pc:x}:'
+            if pc in BATCH:
+                yield f'    {BATCH[pc]}(c, left);'
+            prefix = 'if (!weighted_rows(c)) ' if pc == 0x744c16 else ''
+            yield f'    {prefix}step_{pc:08x}(c);'
             yield f'    previous = {pc:#x}u;'
             if targets:
                 yield '    if (left && !reob_fault) {'
@@ -103,7 +136,7 @@ def groups(plan):
 def extend(source, driver, plan):
     pcs = validate(plan)
     mapping = json.loads((source / 'source-map.json').read_bytes())
-    code = ['namespace scene_routes {']
+    code = ['namespace scene_routes {', PLAN.with_name('scene_loops.inc').read_text()]
     code.extend(instructions(source, mapping, pcs))
     code.extend(groups(plan))
     code.append('}')
