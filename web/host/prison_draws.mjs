@@ -646,7 +646,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (pass>8) color=p.color;
     if (!row.packet) {
       untrack(row);
-      row.second=row.secondValues=undefined;
+      row.second=row.secondValues=row.specular=row.sunColor=undefined;
       row.packet=snapshot(p);
       row.first=frame;
       const bank=row.packet.constants.vs.F;
@@ -661,13 +661,16 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       casters.record(row,p,uploads);
       return;
     }
+    if (market && (pass===284 || pass===286 || pass===287)) {
+      const bank=row.packet.constants.ps.F;
+      row.specular??=new Float32Array(bank.buffer,bank.byteOffset+32,4);
+      row.attenuated=specular(row,true);
+    }
     if (market && !skinned && (reflection || outdoor.has(pass) || pass===118)) {
       const w=g.transform;
       row.outdoor=true;row.reflection=reflection;
       // Distant meshes can inherit a direction from the preceding item.
-      // Specular attenuation also depends on camera distance. Relearn
-      // these passes when the camera or the object changes position.
-      if (pass===118 || pass===284 || pass===286) {
+      if (pass===118) {
         row.origin??=new Float32Array(6);
         for (let i=0;i<3;i++) {
           row.origin[i]=floats[eye+i];
@@ -685,6 +688,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       if (row.lights.length===2) colors.set(row.lights[1],{row,i:1});
       return;
     }
+    if (market && pass===399) live.set(pass,row);
     if (stream) {
       row.packet.base=p.base;
       if (!row.stream) row.first=frame;
@@ -814,7 +818,11 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         !valid(row.skin,44) || src.pass!==pass || src===row || q.vs!==p.vs || q.ps!==p.ps) return false;
     for (let i=0;i<row.lights.length;i++) if (src.lights[i]!==row.lights[i]) return false;
     const v=p.constants.vs.F,live=q.constants.vs.F;
-    if (market) v.set(live.subarray(448,544),448);
+    if (market) {
+      v.set(live.subarray(448,544),448);
+      v.set(live.subarray(368,400),368);
+      p.constants.ps.F.set(q.constants.ps.F.subarray(16,32),16);
+    }
     if (row.direct) {
       if (!skinLighting(row,false)) return false;
       // Preserve the current light colors and the fog terms in c23..24.
@@ -880,10 +888,26 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     }
     return true;
   }
-  function unfaded(ps) {
-    const sun=live.get(132)?.packet?.constants.ps.F;
-    if (!sun) return false;
-    for (let i=32;i<48;i++) if (ps[i]!==sun[i]) return false;
+  // 0x87fd56 scales the three light channels by the shader property's
+  // current attenuation (0x87c8cd). The fourth word is copied unscaled.
+  // Only accept a direct match on the first property in 0x6fd340's list.
+  function specular(row,verify) {
+    const source=live.get(132);
+    if (!source?.packet || source.multi || source.lights[0]!==row.lights[0]) return false;
+    const link=get(row.obj+0x184),state=get(row.obj+0x200);
+    if (!valid(link,12) || !valid(state,28)) return false;
+    const shader=get(link+8);
+    if (!valid(shader,0x284) || get(state+24)!==shader || get(shader)!==0xa5a3c0 ||
+        get(0xa5a40c)!==0x8a6780 || get(0xa5a414)!==0x7a3c10) return false;
+    const fade=floats[shader/4+160],out=row.specular;
+    if (!(fade>=0 && fade<=1)) return false;
+    const bank=source.packet.constants.ps.F;
+    const sun=source.sunColor??=new Float32Array(bank.buffer,bank.byteOffset+32,4);
+    for (let i=0;i<4;i++) {
+      const value=i===3?sun[i]:round(sun[i]*fade);
+      if (!Number.isFinite(value) || (verify && !Object.is(value,out[i]))) return false;
+      if (!verify) out[i]=value;
+    }
     return true;
   }
   function replayOutdoor(row) {
@@ -891,6 +915,10 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     const src=live.get(pass),q=src?.packet;
     if (!q || src.multi || q.color!==p.color || q.vs!==p.vs || q.ps!==p.ps ||
         src.lights[0]!==row.lights[0] || !row.project || row.scale!==w[12] || !project(w,v,false,row.reflection)) return false;
+    if (pass===118) {
+      const direction=get(0xb51760);
+      if (!valid(direction,12) || !rt.guest[direction+8]) return false;
+    }
     if (row.origin) for (let i=0;i<3;i++) {
       if (row.origin[i]!==floats[eye+i] || row.origin[i+3]!==w[9+i]) return false;
     }
@@ -905,8 +933,8 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       if (pass===136 || pass===284 || pass===286 || pass===185 || pass===189) local(w,eye,v,100);
     }
     const ps=p.constants.ps.F;
-    if ((pass===284 || pass===286) && !unfaded(ps)) return false;
-    if (pass!==399 && pass!==284 && pass!==286) ps.set(q.constants.ps.F.subarray(32,48),32);
+    if ((pass===284 || pass===286) && (!row.attenuated || !specular(row,false))) return false;
+    if (pass!==399 && pass!==284 && pass!==286) ps.set(q.constants.ps.F.subarray(16,48),16);
     if (row.lights.length===2) {
       const id=row.lights[1],ref=colors.get(id),point=lightPoint(id);
       if (!point || !ref?.row.packet || ref.row.multi) return false;
@@ -955,7 +983,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       }
       const source=pose.packet.constants.vs.F;
       if (market && pass===287) {
-        if (pose.lights[0]!==row.lights[0] || !unfaded(ps)) return false;
+        if (pose.lights[0]!==row.lights[0] || !row.attenuated || !specular(row,false)) return false;
         v.set(source.subarray(208,224),208);v.set(source.subarray(448,544),448);
       }
       v.set(source.subarray(16,80),16);
@@ -972,6 +1000,11 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         else if (direct) local(g.transform,eye,row.values,100);
         else return false;
       }
+    }
+    if (market && pass===399) {
+      const src=live.get(pass);
+      if (!src?.packet || src.multi || src.packet.color!==p.color || src.packet.vs!==p.vs) return false;
+      v.set(src.packet.constants.vs.F.subarray(368,400),368);
     }
     if (pass===374 || pass===375) {
       const id=row.lights[0],same=g.shadows?.get(id);
@@ -1002,6 +1035,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         shadowPoint(g.transform,point,row.values,64);
         row.values[67]=src.values[67];
       }
+      if (market) v.set(src.packet.constants.vs.F.subarray(368,384),368);
       if (masked) p.images=[p.images[0],src.packet.images[0]];
       else p.images=src.packet.images;
       p.clipPlanes=src.packet.clipPlanes;

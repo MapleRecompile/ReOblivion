@@ -30,7 +30,7 @@ function fixture(retainVertices) {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,235:64,236:64,260:16,263:16,374:112,375:112})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,235:64,236:64,260:16,263:16,374:112,375:112,399:16})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -309,8 +309,14 @@ test('a different shader layout or number of lights stays on the guest path',()=
   }
 });
 
-test('market specular packets must relearn attenuation after motion',()=>{
-  const {scene,draw,packet,write,rt}=fixture();
+test('market specular draws read current fade and sunlight after motion',()=>{
+  const {scene,draw,packet,write,rt,packets}=fixture();
+  const link=0x1a000,state=0x1b000,shader=0x1c000;
+  write(b+0x184,link);write(link+8,shader);
+  write(b+0x200,state);write(state+24,shader);
+  write(shader,0xa5a3c0);write(0xa5a40c,0x8a6780);write(0xa5a414,0x7a3c10);
+  const sun=new Float32Array(packet.constants.ps.F.buffer,32,4);
+  sun.set([0.75,0.25,0.5,0.375]);
   write(cell+12,0x1bd20);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,2,3],0xb52450/4);
@@ -323,6 +329,7 @@ test('market specular packets must relearn attenuation after motion',()=>{
   v.set([-1,0,0],52);
   v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],112);
   v.set([-9,-18,-27],100);
+  f[(shader+0x280)/4]=1;
   function render() {
     scene.present();
     draw(a,132,[light]);
@@ -332,6 +339,17 @@ test('market specular packets must relearn attenuation after motion',()=>{
   for (let i=0;i<3;i++) assert.equal(render(),false);
   assert.equal(render(),true);
   f[0xb52450/4]++;
+  f[(shader+0x280)/4]=0.25;
+  sun.set([0.125,0.75,1,0.625]);
+  assert.equal(render(),true);
+  const {vs,ps}=packets.at(-1).constants;
+  assert.equal(new Float32Array(vs.F.buffer)[100],-8);
+  assert.deepEqual([...new Float32Array(ps.F.buffer,32,4)],[0.03125,0.1875,0.25,0.625]);
+  write(0xa5a414,0);
+  assert.equal(render(),false);
+  write(0xa5a414,0x7a3c10);
+  // The real draw supplied an unscaled color, so the new prediction
+  // cannot be used even though the shader table looks familiar again.
   assert.equal(render(),false);
 });
 
@@ -354,15 +372,37 @@ test('market canopy draws follow the current sun, camera, fog and shadow offsets
   }
   f.set([0,-3,-4],0xb523a0/4);
   f.set([4,5,6],0xb52450/4);
-  v[92]=900;v[132]=7;packet.constants.ps.F[32]=55;
+  v[92]=900;v[132]=7;packet.constants.ps.F[16]=41;packet.constants.ps.F[32]=55;
   scene.present();draw(a,132,[light]);
   assert.equal(draw(b,132,[light]),true);
   const {vs,ps}=packets.at(-1).constants;
   const out=new Float32Array(vs.F.buffer);
-  assert.deepEqual([out[3],out[7],out[53],out[54],out[92],out[132],ps.F[32]],
-    [12,45,Math.fround(0.6),Math.fround(0.8),900,7,55]);
+  assert.deepEqual([out[3],out[7],out[53],out[54],out[92],out[132],ps.F[16],ps.F[32]],
+    [12,45,Math.fround(0.6),Math.fround(0.8),900,7,41,55]);
   scene.present();
   assert.equal(draw(b,132,[light]),false); // No current pass to supply fog and colors.
+});
+
+test('market fog overlay requires a current source and follows the live fog range and color',()=>{
+  const {scene,draw,packet,packets,write,rt}=fixture();
+  write(cell+12,0x1bd20);
+  const f=new Float32Array(rt.guest.buffer);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
+  f.set([1,0,0,0,1,0,0,0,1,10,20,30,1],(b+0x14c)/4);
+  packet.vs.result.reflection.floatRegionBytes=400;
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,20,0,3,0,60,0,0,4,115,0,0,1,30]);
+  for (let i=0;i<3;i++) {
+    scene.present();draw(a,399);
+    assert.equal(draw(b,399),false);
+  }
+  v.set([100,40,0,0,0.5,0.25,0.75,0],92);
+  scene.present();draw(a,399);
+  assert.equal(draw(b,399),true);
+  const out=new Float32Array(packets.at(-1).constants.vs.F.buffer);
+  assert.deepEqual(out.slice(92,100),v.slice(92,100));
+  scene.present();
+  assert.equal(draw(b,399),false);
 });
 
 test('the market restores the landscape renderer and rejects unrelated callers',()=>{
