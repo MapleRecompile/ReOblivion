@@ -67,11 +67,33 @@ def supplemental_blocks(source, rows, mapping):
         pe.require(hashlib.sha256(packed).hexdigest() == digest, 'changed virtual entries')
         blocks += extend(targets, 'virtual', 0, expected)
     pe.require(not virtual_entries(image, mapped), 'additional virtual entries require review')
+    # Startup registers magic effect factories with 0x677370. The
+    # dispatcher at 0x67825b calls the selected factory indirectly.
+    effects = []
+    for pc in range(0x5c3000, 0x5c6900, 16):
+        data = image.data[pc:pc+15]
+        if (data[0] == 0x68 and data[5] == 0x68 and data[10] == 0xe8 and
+                pc+15+int.from_bytes(data[11:15], 'little', signed=True) == 0x277370):
+            effects.append(word(data, 1)-pe.BASE)
+    pe.require(len(effects) == 23 and all(r not in graph.known for r in effects),
+               'changed effect registration')
+    for expected, digest in [
+        (135, '1d8695b673457ef05602350a1a7598c490199a50792b1ad2f670586a53e5fcce'),
+        (1999, '6e4caf5097a76e81172fc47005648e4c67924af3290bcd79d736252afc61ade4'),
+        (32, 'bfd5576c19570438da2a421a65ce057252e8fe5666bc81e7e0c8db1c08192e86'),
+    ]:
+        packed = b''.join(r.to_bytes(4,'little') for r in effects)
+        pe.require(hashlib.sha256(packed).hexdigest() == digest, 'changed magic effect entries')
+        blocks += extend(effects, 'magic-effect', 0x27825b, expected)
+        effects = virtual_entries(image, mapped)
+    pe.require(not effects, 'additional magic effect callbacks require review')
     # These are non-indexed tail calls through a vptr. Retain the guest
     # load and dispatch its actual result. Do not infer a fixed destination.
     tails = {pc+pe.BASE:operand for pc,operand in graph.indirect.items()
              if graph.edges[pc][0] == 'indirect-jump'}
     pe.require(len(graph.switches) == 24 and tails == {
+        0x613fb5:'dword ptr [eax + 0x3c4]', 0x68c3bb:'dword ptr [edx + 0x9c]',
+        0x68c6e5:'dword ptr [eax + 0x9c]',
         0x6e4fa0:'dword ptr [edx + 0x90]', 0x7b3fc2:'dword ptr [eax + 0x54]',
         0x7b45ae:'dword ptr [eax + 0x54]', 0x7c73e5:'dword ptr [eax]',
         0x7c74be:'dword ptr [edx + 8]', 0x7e7a36:'dword ptr [eax + 0x24]',

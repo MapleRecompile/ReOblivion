@@ -38,6 +38,11 @@ test('skin light direction preserves signed zeros through the normal transform',
   f.set([1,-0,-0],0xb523a0/4);
   assert.ok(skin.sun(out,0));
   assert.deepEqual([...out],[-1,0,0]);
+  f.set([0,3,-4],0xb523a0/4);
+  assert.ok(skin.sun(out,0));
+  assert.deepEqual([...out],[0,Math.fround(-0.6),Math.fround(0.8)]);
+  f.fill(0,0xb523a0/4,0xb523a0/4+3);
+  assert.equal(skin.sun(out,0),false);
 });
 
 test('shadow strips read live positions, UVs, camera, target and fade, and reject changed indices',()=>{

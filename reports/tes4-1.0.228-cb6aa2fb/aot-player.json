@@ -2,9 +2,9 @@
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
   "sourceMapSha256": "9b46b6fee61617ea4f83c03427c53787bd51b89b5b4cbe714f3192e372092778",
   "totals": {
-    "blocks": 432713,
+    "blocks": 434879,
     "directEdgeGaps": 0,
-    "indirectSites": 31673,
+    "indirectSites": 31907,
     "traps": 11,
     "resumableCpuQueries": 531,
     "guardedSwitchesWithGaps": 0,
@@ -20,16 +20,16 @@
     "unboundImports": 81,
     "unboundImportsWithSites": 58,
     "indirectCoverage": {
-      "sites": 21,
-      "pairs": 12862,
+      "sites": 0,
+      "pairs": 0,
       "hints": 0,
       "overflow": false,
       "missingTargets": 0
     },
     "syntheticCoverage": {
-      "sites": 13,
-      "pairs": 147,
-      "hits": 155,
+      "sites": 16,
+      "pairs": 153,
+      "hits": 161,
       "overflow": false,
       "missingTargets": 0
     },
@@ -43,7 +43,7 @@
         "missing": []
       }
     },
-    "supplementalBlocks": 13980,
+    "supplementalBlocks": 16146,
     "history": {
       "reports": 134,
       "targets": 131,
@@ -986,7 +986,7 @@
       ]
     }
   ],
-  "wasmSha256": "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112",
+  "wasmSha256": "7a80602c7e71d9f4c209e72940a8c39a57f23b3499bf34fcc93feeb42f8620d0",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1148,8 +1148,7 @@
     "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112",
     "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112",
     "f7d07887f5632003cd21a9aa877a6ae6a9eae03feed7c7a3199bbda5395b8106",
-    "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112",
-    "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112"
+    "7a80602c7e71d9f4c209e72940a8c39a57f23b3499bf34fcc93feeb42f8620d0"
   ],
   "pendingSwitches": [],
   "unboundWithSites": [
@@ -1214,6 +1213,6 @@
   ],
   "havokReleaseReview": [],
   "virtualReview": [],
-  "supplementMapSha256": "1b03656593ae50cb8a0f31e29a4dae4d4513ee34db577c4f9bee17ee1de1f948",
-  "supplementSha256": "7f3ee06c33c2e77897cef015e53fdaf4e7ebe0c9bb197d8561bd52267bbee564"
+  "supplementMapSha256": "fbcb186aeb5d9d90f5a63612d521b282642925e09e11c5f92492f6d46b2998ae",
+  "supplementSha256": "3a8d369e0dcc2a72c16c545fe6202247ee549ce88d89eaf49159a83b465b1936"
 }

@@ -1,14 +1,12 @@
-"""Check the Imperial City fast path against a local TES4 1.0.228 master."""
+"""Check the original Imperial City benchmark cells against a local TES4 1.0.228 master."""
 
 import argparse
-import json
 from pathlib import Path
 import struct
-import subprocess
 import zlib
 
 from tools.analyze.interior_path import records
-from tools.analyze.pe import ROOT, require
+from tools.analyze.pe import require
 from tools.image.resources import _File
 from tools.image.source import open_source
 
@@ -43,6 +41,8 @@ def cells(file, start, end, world=None):
             if b'XCLC' not in data:
                 continue
             if world != 0x3c or data.get(b'EDID', b'').lower().startswith(b'icwaterfront'):
+                require(b'DATA' in data and data[b'DATA'] and not data[b'DATA'][0] & 1,
+                        f'expected exterior CELL {ident:#x}')
                 yield ident
 
 
@@ -51,16 +51,8 @@ def check(source):
     file = _File(source, path)
     expected = sorted(cells(file, 0, file.size))
     require(len(expected) == 566, 'unexpected district coverage')
-    script = """
-        import {isCityCell} from './web/host/prison_draws.mjs';
-        const result=[];
-        for (let id=0;id<0x1000000;id++) if (isCityCell(id)) result.push(id);
-        console.log(JSON.stringify(result));
-    """
-    actual = json.loads(subprocess.check_output(
-        ['node', '--input-type=module', '-e', script], cwd=ROOT))
-    require(expected == actual, 'city CELL list differs from the local master')
-    print(f'{len(actual)} Imperial City cells matched')
+    require(len(set(expected)) == len(expected), 'duplicate district cell')
+    print(f'{len(expected)} Imperial City exterior cells verified')
 
 
 if __name__ == '__main__':

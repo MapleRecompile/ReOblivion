@@ -30,7 +30,7 @@ diff --git a/web/host/d3d_draw.mjs b/web/host/d3d_draw.mjs
 +}
 
  // D3D's linear world rows become WGSL columns. The cofactor matrix
-@@ -79,30 +103,42 @@
+@@ -79,34 +103,46 @@
    // it as a vertex, so exclude ranges that could reference that value.
    if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
 -  const {renderWords:render,stage,sampler,material,lights}=state.drawState();
@@ -47,10 +47,15 @@ diff --git a/web/host/d3d_draw.mjs b/web/host/d3d_draw.mjs
    let blend;
    if (render[27]) {
      const src=render[19],dst=render[20];
--    if (render[171]!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10))
-+    if (!valid && (render[171]!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10)))
+     const op=render[171];
+-    if (!(src>=1 && src<=(program?11:10) && dst>=1 && dst<=10) ||
+-        (op!==1 && !(program && blendOps[op])))
++    if (!valid && (!(src>=1 && src<=(program?11:10) && dst>=1 && dst<=10) ||
++        (op!==1 && !(program && blendOps[op]))))
        return unsupported(program?'programmable blend mode':'blend mode');
-     blend={src,dst};
+     // MIN/MAX ignore both D3D factors. WebGPU requires ONE for both.
+     blend=op>=4?{src:2,dst:2}:{src,dst};
+     if (op!==1) blend.operation=blendOps[op];
    }
    const func=render[25];
 -  if (render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');

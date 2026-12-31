@@ -10,7 +10,8 @@ function fixture(retainVertices) {
   const cpu=new Uint32Array(guest.buffer,0,9);
   const write=(p,v)=>view.setUint32(p,v,true),get=p=>view.getUint32(p,true);
   write(0xabee6c,list);write(0xabee72,64);write(list+12,0x15000);
-  write(0xad51d4,player);write(player+64,cell);write(cell+12,0x1fbb9);
+  write(0xad51d4,player);write(player+64,cell);
+  write(cell,0xa0283c);write(cell+4,0x30);write(cell+0x24,1);write(cell+12,0x1fbb9);
   write(0xab3104,1024);write(0xab3108,768);write(0xad94e4,1);
   write(0xae8000,renderer);write(renderer,0xa36bf0);write(slot,method);write(slot-4,method);
   write(sp+16,0x8581b8);write(sp+40,0x85a21b);write(sp+104,0x85c40f);
@@ -47,9 +48,9 @@ function fixture(retainVertices) {
   return {cpu,scene,rt,write,get,draw,packets,packet,target,setup};
 }
 
-test('the prison hook requires live gameplay in the opening cell and restores both slots',()=>{
+test('the draw hook requires live gameplay with a valid cell and restores both slots',()=>{
   const {scene,write,get}=fixture();
-  for (const [p,v] of [[cell+12,1],[list+40,1],[list+140,1],[list+12,0],[0xab3104,800],[0xad94e4,0]]) {
+  for (const [p,v] of [[cell+12,0],[list+40,1],[list+140,1],[list+12,0],[0xab3104,800],[0xad94e4,0]]) {
     const old=get(p);
     scene.present();
     assert.equal(get(slot),marker);
@@ -70,7 +71,7 @@ test('actor hooks keep unknown methods and restore the original slots on leaving
   cpu[4]=sp;cpu[8]=pc;
   assert.ok(scene.resume({reason:'unmapped',pc}));
   assert.equal(cpu[8],0x5d6850);
-  write(cell+12,1);scene.present();
+  write(cell+12,0);scene.present();
   assert.equal(get(first),0x5d6850);
   assert.equal(get(other),0x5d6840);
 });
@@ -317,7 +318,7 @@ test('market specular draws read current fade and sunlight after motion',()=>{
   write(shader,0xa5a3c0);write(0xa5a40c,0x8a6780);write(0xa5a414,0x7a3c10);
   const sun=new Float32Array(packet.constants.ps.F.buffer,32,4);
   sun.set([0.75,0.25,0.5,0.375]);
-  write(cell+12,0x1bd20);
+  write(cell+0x24,0);write(cell+12,0x1bd20);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,2,3],0xb52450/4);
   f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
@@ -355,7 +356,7 @@ test('market specular draws read current fade and sunlight after motion',()=>{
 
 test('market canopy draws follow the current sun, camera, fog and shadow offsets',()=>{
   const {scene,draw,packet,packets,write,rt}=fixture();
-  write(cell+12,0x1bd20);
+  write(cell+0x24,0);write(cell+12,0x1bd20);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,2,3],0xb52450/4);
   f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
@@ -385,7 +386,7 @@ test('market canopy draws follow the current sun, camera, fog and shadow offsets
 
 test('market fog overlay requires a current source and follows the live fog range and color',()=>{
   const {scene,draw,packet,packets,write,rt}=fixture();
-  write(cell+12,0x1bd20);
+  write(cell+0x24,0);write(cell+12,0x1bd20);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
   f.set([1,0,0,0,1,0,0,0,1,10,20,30,1],(b+0x14c)/4);
@@ -413,7 +414,7 @@ test('the market restores the landscape renderer and rejects unrelated callers',
   scene.present();
   assert.equal(get(0x9fb0bc),0x494220);
   assert.equal(get(landscape),original);
-  write(cell+12,0x1bd20);
+  write(cell+0x24,0);write(cell+12,0x1bd20);
   scene.present();
   assert.equal(get(0x9fb0bc),0x4001c8);
   const hook=get(landscape);
@@ -431,7 +432,7 @@ test('the market restores the landscape renderer and rejects unrelated callers',
 
 test('reflection clips against the water plane and keeps terrain layers separate',()=>{
   const {scene,setup,write,get,cpu,rt,packet,target,packets}=fixture();
-  write(cell+12,0x1bd20);
+  write(cell+0x24,0);write(cell+12,0x1bd20);
   write(0xa36bf0+0x16c,0x6ce2a0);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,2,3],0xb52450/4);
@@ -488,6 +489,7 @@ test('Imperial City cells, the inn and the opening cell warm independently and r
   for (const id of [0x1fbb9,0x2c171,0x1bd20,0x1bd1f,0x1bd20,0x1bdbb,0x1bd70,0x1c29b,
       0x1bcf5,0x1bd93,0x1bd47,0x1bfe5,0x1bffc,0x5f4b,0x2c171,0x1fbb9,0x1bd20]) {
     write(cell+12,id);
+    write(cell+0x24,Number(id===0x1fbb9 || id===0x2c171));
     for (let i=0;i<4;i++) {
       scene.present();
       assert.equal(scene.active(),true);
@@ -501,13 +503,13 @@ test('Imperial City cells, the inn and the opening cell warm independently and r
   assert.equal(scene.active(),false);
   assert.equal(get(slot),method);
   assert.equal(target.beforeMutation,undefined);
-  write(list+24,0);write(cell+12,0x5e1f);
+  write(list+24,0);write(cell+12,0);
   scene.present();
   assert.equal(scene.active(),false);
   assert.equal(scene.openingCell(),false);
 });
 
-test('city hooks stop at district boundaries and require the supported display and HUD',()=>{
+test('exterior hooks follow the live CELL flags across worlds and require the supported display and HUD',()=>{
   const {scene,write,get,target}=fixture();
   const landscape=0xa36bf0+0x16c;
   write(landscape,0x6ce2a0);
@@ -520,17 +522,39 @@ test('city hooks stop at district boundaries and require the supported display a
     assert.equal(get(0x9fb0bc)!==0x494220,enabled);
     assert.equal(!!target.beforeMutation,enabled);
   }
-  for (const outside of [0x1bcf2,0x1bdf0,0x5f4f,0x5f6a,0x2c12b,0x101bd1f]) {
-    check(0x1bd1f,true);
-    check(outside,false);
-  }
-  for (const [address,invalid,original] of [[0xab3104,1920,1024],[0xab3108,1080,768],
+  write(cell+0x24,0);
+  for (const id of [0x2864f,0x28635,0x2864b,0x5e1f,0x101bd1f]) check(id,true);
+  write(cell+0x24,1);
+  scene.present();
+  assert.equal(scene.active(),true);
+  assert.equal(get(landscape),0x6ce2a0);
+  assert.equal(get(0x9fb0bc),0x494220);
+  write(cell+0x24,0);
+  check(0x101bd1f,true);
+  for (const [address,invalid,original] of [[cell,0xa02840,0xa0283c],[cell+4,0x31,0x30],[0xab3104,1920,1024],[0xab3108,1080,768],
       [0xad94e4,0,1],[list+24,1,0],[list+12,0,0x15000]]) {
     check(0x1bd1f,true);
     write(address,invalid);
     check(0x1bd1f,false);
     write(address,original);
   }
+});
+
+test('reloading a cell at a new address discards retained draws even with the same form ID',()=>{
+  const {scene,draw,packet,write,rt}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=64;
+  write(cell+12,0x22ff6);
+  for (let i=0;i<4;i++) {
+    scene.present();
+    draw(a,260);
+    assert.equal(draw(b,260),i===3);
+  }
+  rt.guest.copyWithin(cell+256,cell,cell+64);
+  write(player+64,cell+256);
+  scene.present();
+  assert.equal(scene.active(),true);
+  draw(a,260);
+  assert.equal(draw(b,260),false);
 });
 
 test('switching out of the cell drops old bindings even if the same addresses return',()=>{
@@ -541,8 +565,10 @@ test('switching out of the cell drops old bindings even if the same addresses re
     assert.equal(draw(b,260),i===3);
   }
   write(cell+12,0x1fbba);scene.present();
-  assert.equal(get(slot),method);
-  assert.equal(target.beforeMutation,undefined);
+  assert.equal(get(slot),marker);
+  assert.equal(typeof target.beforeMutation,'function');
+  draw(a,260);
+  assert.equal(draw(b,260),false);
   write(cell+12,0x1fbb9);scene.present();
   draw(a,260);
   assert.equal(draw(b,260),false);
@@ -868,7 +894,7 @@ test('geometry continuations respect bound overrides and restore owned prison me
     write(vt+0x78,0x741881);
     assert.deepEqual(resume(ret),[sp+4,ret]);
   }
-  write(cell+12,1);scene.present();
+  write(cell+12,0);scene.present();
   assert.equal(scene.active(),false);
   for (const [p,method] of slots) assert.equal(get(p),method===0x741880?0x741881:method);
 });
@@ -1136,8 +1162,13 @@ test('shadow generation requires the depth pass call site and a live target for 
   }
 });
 
-for (const pass of [101,204]) test(`independent skin roots recompute camera, point lights and bones on pass ${pass}`,()=>{
+for (const pass of [101,139,141,204]) test(`independent skin roots recompute camera, point lights and bones on pass ${pass}`,()=>{
   const {scene,write,draw,packet,packets,rt}=fixture();
+  const outside=pass===139 || pass===141;
+  if (outside) {
+    write(cell+12,0x2864f);
+    write(cell+0x24,0);
+  }
   const data=0x23000,info=0x24000,parts=0x25000,root=0x26000,bones=0x27000;
   const part=0x28000,order=0x29000,records=0x30000,bone=0x31000,other=0x32000;
   const f=new Float32Array(rt.guest.buffer),values=new Float32Array(packet.constants.vs.F.buffer);
@@ -1159,7 +1190,7 @@ for (const pass of [101,204]) test(`independent skin roots recompute camera, poi
   write(light+256,0x33000);write(light+260,0x34000);
   f[0x33000/4+92]=20;f[0x34000/4+92]=30;
   packet.vs.result.reflection.floatRegionBytes=4096;
-  const lights=pass===101?[1,light,light+4]:[1,light];
+  const lights=outside?[1]:pass===101?[1,light,light+4]:[1,light];
   for (let i=1;i<=6;i++) {
     scene.present();
     f[b/4+92]=i;f[bone/4+92]=i;
@@ -1170,7 +1201,8 @@ for (const pass of [101,204]) test(`independent skin roots recompute camera, poi
     values.set([1,0,0,i,0,1,0,0,0,0,1,0,0,0,1,0],4);
     values[52]=-1;values[68]=20-i;values[72]=pass===101?30-i:0;values[100]=-i;
     values.set([1,0,0,i,0,1,0,0,0,0,1,0],168);
-    if (i===5) f[0xb523a0/4]=0;
+    if (outside && i===4) f.set([0,3,-4],0xb523a0/4);
+    if (i===5) f.fill(0,0xb523a0/4,0xb523a0/4+3);
     if (i===6) {
       f[0xb523a0/4]=1;
       write(0x22000+16,0);
@@ -1178,7 +1210,10 @@ for (const pass of [101,204]) test(`independent skin roots recompute camera, poi
     assert.equal(draw(b,pass,lights),i===4);
     if (i===4) {
       const {vs,ps}=packets.at(-1).constants,v=new Float32Array(vs.F.buffer);
-      assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,pass===101?26:0,14,-4,4,24]);
+      if (outside) {
+        assert.deepEqual([...v.slice(52,55)],[0,Math.fround(-0.6),Math.fround(0.8)]);
+        assert.deepEqual([v[7],v[100],v[171]],[4,-4,4]);
+      } else assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,pass===101?26:0,14,-4,4,24]);
     }
   }
 });
@@ -1388,7 +1423,7 @@ test('city unload calls both original frees and the live reference import on the
 
 test('city foliage shares live wind and recomputes the twice-normalized pixel light for each mesh',()=>{
   const {scene,draw,packet,packets,write,rt}=fixture();
-  write(cell+12,0x1bd1f);
+  write(cell+0x24,0);write(cell+12,0x1bd1f);
   const f=new Float32Array(rt.guest.buffer);
   f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 1,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0],(renderer+0x980)/4);
   const r=Math.fround(-0.8205587863922119),s=Math.fround(-0.5715621709823608),scale=Math.fround(1.1);
@@ -1434,7 +1469,7 @@ test('city foliage shares live wind and recomputes the twice-normalized pixel li
 test('city point specular uses unattenuated c3 and the current object fade, never preceding c2',()=>{
   const {scene,draw,packet,write,rt,packets}=fixture();
   const link=0x1a000,state=0x1b000,shader=0x1c000,point=0x1d000;
-  write(cell+12,0x1bd1f);
+  write(cell+0x24,0);write(cell+12,0x1bd1f);
   write(b+0x184,link);write(link+8,shader);
   write(b+0x200,state);write(state+24,shader);
   write(shader,0xa5a3c0);write(0xa5a40c,0x8a6780);write(0xa5a414,0x7a3c10);

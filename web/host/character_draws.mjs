@@ -5,7 +5,7 @@ import {prisonVertices} from './prison_vertices.mjs';
 import {prisonQueries} from './prison_queries.mjs';
 import {prisonHud} from './prison_hud.mjs';
 import {prisonBounds} from './prison_bounds.mjs';
-import {prisonDraws,isCityCell} from './prison_draws.mjs';
+import {prisonDraws} from './prison_draws.mjs';
 
 // TES4 1.0.228 NiDX9Renderer::RenderTriShape / RenderTriStrips. Both
 // virtual slots enter the same void thiscall (ret 4). The header address
@@ -153,7 +153,7 @@ export function characterDraws(w,rt,target) {
   const valid=(p,n)=>p>=65536 && !(p&3) && p<=rt.guest.length-n;
   const original=target.drawProgrammable;
   const rows=[],groups=[],poses=new Map(),updated=new Set();
-  let owner=0,cell=0,city=false,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  let owner=0,cell=0,cellPtr=0,exterior=false,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
   const fixed=target.drawIndexed;
   const hud=prisonHud({get,valid,mem,draw:p=>fixed.call(target,p)});
   if (fixed) target.drawIndexed=function(p,query) {
@@ -171,7 +171,7 @@ export function characterDraws(w,rt,target) {
   function hookPrison(install) {
     vertices.hook(install);
     for (const [slot,method,pc] of prisonSlots) {
-      if (install && (pc===terrainMarker || pc===reflectionMarker) && !city) continue;
+      if (install && (pc===terrainMarker || pc===reflectionMarker) && !exterior) continue;
       if (install && get(slot)===method) {
         mem[slot/4]=pc;
         installed.add(slot);
@@ -238,20 +238,23 @@ export function characterDraws(w,rt,target) {
     const next=dialog || (nextCell?prison:0);
     // A direct teleport can change cells without a loading frame.
     // Never carry packets or retained streams across cell boundaries.
-    if (next!==owner || nextCell!==cell) {
+    const nextPtr=nextCell?get(get(0xad51d4)+64):0;
+    const outdoors=next===prison && prison.exterior();
+    if (next!==owner || nextCell!==cell || nextPtr!==cellPtr || outdoors!==exterior) {
       if (owner) {
         for (const p of slots) if (get(p)===marker) mem[p/4]=method;
         if (owner===prison) hookPrison(false);
         target.beforeMutation=undefined;
       }
       invalidate();
-      owner=cell=0;
-      city=false;
+      owner=cell=cellPtr=0;
+      exterior=false;
       if (next && slots.every(p=>get(p)===method)) {
         for (const p of slots) mem[p/4]=marker;
         owner=next;
         cell=nextCell;
-        city=isCityCell(cell);
+        cellPtr=nextPtr;
+        exterior=outdoors;
         if (next===prison) hookPrison(true);
         target.beforeMutation=beforeMutation;
       }
@@ -403,7 +406,7 @@ export function characterDraws(w,rt,target) {
         const list=cpu[1];
         lists.resume(cpu,true);
         // Recycle the detached node before its successors, in guest order.
-        if (city && cpu[8]!==0x494390) prison.extendTerrain(sp,list);
+        if (exterior && cpu[8]!==0x494390) prison.extendTerrain(sp,list);
       } else if (stop.pc===materialMarker) {
         cpu[8]=0x870df0;
         queries.material(cpu);
@@ -435,9 +438,9 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===textureMarker) {
         if (!states.texture(cpu)) cpu[8]=0x6dfae0;
       } else if (stop.pc===constantMarker) {
-        if (!states.constants(cpu,city)) cpu[8]=0x933a00;
+        if (!states.constants(cpu,exterior)) cpu[8]=0x933a00;
       } else if (stop.pc===sortMarker) {
-        if (!states.sortConstants(cpu,city)) cpu[8]=0x9343f0;
+        if (!states.sortConstants(cpu,exterior)) cpu[8]=0x9343f0;
       } else return vertices.resume(cpu);
       return true;
     }
@@ -518,7 +521,7 @@ export function characterDraws(w,rt,target) {
     return receive(event);
   };
   function allocate(cpu) {
-    return city && queries.lookup(cpu) || lists.allocate(cpu);
+    return exterior && queries.lookup(cpu) || lists.allocate(cpu);
   }
   function temporary(cpu) {
     return get(cpu[4])===0x475880?animation.apply(cpu):queries.temporary(cpu);

@@ -1115,6 +1115,13 @@ test('triangle lists validate signed vertex bounds and preserve draw offsets acr
   assert.equal(packets[1].start,2);
   assert.equal(draw(0xffffffff,1),0);
   assert.equal(packets.at(-1).base,-1);
+  assert.equal(dev(57,7,0),0);
+  assert.equal(draw(),0);
+  assert.equal(packets.at(-1).depth,false);
+  assert.equal(packets.at(-1).write,false);
+  assert.equal(dev(57,7,2),0);
+  assert.match(draw().pending,/render state/);
+  assert.equal(dev(57,7,1),0);
   // A submitted packet owns all mutable state, even if the guest changes
   // material, transforms and viewport immediately after the call.
   guest.fill(0,p+64,p+132);
@@ -1880,7 +1887,7 @@ test('program strip decoder validates geometry and sends live registers and samp
     expectedBlend={src,dst};
     assert.equal(draw(),0);
   }
-  assert.equal(dev(57,171,2),0);
+  assert.equal(dev(57,171,6),0);
   assert.match(draw().pending,/blend mode/);
   assert.equal(dev(57,171,1),0);
   assert.equal(dev(57,20,11),0);
@@ -1907,6 +1914,20 @@ test('program strip decoder validates geometry and sends live registers and samp
   sampler.type='2d';
   assert.equal(draw(),0);
   assert.equal(submissions,19);
+  assert.equal(dev(57,27,1),0);
+  assert.equal(dev(57,19,5),0);
+  assert.equal(dev(57,20,2),0);
+  for (const [op,operation] of [[2,'subtract'],[3,'reverse-subtract'],[4,'min'],[5,'max']]) {
+    assert.equal(dev(57,171,op),0);
+    expectedBlend={src:op>=4?2:5,dst:2,operation};
+    assert.equal(draw(),0);
+  }
+  assert.equal(dev(57,171,1),0);
+  assert.equal(dev(57,19,11),0);
+  expectedBlend={src:11,dst:2};
+  assert.equal(draw(),0);
+  assert.equal(dev(57,27,0),0);
+  expectedBlend=undefined;
   let actual;
   target.drawProgrammable=packet=>{actual=packet;return 0;};
   for (const [bits,bias] of [[0xbe800000,-0.25],[0x3fc00000,1.5],[0,0]]) {

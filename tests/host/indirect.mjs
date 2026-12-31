@@ -53,7 +53,33 @@ for (const [block,offset] of tails) {
     assert.equal(cpu[1],obj);
   }
 }
-assert.equal(new Set(sample.edges.map(e=>e.site)).size,13);
+// Magic effects forward to the receiver's live vtable after unwinding
+// saved registers. Exercise both destinations without invoking the callee.
+for (const [block,slot,pops,arg] of [[0x613fb0,0x3c4,0],[0x68c3ad,0x9c,2,1],[0x68c6d2,0x9c,3,6]]) {
+  for (const target of [0x67ca80,0x67caa0]) {
+    w.enter(block);
+    cpu[0]=cpu[1]=cpu[3]=obj;cpu[4]=sp;
+    put(obj,buffer);put(obj+0x58,obj);put(obj+0x10,obj);put(obj+0x38,0);
+    put(buffer+slot,target);
+    for (let i=0;i<pops;i++) put(sp+4*i,100+i);
+    const top=sp+4*pops;
+    put(top,0x401010);put(top+4,0);
+    step(block);
+    assert.equal(w.pc(),target);
+    assert.equal(cpu[1],obj);
+    assert.equal(cpu[4],top);
+    assert.equal(read(top),0x401010);
+    if (pops) {
+      assert.equal(cpu[7],100);assert.equal(cpu[6],101);
+      assert.equal(read(top+4),arg);
+    }
+    if (pops===3) {
+      assert.equal(cpu[3],102);
+      assert.equal(read(obj+0x38),obj);
+    }
+  }
+}
+assert.equal(new Set(sample.edges.map(e=>e.site)).size,16);
 assert.equal(sample.overflow,false);
 
 // RDTSC must resume once at the exact successor without replaying stores.
@@ -73,4 +99,4 @@ assert.equal(w.pc(),0x78cf0b);
 if (process.argv[3]) await writeFile(process.argv[3],JSON.stringify({
   profile,wasmSha256:hash,supplementSha256:audit.supplementSha256,synthetic:true,indirectEdges:sample,
 })+'\n');
-console.log('131 console calls and 24 virtual tail jumps,',sample.edges.length,'unique edges, RDTSC and INT3 passed');
+console.log('131 console calls and 30 virtual tail jumps,',sample.edges.length,'unique edges, RDTSC and INT3 passed');

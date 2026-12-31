@@ -241,16 +241,16 @@ export function vertexProgram(translator,vs,layout,bgraInputLocations=packedLoca
   return result;
 }
 
-// D3DBLEND_ZERO through D3DBLEND_INVDESTCOLOR, ADD only. WebGPU
+// D3DBLEND_ZERO through D3DBLEND_SRCALPHASAT. WebGPU
 // evaluates color factors using the alpha component for the alpha equation.
 const factors=[null,'zero','one','src','one-minus-src','src-alpha','one-minus-src-alpha',
-  'dst-alpha','one-minus-dst-alpha','dst','one-minus-dst'];
+  'dst-alpha','one-minus-dst-alpha','dst','one-minus-dst','src-alpha-saturated'];
 
 export function blendComponent(blend) {
   if (!blend) return;
   const srcFactor=factors[blend.src],dstFactor=factors[blend.dst];
   if (!srcFactor || !dstFactor) throw Error('unsupported blend factors');
-  return {srcFactor,dstFactor,operation:'add'};
+  return {srcFactor,dstFactor,operation:blend.operation??'add'};
 }
 
 const operations=[null,'keep','zero','replace','increment-clamp','decrement-clamp','invert','increment-wrap','decrement-wrap'];
@@ -364,7 +364,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       a.cull===packet.cull && a.mask===packet.mask && a.compare===packet.compare &&
       a.write===packet.write && a.clip===!!packet.clipPlanes && a.depth===depth && a.strip===strip &&
       a.alpha===!!packet.alphaTest && a.bias===!!packet.lodBias && a.cube===(packet.cubeMask??0) &&
-      a.src===blend?.src && a.dst===blend?.dst && a.stencil===!!s &&
+      a.src===blend?.src && a.dst===blend?.dst && a.operation===blend?.operation && a.stencil===!!s &&
       (!s || a.fail===s.fail && a.depthFail===s.depthFail && a.pass===s.pass &&
         a.stencilCompare===s.compare && a.readMask===s.readMask && a.writeMask===s.writeMask);
   }
@@ -651,7 +651,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
         format,sampleCount,indexSize,cull,mask,
         compare,write,depth,strip,clip:!!packet.clipPlanes,
         alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
-        dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
+        dst:blend?.dst,operation:blend?.operation,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
         pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask,fields.clip)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }

@@ -1,5 +1,6 @@
 // XYZ and one UV set, optionally with normals and/or packed diffuse.
 // Other cascades and programmable shaders must not fall through this path.
+const blendOps=[null,'add','subtract','reverse-subtract','min','max'];
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
@@ -117,9 +118,13 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   let blend;
   if (render[27]) {
     const src=render[19],dst=render[20];
-    if (render[171]!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10))
+    const op=render[171];
+    if (!(src>=1 && src<=(program?11:10) && dst>=1 && dst<=10) ||
+        (op!==1 && !(program && blendOps[op])))
       return unsupported(program?'programmable blend mode':'blend mode');
-    blend={src,dst};
+    // MIN/MAX ignore both D3D factors. WebGPU requires ONE for both.
+    blend=op>=4?{src:2,dst:2}:{src,dst};
+    if (op!==1) blend.operation=blendOps[op];
   }
   const func=render[25];
   if (render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');
@@ -224,8 +229,10 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (render[8]!==3 || render[9]!==2 || render[26] ||
       render[28] || render[52] || render[136]!==1 || render[151] ||
       render[152] || render[156] || render[167] ||
-      render[175] || render[194] || render[195] || render[206] || render[7]!==1)
+      render[175] || render[194] || render[195] || render[206] || (render[7]!==0 && render[7]!==1))
     return unsupported('render state');
+  // A bound surface does not imply depth testing. ZENABLE also gates writes.
+  depth=depth && render[7]===1;
   const cull=render[22],compare=render[23],mask=render[168];
   if (cull<1 || cull>3 || compare<1 || compare>8 || mask>15) return invalid;
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);

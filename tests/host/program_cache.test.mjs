@@ -756,6 +756,28 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   renderer.close();
 });
 
+test('identical factors with additive and reverse subtract operations use separate pipelines',async t=>{
+  const {renderer,packet,draw,bindings,device}=setup(t,{batch:true});
+  const create=device.createRenderPipelineAsync,blends=[];
+  device.createRenderPipelineAsync=desc=>{
+    blends.push(desc.fragment.targets[0].blend);
+    return create(desc);
+  };
+  packet.blend={src:5,dst:2};
+  await draw();
+  packet.blend.operation='reverse-subtract';
+  await draw();
+  delete packet.blend.operation;
+  await draw();
+  assert.equal(blends.length,2);
+  for (const channel of ['color','alpha']) {
+    assert.equal(blends[0][channel].operation,'add');
+    assert.deepEqual(blends[1][channel],{srcFactor:'src-alpha',dstFactor:'one',operation:'reverse-subtract'});
+  }
+  assert.equal(bindings.pipelines.at(-1),bindings.pipelines[0]);
+  renderer.close();
+});
+
 test('pipeline lookup distinguishes colliding flags, target formats and mutable blend factors',async t=>{
   const {renderer,packet,draw,bindings,pipelines}=setup(t,{batch:true});
   await draw();

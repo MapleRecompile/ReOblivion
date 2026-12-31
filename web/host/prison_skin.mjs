@@ -81,10 +81,13 @@ export function prisonSkin({get,valid,mem}) {
     return prepare(w) && position(at,out,k);
   }
   // 0x871a60 negates the light before D3DXVec3TransformNormal.
-  // Keep both zero terms: their signs can affect the stored float3.
+  // D3DX stores a float3 before normalization. Keep signed zeros even
+  // for axis-aligned interior lights.
   function sun(out,k) {
-    const u=-f[0xb523a4/4],v=-f[0xb523a8/4];
-    const x=-m[16]+u*m[20]+v*m[24],y=-m[17]+u*m[21]+v*m[25],z=-m[18]+u*m[22]+v*m[26];
+    const t=-f[0xb523a0/4],u=-f[0xb523a4/4],v=-f[0xb523a8/4];
+    const x=Math.fround(t*m[16]+u*m[20]+v*m[24]);
+    const y=Math.fround(t*m[17]+u*m[21]+v*m[25]);
+    const z=Math.fround(t*m[18]+u*m[22]+v*m[26]);
     const scale=1/Math.sqrt(x*x+y*y+z*z);
     if (!Number.isFinite(scale)) return false;
     out[k]=x*scale;out[k+1]=y*scale;out[k+2]=z*scale;

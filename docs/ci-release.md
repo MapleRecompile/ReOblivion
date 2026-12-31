@@ -31,7 +31,7 @@ PR、分支推送、v 开头的标签和手动运行均触发构建。Linux 和 
 .venv/bin/python -B -m tools.export.release build/source-candidate
 ```
 
-[导出器](../tools/export/release.py) 在 post 上应用 1,439 区、点积、成对存储和栈合并优化，另从 video 提取 332 个菜单基本块，连同鼠标弹簧、控制台、回调和虚函数生成 13,980 块的[补充模块](aot-gaps.md#虚表候选复核)。提交生成源码时同步更新同目录的 `blocks.jsonl`。引擎初始化表含原版程序段，用于还原初始内存。只维护选定的 `engine/` 与 `menu/`，保留上游声明。变更后检查 manifest 与生成文件的一致性、入口和布局，核对 [引擎](../tools/perf/dispatch_builds.json) 和 [菜单模块](../tools/export/menu_blocks.py) 的摘要，再更新发布树和相关校验。游戏资源、存档、开发构建和对象缓存不入库。
+[导出器](../tools/export/release.py) 在 post 上应用 1,439 区、点积、成对存储和栈合并优化，另从 video 提取 332 个菜单基本块，连同鼠标弹簧、控制台、回调和虚函数生成 16,146 块的[补充模块](aot-gaps.md#虚表候选复核)。提交生成源码时同步更新同目录的 `blocks.jsonl`。引擎初始化表含原版程序段，用于还原初始内存。只维护选定的 `engine/` 与 `menu/`，保留上游声明。变更后检查 manifest 与生成文件的一致性、入口和布局，核对 [引擎](../tools/perf/dispatch_builds.json) 和 [菜单模块](../tools/export/menu_blocks.py) 的摘要，再更新发布树和相关校验。游戏资源、存档、开发构建和对象缓存不入库。
 
 ## 资源大小
 
