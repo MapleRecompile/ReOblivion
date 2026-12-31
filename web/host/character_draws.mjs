@@ -165,7 +165,7 @@ export function characterDraws(w,rt,target) {
   const bounds=prisonBounds({mem,get,valid});
   const vertices=prisonVertices({mem,get,valid});
   const states=prisonStates({mem,get,valid});
-  const animation=prisonAnimation({get,valid,mem});
+  const animation=prisonAnimation({get,valid,mem,w});
   const queries=prisonQueries({mem,get,valid});
   const installed=new Set();
   function hookPrison(install) {
@@ -179,7 +179,7 @@ export function characterDraws(w,rt,target) {
     }
     if (!install) installed.clear();
   }
-  const prison=prisonDraws({get,valid,mem,rt,snapshot,track,retain:target.retainVertices,
+  const prison=prisonDraws({get,valid,mem,w,rt,snapshot,track,retain:target.retainVertices,
     draw:p=>original.call(target,p)});
   function invalidate() {
     prison.clear();hud.clear();

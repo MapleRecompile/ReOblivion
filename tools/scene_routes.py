@@ -12,6 +12,8 @@ PLAN = Path(__file__).with_name('perf') / 'opening_routes.json'
 MULTIPLIER = 2654435769
 SHIFT = 15
 BATCH = {
+    0x6e3ff0: 'hash_bytes', 0x7cb200: 'ray_run',
+    0x7caac8: 'toggle_masks<false>', 0x7cab26: 'toggle_masks<true>',
     0x666ec0: 'scan_actors', 0x666fc5: 'count_actors', 0x667256: 'find_actor',
     0x744c16: 'skin_strip', 0x7ce0a0: 'sweep_endpoints',
     0x691e70: 'copy_bytes', 0x4024a0: 'scan_words', 0x626601: 'find_object',
@@ -47,6 +49,20 @@ CONTINUATIONS = {
 
 # Batches depend on the exact translated instructions, including side exits.
 LOOP_HASHES = {
+    0x4755c4: '2d4089046f30300f75bac8990b17a5477d4d2baa243f2cc9f939d52d08ddbb53',
+    0x4755cc: '09297210c5abeda010fce5ecf2192aa6dd44e349a4fb4db8aebc9b3562530165',
+    0x6e3ff0: 'ec63f784cecbfcba36c2fe770a3744aebab824cf7b0ac3c2fe29762a67259791',
+    0x7527b0: 'cea163d39d28ec203642e4ce87d547b418ffca56e10ed28388b39a0b6c48e95b',
+    0x7527c1: 'a00adfce985b99def2f17fa46c95efb99bce53e830924ba4b466bd802d300a9f',
+    0x7527d0: 'e510433b65648fb7c45507e22dae9fcbcac6a109d9f4a3355902ca5cb84783d2',
+    0x752893: '75ae7e8a0677e2e07af13ed0a5ad0010c9c9e6fd5ff4e8cf5584f6d38ac69a66',
+    0x7caac8: 'd1fa547999a4123321fb8dd0a85b7f974e820d3cddbe87415965fcdc750624dd',
+    0x7caad0: '628c194a9d247b603243403b0164c9fe815f4923b954b9dd9785b7b78e2fe1e6',
+    0x7cab26: 'ec5fb88bdd7a1935d33d3faa6cbbede638aa4377f61960ed842a578fa8928555',
+    0x7cab2e: '5f9f468b3dc158c2d3f3d9096c3b9e6a78f130e31c99de4643c2b8b15fde4e69',
+    0x7cb200: '869ca03995bcf4688cbc21bce8a3b951913eed81d938db4ff46d8abafc8a55c3',
+    0x7cb254: 'fc56c844f7b426962d1e9c479bc3e1f28b836d9955f4db6628612a05f3af77d4',
+    0x7cb26b: '2e412d0a0432012b87e1ce657f55879f370e0929fce7711626347a0072e49fac',
     0x5d43d0: '8076a45b5cdf76b29a00da7e6a0e7c5e27b21947fda23b334319459354100aa2',
     0x5d43da: 'd77ef8eeb2ef0f41b369d91f8c8a8334072e923123f9c9d46c6805a73ad4e4e9',
     0x5d43e2: '93ea4820e3c0d22fb3855ff7d1e7e50f6607900512a5d7caee0d84c868eb40ae',
@@ -253,7 +269,9 @@ def groups(plan):
         for pc, *targets in rows:
             yield f'L_{pc:x}:'
             if pc == 0x712680:
-                yield '    if (update_channel(c,left)) { left -= 8; goto L_71274e; }'
+                yield '    if (channel_run(c,left)) goto L_71274e;'
+            if pc == 0x4755c4:
+                yield '    if (idle_controller(c,left)) goto L_4755cc;'
             if pc == 0x666ea0:
                 yield '    if (actor_group(c,left)) goto L_666fe3;'
             if pc in BATCH:
@@ -342,5 +360,5 @@ def prepare(source, destination):
     driver = destination / 'driver.cpp'
     driver.write_text(extend(destination, driver.read_text(), release_plan()))
     manifest['files']['driver.cpp'] = sha(driver)
-    manifest['exports'].extend(['run_scene', 'scene_support'])
+    manifest['exports'].extend(['run_scene', 'scene_support', 'scene_palette', 'scene_animation'])
     (destination / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')

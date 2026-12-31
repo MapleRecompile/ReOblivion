@@ -34,9 +34,9 @@ const layouts=new Map([
   [374,[1,384,112]], [375,[1,4096,112]], [399,[0,400,16]], [401,[0,4096,16]]
 ]);
 
-export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
+export function prisonDraws({get,valid,mem,w,rt,snapshot,track,retain,draw}) {
   const meshes=new Map(),worlds=[],poses=new Map(),buckets=new Uint32Array(512);
-  const skin=prisonSkin({get,valid,mem});
+  const skin=prisonSkin({get,valid,mem,w});
   const casters=prisonCasters({get,valid,mem,skin,retain,draw});
   let extraLights=0,skinHits=0,skinShadows=0,maskedShadows=0;
   const skinLights=new Map(),skinMaps=new Map(),model=new Float32Array(13);

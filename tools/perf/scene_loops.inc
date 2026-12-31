@@ -505,3 +505,215 @@ static inline bool actor_group(X86 *c, unsigned &left) {
     left = budget;
     return true; // 666fe3 sets AL, arithmetic flags and the actual return PC
 }
+
+// Carry the byte, accumulator and cursor across the hash loop. IMUL,
+// ADD and INC of the last ordinary block regenerate all live flags.
+static inline void hash_bytes(X86 *c, unsigned &left) {
+    unsigned p = c->r[6], h = c->r[0], d = c->r[2];
+    while (left && span(p,2)) {
+        const unsigned next = rd8(p+1);
+        if (!next) break;
+        const unsigned signed_byte = uint32_t(int8_t(d));
+        h = h*33u + signed_byte;
+        d = (signed_byte & ~255u) | next;
+        ++p;
+        --left;
+    }
+    c->r[0] = h;
+    c->r[2] = d;
+    c->r[6] = p;
+}
+
+// 4755c4 calls the controller's Update method. The common 7527b0
+// receiver has a target but no active interpolator. Keep the call frame
+// and the AF from ADD ESP,8 (the subsequent TEST leaves AF intact).
+static inline bool idle_controller(X86 *c, unsigned &left) {
+    const auto obj = c->r[6], sp = c->r[4];
+    if (left < 5 || !span(obj,84) || !span(sp-20,20) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return false;
+    const auto vt = rd32(obj);
+    if (!span(vt,88) || rd32(vt+84)!=0x7527b0 ||
+        (sp-20 < obj+84 && obj < sp) || (sp-20 < vt+88 && vt < sp) ||
+        !rd32(obj+48) || !(rd8(obj+8)&8) || rd32(obj+80)) return false;
+    wr32(sp-4,c->r[3]);
+    wr32(sp-8,0x4755cc);
+    wr32(sp-20,obj);
+    c->r[0] = rd32(obj+48);
+    c->r[1] = 0;
+    c->r[2] = vt;
+    c->eflags_af = (sp & 8) != 0;
+    left -= 5;
+    return true;
+}
+
+// 7caac8 / 7cab26 toggle four endpoint masks per iteration. Keep the
+// stores in guest order, including reads aliased by an earlier toggle.
+// The next CMP always replaces the flags, even on an early threshold exit.
+template<bool Back>
+static inline void toggle_masks(X86 *c, unsigned &left) {
+    if (left < 4 || g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    unsigned p = c->r[0];
+    const auto bound = c->r[3], masks = c->r[6];
+    if (!span(masks,65536)) return;
+    while (left >= 2 && span(Back ? p-12 : p,16)) {
+        if ((rd16(Back ? p-12 : p+12) > c->r[7]) != Back) break;
+        const auto next = Back ? p-16 : p+16;
+        if (Back ? next < bound : next >= bound) break;
+        for (unsigned i=0; i<16; i+=4) {
+            const auto at = masks + rd16(Back ? p+2-i : p+2+i);
+            wr8(at,rd8(at)^uint8_t(c->r[1]));
+        }
+        left -= 2;
+        p = next;
+    }
+    c->r[0] = p;
+}
+
+// Broadphase ray traversal. Fold equal-position runs only while the
+// resulting mask stays below the callback threshold. Reload the stack
+// slots after stores so overlapping data retains its original semantics.
+static inline void ray_run(X86 *c, unsigned &left) {
+    const auto sp = c->r[4], axis = c->r[3];
+    if (left < 3 || axis > 2 || !span(sp,192) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    const auto slot = sp+104+axis*4;
+    auto dx = c->r[2], cx = c->r[1];
+    while (left >= 3) {
+        const auto p = rd32(slot);
+        if (!span(p,4)) break;
+        const auto mask = c->r[6]+rd16(p+2);
+        if (!span(mask,1) || (mask >= sp && mask < sp+192) ||
+            (mask >= p && mask < p+4)) break;
+        const auto bits = uint8_t(rd8(mask)^dx);
+        if (bits >= 0x70) break;
+        const auto stride = rd32(slot+76), next = p+stride;
+        if (!span(next,4) || (mask >= next && mask < next+2) || rd16(p)!=rd16(next)) break;
+        cx = (cx & 0xffff0000u) | rd16(p);
+        wr8(mask,bits);
+        wr32(slot,next);
+        dx = (stride & ~255u) | rd8(sp+47);
+        left -= 3;
+    }
+    c->r[1] = cx;
+    c->r[2] = dx;
+}
+
+// Run adjacent matched animation channels without materializing the
+// intermediate CMP flags. The ordinary exit still executes 71274e.
+// Both loads must follow the write in case obj aliases the owner or stack.
+static inline bool channel_run(X86 *c, unsigned &left) {
+    while (update_channel(c,left)) {
+        left -= 8;
+        const auto slot = c->r[4]+16;
+        const unsigned i = rd32(slot)+1, end = rd32(c->r[7]+12);
+        if (!left || i>=end) return true;
+        wr32(slot,i);
+        c->r[5] += 16;
+        --left;
+    }
+    return false;
+}
+
+// Host scratch, outside guest memory. The caller consumes the palette
+// synchronously before the next partition. Compose columns 1 and 2 in
+// parallel, keeping the x87 spill points used by prison_bounds.compose.
+alignas(16) static float palette[18*12];
+extern "C" uint32_t scene_palette(unsigned bones, unsigned records, unsigned order,
+                                  unsigned count, unsigned size) {
+    if (!size || size>18 || !count || count>36 || ((bones|records|order)&3) ||
+        !span(bones,count*4) || !span(records,count*76) || !span(order,size*2)) return 0;
+    for (unsigned i=0; i<size; ++i) {
+        const auto index = rd16(order+2*i);
+        if (index>=count) return 0;
+        const auto bone = rd32(bones+4*index);
+        if ((bone&3) || !span(bone,384)) return 0;
+        const auto a = bone+332, b = records+76*index;
+        const auto pair = [](unsigned p) {
+            return wasm_f64x2_promote_low_f32x4(wasm_v128_load64_zero(RECOMP_GUEST_BASE+p));
+        };
+        const auto x = pair(b+4), y = pair(b+16), z = pair(b+28);
+        const double scale = rdf32(a+48);
+        const float factor = float(scale*rdf32(b+48));
+        for (unsigned j=0; j<3; ++j) {
+            const double u = rdf32(a+j*12), v = rdf32(a+j*12+4), w = rdf32(a+j*12+8);
+            const auto xx = wasm_f64x2_mul(wasm_f64x2_splat(u),x);
+            const auto yy = wasm_f64x2_mul(wasm_f64x2_splat(v),y);
+            const auto zz = wasm_f64x2_mul(wasm_f64x2_splat(w),z);
+            const auto sum = j==1 ? wasm_f64x2_add(wasm_f64x2_add(zz,yy),xx)
+                                  : wasm_f64x2_add(wasm_f64x2_add(zz,xx),yy);
+            const auto dot = [&](unsigned p, bool first) {
+                const double l=u*rdf32(p), m=v*rdf32(p+(first?12:4)), n=w*rdf32(p+(first?24:8));
+                if (!j && first) return float(m+l+n);
+                return float((first ? j==1 : j==0) ? n+m+l : n+l+m);
+            };
+            const double t = scale*dot(b+36,false);
+            const float translation = float((j ? double(float(t)) : t)+rdf32(a+36+j*4));
+            auto row = wasm_f32x4_demote_f64x2_zero(sum);
+            row = wasm_f32x4_replace_lane(row,2,dot(b,true));
+            row = wasm_f32x4_mul(row,wasm_f32x4_splat(factor));
+            row = wasm_f32x4_replace_lane(row,3,translation-rdf32(0xae8004+j*4));
+            wasm_v128_store(palette+i*12+j*4,wasm_i32x4_shuffle(row,row,2,0,1,3));
+        }
+    }
+    return reinterpret_cast<uintptr_t>(palette);
+}
+
+// 475880, NiMultiTargetTransformController: one active interpolator
+// with no key data. Match prisonAnimation.apply, including the temporary
+// reference pair and both timestamps. No guest writes before acceptance.
+extern "C" uint32_t scene_animation() {
+    const auto valid=[](unsigned p,unsigned n) { return !(p&3) && span(p,n); };
+    const unsigned missing=0xff7fffff;
+    const auto sp=cpu.r[4], owner=cpu.r[7], obj=cpu.r[6], i=cpu.r[3];
+    if (cpu.eip!=0xc00190 || !valid(sp,84) || rd32(sp)!=0x475880 ||
+        rd32(sp+64)!=0x977a58 || rd32(sp+68)!=0xffffffff || rd32(sp+72)!=0x475aa1 ||
+        rd32(sp+4)!=obj+4 || cpu.r[1]!=obj+4 || rd32(sp+24)!=obj ||
+        !valid(owner,72) || rd32(owner)!=0xa3c828 || !(rd32(owner+8)&8) ||
+        i>=rd16(owner+68) || cpu.r[5]!=48*i ||
+        !valid(obj,332) || rd32(obj)!=0xa3af90 || !(rd32(obj+256)&2) ||
+        !rd32(obj+4) || rd32(obj+4)>=0x7fffffff || rd32(0x9eb078)!=0xc00190 ||
+        rd32(0x9eb07c)!=0xc001a0) return 0;
+    const auto targets=rd32(owner+64), list=rd32(owner+60), blend=list+i*48;
+    if (!valid(targets,4*(i+1)) || rd32(targets+4*i)!=obj || !valid(list,48*(i+1)) ||
+        rd32(blend)!=0xa3d8b0 || rd32(0xa3d8fc)!=0x724350 ||
+        (rd32(blend+12)&0xff0001)!=0x10001) return 0;
+    const auto source=rd32(blend+24), time=rd32(blend+32);
+    if (!valid(source,48) || rd32(source)!=0xa423f8 || rd32(0xa42444)!=0x776430 ||
+        rd32(source+44) || time==missing || (time&0x7fffffff)>=0x7f800000 ||
+        rdf32(blend+32)==rdf32(source+8) || rd32(source+28)==missing ||
+        rd32(source+40)!=missing || rd32(0xa3dae0)!=missing ||
+        rd32(0xa3a9dc)!=0x7f7fffff || rd32(0x9eb4e0)!=0x3f800000 ||
+        rd32(0x9ebfb8) || rd32(0x9ebfbc)!=0x3ff00000) return 0;
+    const auto q=source+24;
+    float rotation[13];
+    const double a=rdf32(q), b=rdf32(q+4), c=rdf32(q+8), d=rdf32(q+12);
+    const float inv=float(1.0/__builtin_sqrt(a*a+b*b+c*c+d*d));
+    if (!(inv>0 && inv<=__FLT_MAX__)) return 0;
+    const auto v=wasm_f32x4_mul(wasm_v128_load(RECOMP_GUEST_BASE+q),wasm_f32x4_splat(inv));
+    wasm_v128_store(rotation,v);
+    const double y=rotation[2], z=rotation[3];
+    const auto vx=wasm_f32x4_mul(v,wasm_f32x4_splat(2*rotation[1]));
+    const auto vw=wasm_f32x4_mul(v,wasm_f32x4_splat(2*rotation[0]));
+    const double xx=wasm_f32x4_extract_lane(vx,1), xy=wasm_f32x4_extract_lane(vx,2);
+    const double xz=wasm_f32x4_extract_lane(vx,3), wx=wasm_f32x4_extract_lane(vw,1);
+    const double wy=wasm_f32x4_extract_lane(vw,2), wz=wasm_f32x4_extract_lane(vw,3);
+    const double yy=2*y*y, yz=2*y*z, zz=2*z*z;
+    rotation[4]=1-(yy+zz); rotation[5]=xy-wz; rotation[6]=xz+wy;
+    rotation[7]=xy+wz; rotation[8]=1-(xx+zz); rotation[9]=yz-wx;
+    rotation[10]=xz-wy; rotation[11]=yz+wx; rotation[12]=1-(xx+yy);
+    const auto m=RECOMP_GUEST_BASE+obj+280;
+    __builtin_memcpy(m,rotation+4,36);
+    if (rd32(source+12)!=missing) __builtin_memmove(m+36,RECOMP_GUEST_BASE+source+12,12);
+    const auto flags=rd8(owner+8);
+    if (flags&64) wrf32(obj+328,1.f);
+    wr32(source+8,time);
+    wr32(blend+8,rd32(sp+76));
+    __builtin_memmove(RECOMP_GUEST_BASE+sp+28,RECOMP_GUEST_BASE+source+12,32);
+    wasm_v128_store(RECOMP_GUEST_BASE+sp+40,v);
+    cpu.r[0]=rd32(obj+4);
+    cpu.r[1]=((sp+40)&~255u)|(flags>>6);
+    cpu.r[2]=obj+4;
+    cpu.r[4]=sp+8;
+    cpu.eip=0x47595a;
+    return 1;
+}

@@ -4,10 +4,11 @@ import {compose,skinTransform} from './prison_bounds.mjs';
 // 0x6ca3a8 builds a 3x4 world matrix for each bone. 0x6e8110 uploads
 // them in partition order starting at c42. The camera origin changes
 // between an actor's shadow map and the main view.
-export function prisonSkin({get,valid,mem}) {
+export function prisonSkin({get,valid,mem,w}) {
   const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length);
   const words=new Uint16Array(mem.buffer,mem.byteOffset,mem.length*2);
-  const matrix=new Float32Array(13),palette=new Float32Array(18*12);
+  const matrix=new Float32Array(13),fallback=new Float32Array(18*12);
+  let scratch;
   function fill(row,verify,second=false) {
     const skin=row.skin,flags=get(row.data+44);
     if (!valid(skin,44) || get(skin)!==0xa2499c || get(skin+36)!==3 ||
@@ -25,7 +26,13 @@ export function prisonSkin({get,valid,mem}) {
         (size!==Math.min(count,18) && !(count<4 && size===4))) return false;
     const order=get(part+4);
     if (!valid(order,size*2)) return false;
-    for (let i=0;i<size;i++) {
+    // New engines compose the complete partition into private Wasm scratch.
+    // Consume synchronously and retain the original upload verification.
+    const ptr=w?.scene_palette?.(bones,records,order,count,size);
+    if (ptr && (scratch?.byteOffset!==ptr || scratch.buffer!==w.memory.buffer))
+      scratch=new Float32Array(w.memory.buffer,ptr,18*12);
+    const palette=ptr?scratch:fallback;
+    if (!ptr) for (let i=0;i<size;i++) {
       const index=words[order/2+i];
       if (index>=count) return false;
       const bone=get(bones+index*4);
