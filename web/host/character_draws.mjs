@@ -358,9 +358,9 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===textureMarker) {
         if (!states.texture(cpu)) cpu[8]=0x6dfae0;
       } else if (stop.pc===constantMarker) {
-        if (!states.constants(cpu)) cpu[8]=0x933a00;
+        if (!states.constants(cpu,cell===0x1bd20)) cpu[8]=0x933a00;
       } else if (stop.pc===sortMarker) {
-        if (!states.sortConstants(cpu)) cpu[8]=0x9343f0;
+        if (!states.sortConstants(cpu,cell===0x1bd20)) cpu[8]=0x9343f0;
       } else return vertices.resume(cpu);
       return true;
     }

@@ -85,7 +85,7 @@ function constants() {
     put(list+4*i,p);put(p+4,1+i);put(p+8,i===2 || i===4?1:0);
   });
   cpu[1]=manager;cpu[4]=sp;cpu[8]=0x400190;
-  return {get,put,entries,cpu,order:()=>Array.from(mem.slice(list/4,list/4+5)),run:()=>sortConstants(cpu)};
+  return {get,put,entries,cpu,order:()=>Array.from(mem.slice(list/4,list/4+5)),run:market=>sortConstants(cpu,market)};
 }
 
 test('shader constants swap with the first unflagged slot and preserve all references',()=>{
@@ -166,5 +166,31 @@ test('shader extra data lookup checks the live sorted list and recreates the gue
     assert.ok(constants(cpu));
     assert.deepEqual([cpu[0],cpu[4],cpu[5],cpu[6],cpu[8]],[want,sp-16,0x23456,manager,0x933a22]);
     assert.deepEqual([get(sp-16),get(sp-12),get(sp+4),get(manager+32)],[6,5,0x23401,0x23456]);
+  }
+});
+
+test('landscape sorting and extra data reads require the market and known callers',()=>{
+  for (const site of [0x8b9cc5,0x8bba7c,0x8bab93]) {
+    const {put,cpu,run,entries,order}=constants();
+    put(sp,site);
+    assert.equal(run(false),false);
+    assert.deepEqual(order(),entries);
+    assert.ok(run(true));
+    assert.equal(cpu[8],site);
+    const [a,b,c,d,e]=entries;
+    assert.deepEqual(order(),[c,e,a,d,b]);
+  }
+  const obj=0x20000;
+  for (const [site,vt] of [[0x8b97ec,0xa3e830],[0x8b98b2,0xa5f540],[0x6df0fc,0xa3aec0]]) {
+    const {cpu,mem,put,get,constants}=rendererFixture();
+    put(manager,0xa5e160);put(obj,vt);put(0xacee70,0x21000);
+    mem.set([site,0x23456,obj],sp/4);
+    cpu.set([0,manager,0,1,sp,5,6,obj]);
+    assert.equal(constants(cpu,true),false);
+    put(obj+0x84,0xffffffff);
+    assert.equal(constants(cpu,false),false);
+    assert.equal(get(manager+32),0);
+    assert.ok(constants(cpu,true));
+    assert.deepEqual([cpu[0],cpu[4],cpu[8],get(manager+32)],[0,sp-16,0x933a22,0x23456]);
   }
 });

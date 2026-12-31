@@ -122,9 +122,11 @@ export function prisonStates({get,valid,mem}) {
   // throughout, and the temporary references cancel within the call.
   const callers=new Set([0x8b9351,0x8b93b5,0x8594c5,0x8594cf,0x859bc4,0x859bcc,0x859bd8,0x859c03,0x859c0b,
     0x87a1e4,0x85a058,0x85a424,0x85a42c,0x89ed4e,0x89ed56,0x89f4d9,0x89f4e1]);
-  function sortConstants(cpu) {
+  // 0x87a120 tail-calls the same sorter for landscape materials.
+  const landscape=new Set([0x8b9cc5,0x8bba7c,0x8bab93]);
+  function sortConstants(cpu,market=false) {
     const sp=cpu[4],map=cpu[1];
-    if (!valid(sp,4) || !callers.has(get(sp)) || !valid(map,28)) return false;
+    if (!valid(sp,4) || (!callers.has(get(sp)) && !(market && landscape.has(get(sp)))) || !valid(map,28)) return false;
     const table=get(map);
     if (table!==0xa5d700 && table!==0xa5d7d0 && table!==0xa5e160) return false;
     const list=get(map+16),n=words[map/2+11];
@@ -187,13 +189,18 @@ export function prisonStates({get,valid,mem}) {
   // Both shader constant maps query the same named extra data on
   // the geometry. 0x6f1a10 uses an unsigned byte strcmp, advancing
   // the lower bound when the requested name sorts after the midpoint.
-  function constants(cpu) {
+  function constants(cpu,market=false) {
     const sp=cpu[4],map=cpu[1];
-    if (!valid(sp-16,64) || (get(sp)!==0x6df0fc && get(sp)!==0x6df13d) ||
+    if (!valid(sp-16,64)) return false;
+    const ret=get(sp);
+    // Both outdoor stages pass EDI as the geometry argument. Reuse
+    // the lookup only for the same NiObjectNET layout and idle lock.
+    if ((ret!==0x6df0fc && ret!==0x6df13d && !(market && (ret===0x8b97ec || ret===0x8b98b2))) ||
         !valid(map,44) || (get(map)!==0xa5d700 && get(map)!==0xa5d7d0 && get(map)!==0xa5e160)) return false;
     const obj=get(sp+8),name=get(0xacee70);
-    if (obj!==cpu[7] || !valid(obj,0x100) || (get(obj)!==0xa3e100 && get(obj)!==0xa3e830) ||
-        !valid(name,64) || !idle(obj+0x80)) return false;
+    if (obj!==cpu[7] || !valid(obj,0x100) || !valid(name,64) || !idle(obj+0x80)) return false;
+    const vt=get(obj);
+    if (vt!==0xa3e100 && vt!==0xa3e830 && !(market && (vt===0xa3aec0 || vt===0xa5f540))) return false;
     const list=get(obj+16),n=words[obj/2+10];
     if (n>32 || (n && !valid(list,n*4))) return false;
     let lo=0,hi=n-1,found=0;
