@@ -22,8 +22,9 @@ const actorMarker=0x4001a4,foldMarker=0x4001a8;
 const denseMarker=0x4001ac,sparseMarker=0x4001b0;
 const referenceMarker=0x4001b4;
 const speechMarker=0x4001bc,expressionMarker=0x4001c0;
-const terrainMarker=0x4001c4;
+const terrainMarker=0x4001c4,reflectionMarker=0x4001c8;
 const prisonSlots=[
+  [0x9fb0bc,0x494220,reflectionMarker],
   [table+0x16c,0x6ce2a0,terrainMarker],
   [0xa20338,0x540090,speechMarker],
   [0xa2034c,0x540120,expressionMarker],
@@ -97,7 +98,7 @@ export function characterDraws(w,rt,target) {
   function hookPrison(install) {
     vertices.hook(install);
     for (const [slot,method,pc] of prisonSlots) {
-      if (install && pc===terrainMarker && cell!==0x1bd20) continue;
+      if (install && (pc===terrainMarker || pc===reflectionMarker) && cell!==0x1bd20) continue;
       if (install && get(slot)===method) {
         mem[slot/4]=pc;
         installed.add(slot);
@@ -348,6 +349,8 @@ export function characterDraws(w,rt,target) {
         if (!queries.support(cpu)) cpu[8]=0x808880;
       } else if (stop.pc===lightMarker) {
         if (!queries.light(cpu)) cpu[8]=0x4a8d60;
+      } else if (stop.pc===reflectionMarker) {
+        if (!queries.cull(cpu,true)) cpu[8]=0x494220;
       } else if (stop.pc===cullMarker) {
         if (!queries.cull(cpu)) cpu[8]=0x7088c0;
       } else if (stop.pc===stateMarker) {

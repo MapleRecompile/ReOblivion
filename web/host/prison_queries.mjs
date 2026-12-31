@@ -3,6 +3,7 @@ import {takeMarker} from './prison_lists.mjs';
 // Opening-cell hot loops. Queries read the current guest inputs,
 // including moving bodies and the plane mask inherited from the parent.
 export function prisonQueries({mem,get,valid}) {
+  const bytes=new Uint8Array(mem.buffer,mem.byteOffset,mem.byteLength);
   const f=new Float32Array(mem.buffer,mem.byteOffset,mem.length),round=Math.fround;
   // hkConvexVerticesShape::getSupportingVertex (0x808880). The SSE
   // comparison selects the last maximum in a four-lane group, but
@@ -185,30 +186,91 @@ export function prisonQueries({mem,get,valid}) {
     }
     return mask;
   }
+  // 0x494220 scans extra data backwards before testing the water plane.
+  // Only the three known RTTI getters return constants without callbacks.
+  // A negative result leaves the entire visit to the guest.
+  let extraIndex,extraEntry;
+  function reflected(owner,obj,esi) {
+    extraIndex=0;extraEntry=esi;
+    const n=get(obj+20)&65535,list=get(obj+16);
+    if (n>32 || (n && !valid(list,n*4))) return -1;
+    scan:for (let i=n-1;i>=0;i--) {
+      const entry=get(list+i*4);
+      extraIndex=i;extraEntry=entry;
+      if (!entry) continue;
+      if (!valid(entry,16) || !valid(get(entry),8)) return -1;
+      const method=get(get(entry)+4);
+      let type=method===0x4aa3b0?0xada818:method===0x729ee0?0xb48bbc:method===0x4b7700?0xb49480:0;
+      if (!type) return -1;
+      for (let j=0;type!==0xada818;j++) {
+        if (j===8 || !valid(type,8)) return -1;
+        type=get(type+4);
+        if (!type) continue scan;
+      }
+      const ref=get(entry+12);
+      if (!ref) break;
+      if (!valid(ref,32) || !valid(get(ref),0x174) || get(get(ref)+0x170)!==0x7ff0e0) return -1;
+      const base=get(ref+28);
+      if (!valid(base,8)) return -1;
+      const index=bytes[base+4]-18;
+      if (index<0 || index>24) break;
+      const selector=bytes[0x494318+index];
+      if (selector>4) return -1;
+      switch (get(0x494304+selector*4)) {
+        case 0x49429b: if (!bytes[0xad9840]) return 0;break;
+        case 0x4942ab: if (!bytes[0xad9798]) return 0;break;
+        case 0x4942bb: if (!bytes[0xad9828]) return 0;break;
+        case 0x4942cb: if (!bytes[0xad9814]) return 0;break;
+        case 0x4942d4: break;
+        default: return -1;
+      }
+      break;
+    }
+    if (bytes[0xad9774]) return 1;
+    // 0x4763a0 evaluates Z,Y,X. A tangent on the negative side is out.
+    const k=owner/4+36,p=obj/4+66,r=f[p+3];
+    const d=f[k+2]*f[p+2]+f[k+1]*f[p+1]+f[k]*f[p]-f[k+3];
+    if (!Number.isFinite(d) || !Number.isFinite(r) || r<0) return -1;
+    return d<=-r?0:1;
+  }
   // 0x701370 walks the children. Advance ESI across empty, hidden
   // or rejected siblings only. Stop before any OnVisible callback.
-  function cull(cpu) {
+  function cull(cpu,reflection=false) {
+    const table=reflection?0x9fb0b8:0xa3b66c;
     const sp=cpu[4],owner=cpu[1],parent=cpu[7];
-    if (!valid(sp,8) || get(sp)!==0x701383 || !valid(owner,144) ||
-        get(owner)!==0xa3b66c || cpu[3]!==owner || !valid(parent,0x20c)) return false;
+    if (!valid(sp,8) || get(sp)!==0x701383 || !valid(owner,reflection?160:144) ||
+        get(owner)!==table || cpu[3]!==owner || !valid(parent,0x20c)) return false;
     const obj=get(sp+4),mask=get(owner+0x8c),list=get(parent+0x204),count=get(parent+0x208)>>>16;
     let i=cpu[6];
-    if (!mask || mask>63 || i>=count || count>1024 || !valid(list,count*4) ||
+    if ((!reflection && !mask) || mask>63 || i>=count || count>1024 || !valid(list,count*4) ||
         get(list+4*i)!==obj || !valid(obj,0x118)) return false;
-    const remaining=cameraMask(owner,obj,mask);
+    const visible=reflection?reflected(owner,obj,i):1;
+    if (visible<0 || (visible && !mask)) return false;
+    const remaining=visible?cameraMask(owner,obj,mask):-1;
     if (remaining===-2) return false;
     if (remaining>=0) {
       // Recreate 0x7088c0's four pushes and resume at its virtual
       // OnVisible call. The guest restores the parent mask on return.
-      if (cpu[2]!==0xa3b66c || !valid(sp-16,16)) return false;
-      mem[sp/4-1]=cpu[5];
-      mem[sp/4-2]=i;
-      mem[sp/4-3]=owner;
-      mem[sp/4-4]=parent;
+      const depth=reflection?40:16;
+      if (cpu[2]!==table || !valid(sp-depth,depth)) return false;
+      let top=sp/4;
+      if (reflection) {
+        // The reflection visitor calls Process and returns via 0x4942fc.
+        mem[--top]=owner;
+        mem[--top]=cpu[5];
+        mem[--top]=i;
+        mem[--top]=parent;
+        mem[--top]=obj;
+        mem[--top]=0x4942fc;
+      }
+      mem[--top]=reflection?owner:cpu[5];
+      mem[--top]=reflection?extraEntry:i;
+      mem[--top]=reflection?obj:owner;
+      mem[--top]=reflection?extraIndex:parent;
       mem[owner/4+35]=remaining;
       cpu[1]=6;
       cpu[3]=obj;
-      cpu[4]=sp-16;
+      cpu[4]=sp-depth;
       cpu[5]=mask;
       cpu[6]=owner;
       cpu[7]=owner+0x90;
@@ -217,7 +279,11 @@ export function prisonQueries({mem,get,valid}) {
     }
     while (i+1<count) {
       const next=get(list+4*(i+1));
-      if (next && (!valid(next,0x118) || (!(get(next+0x100)&1) && cameraMask(owner,next,mask)!==-1))) break;
+      if (next && !valid(next,0x118)) break;
+      if (next && !(get(next+0x100)&1)) {
+        const show=reflection?reflected(owner,next,i+1):1;
+        if (show<0 || (show && cameraMask(owner,next,mask)!==-1)) break;
+      }
       i++;
     }
     cpu[6]=i;
@@ -278,7 +344,6 @@ export function prisonQueries({mem,get,valid}) {
   // 0x6f1a10 looks up a name in a sorted array under a recursive lock.
   // Only fold an uncontended section with no callbacks. Re-enter at the
   // original success/failure epilogue to restore the nonvolatile registers.
-  const bytes=new Uint8Array(mem.buffer,mem.byteOffset,mem.byteLength);
   function lookup(cpu) {
     const sp=cpu[4],owner=cpu[6],lock=owner+128;
     if (!valid(sp,40) || get(sp)!==0x6f1a3f || !valid(owner,256) ||

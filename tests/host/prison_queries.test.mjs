@@ -468,3 +468,37 @@ test('market extra data lookup leaves contended locks and invalid names to the g
   assert.equal(cpu[8],0x6f1a6f);
   assert.equal(cpu[2],1);
 });
+
+test('reflection tests the current water plane and type flags before camera callbacks',()=>{
+  const {cpu,put,get,f,cull,mem}=fixture();
+  const stack=sp+128,table=0x9fb0b8,ref=0x18000,base=0x19000;
+  const reset=()=>cpu.set([0,owner,table,owner,stack,123,1,parent,0x4001c8]);
+  reset();
+  put(stack,0x701383);put(stack+4,obj);
+  put(owner,table);put(owner+0x8c,1);
+  put(parent+0x204,list);put(parent+0x208,2<<16);put(list+4,obj);
+  f.set([1,0,0,0],owner/4+11);
+  f.set([0,0,1,0],owner/4+36);
+  f.set([1,0,-1,1],obj/4+66);
+  assert.ok(cull(cpu,true));
+  assert.equal(cpu[8],0x701383);
+  assert.equal(get(owner+0x8c),1);
+  reset();
+  f[obj/4+68]=0;
+  put(obj+16,vertices);put(obj+20,2);put(vertices+4,node);
+  put(node,out);put(node+12,ref);put(ref,ref+256);put(ref+28,base);
+  put(ref+256+0x170,0x7ff0e0);put(base+4,18);put(0x494304,0x4942bb);
+  const before=cpu.slice();
+  assert.equal(cull(cpu,true),false);
+  assert.deepEqual(cpu,before);
+  put(out+4,0x4aa3b0);
+  assert.ok(cull(cpu,true));
+  assert.equal(cpu[8],0x701383);
+  reset();
+  put(0xad9828,1);
+  assert.ok(cull(cpu,true));
+  assert.equal(cpu[8],0x708964);
+  assert.equal(get(owner+0x8c),0);
+  assert.deepEqual([...mem.slice(cpu[4]/4,stack/4)],
+    [1,obj,node,owner,0x4942fc,obj,parent,1,123,owner]);
+});

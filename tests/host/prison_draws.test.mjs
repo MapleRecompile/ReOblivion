@@ -368,11 +368,14 @@ test('market canopy draws follow the current sun, camera, fog and shadow offsets
 test('the market restores the landscape renderer and rejects unrelated callers',()=>{
   const {scene,write,get,cpu}=fixture();
   const landscape=0xa36bf0+0x16c,original=0x6ce2a0;
+  write(0x9fb0bc,0x494220);
   write(landscape,original);
   scene.present();
+  assert.equal(get(0x9fb0bc),0x494220);
   assert.equal(get(landscape),original);
   write(cell+12,0x1bd20);
   scene.present();
+  assert.equal(get(0x9fb0bc),0x4001c8);
   const hook=get(landscape);
   assert.notEqual(hook,original);
   cpu[8]=hook;cpu[4]=sp;cpu[1]=renderer;
@@ -382,6 +385,7 @@ test('the market restores the landscape renderer and rejects unrelated callers',
   assert.equal(cpu[4],sp);
   write(list+24,1);
   scene.present();
+  assert.equal(get(0x9fb0bc),0x494220);
   assert.equal(get(landscape),original);
 });
 
