@@ -1,4 +1,4 @@
-"""Build the additional shader tier and Options menu blocks for existing 418733-block player trials."""
+"""Build the additional shader tier, Options menu and mouse spring blocks for existing 418733-block player trials."""
 import base64
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ from tools.build_client import sha, snapshot
 
 OLD='9b46b6fee61617ea4f83c03427c53787bd51b89b5b4cbe714f3192e372092778'
 NEW='4a3c125a8cff120b966810efb588174b9d87cf511db2a9fe0da2da49e87662a4'
-MODULE='48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac'
+MODULE='6398e53699a950dcbd6d98e973ddfd7cbfd3cf12aa2998a9346ffd600e6b3318'
 
 
 def entries(source,digest):
@@ -39,6 +39,10 @@ def export_menu(old,new,work):
         i=row['line']-1
         require(lines[i].startswith(f'__attribute__((noinline)) void fn_{addr:08x}('),'wrong menu block')
         functions.extend(lines[i:lines.index('}',i+1)+1])
+    from tools.export.mouse_spring import spring_blocks
+    for address,code in spring_blocks(new,rows):
+        extra.append(address)
+        functions.append(code)
     preamble=lines[:lines.index('void reob_stop(X86*,unsigned,unsigned);')+1]
     # Only the interactive build runs this module. Watchpoints are disabled.
     # Keep its sole mutable global outside the imported engine memory.

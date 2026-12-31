@@ -5549,6 +5549,2261 @@ __attribute__((noinline)) void fn_0084ce9d(X86 *RECOMP_CTX c) {
     wr32(0xb4f16cu, (uint32_t)(0x8u));  /* 0084ce9d MOV dword ptr [0xb4f16c],0x8 */
     c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 0084cea7 RET */
 }
+__attribute__((noinline)) void fn_0076e140(X86 *RECOMP_CTX c) {
+    {   /* 0076e140 PUSH EBP */
+        uint32_t v_ = c->r[5];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[5] = c->r[4];  /* 0076e141 MOV EBP,ESP */
+    {   /* 0076e143 AND ESP,0xfffffff0 */
+        uint32_t r_ = (c->r[4] & 0xfffffff0u) & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0076e146 SUB ESP,0xc */
+        uint32_t a_ = c->r[4], b_ = 0xcu;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    c->r[0] = rd32((c->r[5] + 0x8u));  /* 0076e149 MOV EAX,dword ptr [EBP + 0x8] */
+    {   /* 0076e14c PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e14d PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e14f PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[6] = c->r[1];  /* 0076e150 MOV ESI,ECX */
+    {   /* 0076e152 CALL 0x7dc550 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e157u);
+        recomp_call(c, 0x7dc550u);
+    }
+    c->eip = 0x76e152u; recomp_jump(c, 0x76e157u); return;
+}
+__attribute__((noinline)) void fn_0076e157(X86 *RECOMP_CTX c) {
+    {   /* 0076e157 XORPS XMM0,XMM0 */
+        uint32_t d0_ = c->xmm[0][0];
+        uint32_t d1_ = c->xmm[0][1];
+        uint32_t d2_ = c->xmm[0][2];
+        uint32_t d3_ = c->xmm[0][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[0][0] = d0_ ^ s0_;
+        c->xmm[0][1] = d1_ ^ s1_;
+        c->xmm[0][2] = d2_ ^ s2_;
+        c->xmm[0][3] = d3_ ^ s3_;
+    }
+    wr32(c->r[6], (uint32_t)(0xa41b88u));  /* 0076e15a MOV dword ptr [ESI],0xa41b88 */
+    wr32((c->r[6] + 0x40u), (uint32_t)(0x3f000000u));  /* 0076e160 MOV dword ptr [ESI + 0x40],0x3f000000 */
+    wr32((c->r[6] + 0x44u), (uint32_t)(0x3e99999au));  /* 0076e167 MOV dword ptr [ESI + 0x44],0x3e99999a */
+    wr32((c->r[6] + 0x48u), (uint32_t)(0x437a0000u));  /* 0076e16e MOV dword ptr [ESI + 0x48],0x437a0000 */
+    wr32((c->r[6] + 0x4cu), (uint32_t)(0x3f733333u));  /* 0076e175 MOV dword ptr [ESI + 0x4c],0x3f733333 */
+    {   /* 0076e17c MOVAPS xmmword ptr [ESI + 0x20],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[6] + 0x20u) + 0u, s0_);
+        wr32((c->r[6] + 0x20u) + 4u, s1_);
+        wr32((c->r[6] + 0x20u) + 8u, s2_);
+        wr32((c->r[6] + 0x20u) + 12u, s3_);
+    }
+    {   /* 0076e180 MOVAPS xmmword ptr [ESI + 0x30],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[6] + 0x30u) + 0u, s0_);
+        wr32((c->r[6] + 0x30u) + 4u, s1_);
+        wr32((c->r[6] + 0x30u) + 8u, s2_);
+        wr32((c->r[6] + 0x30u) + 12u, s3_);
+    }
+    c->r[0] = c->r[6];  /* 0076e184 MOV EAX,ESI */
+    {   /* 0076e186 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->r[4] = c->r[5];  /* 0076e187 MOV ESP,EBP */
+    {   /* 0076e189 POP EBP */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[5] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 0076e18a RET 0x4 */
+}
+__attribute__((noinline)) void fn_0076e250(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[4] + 0x4u));  /* 0076e250 MOV EAX,dword ptr [ESP + 0x4] */
+    {   /* 0076e254 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e255 PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[6] = c->r[1];  /* 0076e256 MOV ESI,ECX */
+    {   /* 0076e258 CALL 0x7b50f0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e25du);
+        recomp_call(c, 0x7b50f0u);
+    }
+    c->eip = 0x76e258u; recomp_jump(c, 0x76e25du); return;
+}
+__attribute__((noinline)) void fn_0076e25d(X86 *RECOMP_CTX c) {
+    wr32((c->r[6] + 0x18u), (uint32_t)(0x0u));  /* 0076e25d MOV dword ptr [ESI + 0x18],0x0 */
+    {   /* 0076e264 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 0076e265 RET 0x4 */
+}
+__attribute__((noinline)) void fn_0076e2a0(X86 *RECOMP_CTX c) {
+    {   /* 0076e2a0 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e2a1 PUSH EDI */
+        uint32_t v_ = c->r[7];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[7] = rd32((c->r[4] + 0xcu));  /* 0076e2a2 MOV EDI,dword ptr [ESP + 0xc] */
+    {   /* 0076e2a6 CMP dword ptr [EDI + 0x4],0x1 */
+        uint32_t ad_ = (c->r[7] + 0x4u);
+        uint32_t a_ = rd32(ad_), b_ = 0x1u;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    c->r[6] = c->r[1];  /* 0076e2aa MOV ESI,ECX */
+    if (!c->eflags_zf) { c->eip = 0x76e2acu; recomp_jump(c, 0x76e2b9u); return; }  /* 0076e2ac JNE 0x76e2b9 */
+    c->eip = 0x76e2acu; recomp_jump(c, 0x76e2aeu); return;
+}
+__attribute__((noinline)) void fn_0076e2ae(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[4] + 0x10u));  /* 0076e2ae MOV EAX,dword ptr [ESP + 0x10] */
+    c->r[1] = rd32((c->r[0] + 0x4u));  /* 0076e2b2 MOV ECX,dword ptr [EAX + 0x4] */
+    {   /* 0076e2b5 TEST ECX,ECX */
+        uint32_t r_ = (c->r[1] & c->r[1]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x76e2b7u; recomp_jump(c, 0x76e2c0u); return; }  /* 0076e2b7 JE 0x76e2c0 */
+    c->eip = 0x76e2b7u; recomp_jump(c, 0x76e2b9u); return;
+}
+__attribute__((noinline)) void fn_0076e2b9(X86 *RECOMP_CTX c) {
+    {   /* 0076e2b9 POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    {   /* 0076e2ba XOR EAX,EAX */
+        uint32_t r_ = (c->r[0] ^ c->r[0]) & 0xffffffffu;
+        c->r[0] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0076e2bc POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 12u; recomp_return(c); return;  /* 0076e2bd RET 0x8 */
+}
+__attribute__((noinline)) void fn_0076e2c0(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32(0xb49468u);  /* 0076e2c0 MOV ECX,dword ptr [0xb49468] */
+    c->r[2] = rd32(c->r[1]);  /* 0076e2c6 MOV EDX,dword ptr [ECX] */
+    {   /* 0076e2c8 PUSH 0x26 */
+        uint32_t v_ = 0x26u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e2ca PUSH 0x50 */
+        uint32_t v_ = 0x50u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e2cc CALL dword ptr [EDX + 0x10] */
+        uint32_t t_ = rd32((c->r[2] + 0x10u));
+        c->r[4] -= 4; wr32(c->r[4], 0x76e2cfu);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x76e2ccu; recomp_jump(c, 0x76e2cfu); return;
+}
+__attribute__((noinline)) void fn_0076e2cf(X86 *RECOMP_CTX c) {
+    wr16((c->r[0] + 0x4u), (uint16_t)(0x50u));  /* 0076e2cf MOV word ptr [EAX + 0x4],0x50 */
+    c->r[1] = rd32(c->r[7]);  /* 0076e2d5 MOV ECX,dword ptr [EDI] */
+    c->r[2] = rd32(c->r[1]);  /* 0076e2d7 MOV EDX,dword ptr [ECX] */
+    {   /* 0076e2d9 PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[0];  /* 0076e2da MOV ECX,EAX */
+    {   /* 0076e2dc CALL 0x76e140 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e2e1u);
+        recomp_call(c, 0x76e140u);
+    }
+    c->eip = 0x76e2dcu; recomp_jump(c, 0x76e2e1u); return;
+}
+__attribute__((noinline)) void fn_0076e2e1(X86 *RECOMP_CTX c) {
+    {   /* 0076e2e1 MOVAPS XMM0,xmmword ptr [ESI + 0x20] */
+        uint32_t s0_ = rd32((c->r[6] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[6] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[6] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[6] + 0x20u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 0076e2e5 MOVAPS xmmword ptr [EAX + 0x20],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[0] + 0x20u) + 0u, s0_);
+        wr32((c->r[0] + 0x20u) + 4u, s1_);
+        wr32((c->r[0] + 0x20u) + 8u, s2_);
+        wr32((c->r[0] + 0x20u) + 12u, s3_);
+    }
+    {   /* 0076e2e9 MOVAPS XMM0,xmmword ptr [ESI + 0x30] */
+        uint32_t s0_ = rd32((c->r[6] + 0x30u) + 0u);
+        uint32_t s1_ = rd32((c->r[6] + 0x30u) + 4u);
+        uint32_t s2_ = rd32((c->r[6] + 0x30u) + 8u);
+        uint32_t s3_ = rd32((c->r[6] + 0x30u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 0076e2ed MOVAPS xmmword ptr [EAX + 0x30],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[0] + 0x30u) + 0u, s0_);
+        wr32((c->r[0] + 0x30u) + 4u, s1_);
+        wr32((c->r[0] + 0x30u) + 8u, s2_);
+        wr32((c->r[0] + 0x30u) + 12u, s3_);
+    }
+    c->r[1] = rd32((c->r[6] + 0x40u));  /* 0076e2f1 MOV ECX,dword ptr [ESI + 0x40] */
+    wr32((c->r[0] + 0x40u), (uint32_t)(c->r[1]));  /* 0076e2f4 MOV dword ptr [EAX + 0x40],ECX */
+    c->r[2] = rd32((c->r[6] + 0x44u));  /* 0076e2f7 MOV EDX,dword ptr [ESI + 0x44] */
+    wr32((c->r[0] + 0x44u), (uint32_t)(c->r[2]));  /* 0076e2fa MOV dword ptr [EAX + 0x44],EDX */
+    c->r[1] = rd32((c->r[6] + 0x48u));  /* 0076e2fd MOV ECX,dword ptr [ESI + 0x48] */
+    wr32((c->r[0] + 0x48u), (uint32_t)(c->r[1]));  /* 0076e300 MOV dword ptr [EAX + 0x48],ECX */
+    c->r[2] = rd32((c->r[6] + 0x4cu));  /* 0076e303 MOV EDX,dword ptr [ESI + 0x4c] */
+    wr32((c->r[0] + 0x4cu), (uint32_t)(c->r[2]));  /* 0076e306 MOV dword ptr [EAX + 0x4c],EDX */
+    c->r[1] = rd32((c->r[6] + 0x10u));  /* 0076e309 MOV ECX,dword ptr [ESI + 0x10] */
+    {   /* 0076e30c POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    wr32((c->r[0] + 0x10u), (uint32_t)(c->r[1]));  /* 0076e30d MOV dword ptr [EAX + 0x10],ECX */
+    {   /* 0076e310 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 12u; recomp_return(c); return;  /* 0076e311 RET 0x8 */
+}
+__attribute__((noinline)) void fn_0076e320(X86 *RECOMP_CTX c) {
+    {   /* 0076e320 PUSH EBP */
+        uint32_t v_ = c->r[5];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[5] = c->r[4];  /* 0076e321 MOV EBP,ESP */
+    {   /* 0076e323 AND ESP,0xfffffff0 */
+        uint32_t r_ = (c->r[4] & 0xfffffff0u) & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0076e326 SUB ESP,0x164 */
+        uint32_t a_ = c->r[4], b_ = 0x164u;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0076e32c PUSH EBX */
+        uint32_t v_ = c->r[3];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e32d PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e32e PUSH EDI */
+        uint32_t v_ = c->r[7];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[7] = c->r[1];  /* 0076e32f MOV EDI,ECX */
+    c->r[6] = rd32((c->r[7] + 0x18u));  /* 0076e331 MOV ESI,dword ptr [EDI + 0x18] */
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e334 MOV ECX,dword ptr [ESI + 0x50] */
+    c->r[0] = (c->r[7] + 0x20u);  /* 0076e337 LEA EAX,dword ptr [EDI + 0x20] */
+    {   /* 0076e33a ADD ECX,0x10 */
+        uint32_t a_ = c->r[1], b_ = 0x10u;
+        uint64_t rf_ = (uint64_t)a_ + b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[1] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)((~(a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0076e33d PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e33e PUSH ECX */
+        uint32_t v_ = c->r[1];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x28u);  /* 0076e33f LEA ECX,dword ptr [ESP + 0x28] */
+    {   /* 0076e343 CALL 0x718d20 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e348u);
+        recomp_call(c, 0x718d20u);
+    }
+    c->eip = 0x76e343u; recomp_jump(c, 0x76e348u); return;
+}
+__attribute__((noinline)) void fn_0076e348(X86 *RECOMP_CTX c) {
+    {   /* 0076e348 MOVAPS XMM0,xmmword ptr [ESP + 0x20] */
+        uint32_t s0_ = rd32((c->r[4] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[4] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[4] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[4] + 0x20u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    c->r[0] = rd32((c->r[6] + 0x50u));  /* 0076e34d MOV EAX,dword ptr [ESI + 0x50] */
+    {   /* 0076e350 MOVAPS XMM2,xmmword ptr [EDI + 0x30] */
+        uint32_t s0_ = rd32((c->r[7] + 0x30u) + 0u);
+        uint32_t s1_ = rd32((c->r[7] + 0x30u) + 4u);
+        uint32_t s2_ = rd32((c->r[7] + 0x30u) + 8u);
+        uint32_t s3_ = rd32((c->r[7] + 0x30u) + 12u);
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    c->r[2] = rd32((c->r[0] + 0xc0u));  /* 0076e354 MOV EDX,dword ptr [EAX + 0xc0] */
+    {   /* 0076e35a MOVAPS XMM1,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 0076e35d SUBPS XMM1,XMM2 */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 0076e360 MOVAPS xmmword ptr [ESP + 0x70],XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        wr32((c->r[4] + 0x70u) + 0u, s0_);
+        wr32((c->r[4] + 0x70u) + 4u, s1_);
+        wr32((c->r[4] + 0x70u) + 8u, s2_);
+        wr32((c->r[4] + 0x70u) + 12u, s3_);
+    }
+    {   /* 0076e365 MOVAPS XMM1,xmmword ptr [EAX + 0x60] */
+        uint32_t s0_ = rd32((c->r[0] + 0x60u) + 0u);
+        uint32_t s1_ = rd32((c->r[0] + 0x60u) + 4u);
+        uint32_t s2_ = rd32((c->r[0] + 0x60u) + 8u);
+        uint32_t s3_ = rd32((c->r[0] + 0x60u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    c->r[0] = (c->r[4] + 0x30u);  /* 0076e369 LEA EAX,dword ptr [ESP + 0x30] */
+    {   /* 0076e36d SUBPS XMM0,XMM1 */
+        float a0_ = sse_float(c->xmm[0][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[0][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[0][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[0][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[0][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[0][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[0][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[0][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 0076e370 PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0xb4u);  /* 0076e371 LEA ECX,dword ptr [ESP + 0xb4] */
+    wr32((c->r[4] + 0x10u), (uint32_t)(c->r[2]));  /* 0076e378 MOV dword ptr [ESP + 0x10],EDX */
+    {   /* 0076e37c MOVAPS xmmword ptr [ESP + 0x34],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[4] + 0x34u) + 0u, s0_);
+        wr32((c->r[4] + 0x34u) + 4u, s1_);
+        wr32((c->r[4] + 0x34u) + 8u, s2_);
+        wr32((c->r[4] + 0x34u) + 12u, s3_);
+    }
+    {   /* 0076e381 CALL 0x7a6b40 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e386u);
+        recomp_call(c, 0x7a6b40u);
+    }
+    c->eip = 0x76e381u; recomp_jump(c, 0x76e386u); return;
+}
+__attribute__((noinline)) void fn_0076e386(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e386 MOV ECX,dword ptr [ESI + 0x50] */
+    c->r[2] = rd32(c->r[1]);  /* 0076e389 MOV EDX,dword ptr [ECX] */
+    c->r[0] = (c->r[4] + 0x110u);  /* 0076e38b LEA EAX,dword ptr [ESP + 0x110] */
+    {   /* 0076e392 PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e393 CALL dword ptr [EDX + 0x3c] */
+        uint32_t t_ = rd32((c->r[2] + 0x3cu));
+        c->r[4] -= 4; wr32(c->r[4], 0x76e396u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x76e393u; recomp_jump(c, 0x76e396u); return;
+}
+__attribute__((noinline)) void fn_0076e396(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[4] + 0xcu));  /* 0076e396 MOV ECX,dword ptr [ESP + 0xc] */
+    {   /* 0076e39a XORPS XMM0,XMM0 */
+        uint32_t d0_ = c->xmm[0][0];
+        uint32_t d1_ = c->xmm[0][1];
+        uint32_t d2_ = c->xmm[0][2];
+        uint32_t d3_ = c->xmm[0][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[0][0] = d0_ ^ s0_;
+        c->xmm[0][1] = d1_ ^ s1_;
+        c->xmm[0][2] = d2_ ^ s2_;
+        c->xmm[0][3] = d3_ ^ s3_;
+    }
+    c->r[2] = c->r[1];  /* 0076e39d MOV EDX,ECX */
+    c->r[0] = c->r[1];  /* 0076e39f MOV EAX,ECX */
+    {   /* 0076e3a1 MOVAPS xmmword ptr [ESP + 0x40],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[4] + 0x40u) + 0u, s0_);
+        wr32((c->r[4] + 0x40u) + 4u, s1_);
+        wr32((c->r[4] + 0x40u) + 8u, s2_);
+        wr32((c->r[4] + 0x40u) + 12u, s3_);
+    }
+    wr32((c->r[4] + 0x40u), (uint32_t)(c->r[1]));  /* 0076e3a6 MOV dword ptr [ESP + 0x40],ECX */
+    {   /* 0076e3aa MOVAPS xmmword ptr [ESP + 0x50],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[4] + 0x50u) + 0u, s0_);
+        wr32((c->r[4] + 0x50u) + 4u, s1_);
+        wr32((c->r[4] + 0x50u) + 8u, s2_);
+        wr32((c->r[4] + 0x50u) + 12u, s3_);
+    }
+    c->r[1] = (c->r[4] + 0x110u);  /* 0076e3af LEA ECX,dword ptr [ESP + 0x110] */
+    wr32((c->r[4] + 0x54u), (uint32_t)(c->r[2]));  /* 0076e3b6 MOV dword ptr [ESP + 0x54],EDX */
+    {   /* 0076e3ba PUSH ECX */
+        uint32_t v_ = c->r[1];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[2] = (c->r[4] + 0xb4u);  /* 0076e3bb LEA EDX,dword ptr [ESP + 0xb4] */
+    {   /* 0076e3c2 MOVAPS xmmword ptr [ESP + 0x64],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[4] + 0x64u) + 0u, s0_);
+        wr32((c->r[4] + 0x64u) + 4u, s1_);
+        wr32((c->r[4] + 0x64u) + 8u, s2_);
+        wr32((c->r[4] + 0x64u) + 12u, s3_);
+    }
+    {   /* 0076e3c7 PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0xe8u);  /* 0076e3c8 LEA ECX,dword ptr [ESP + 0xe8] */
+    wr32((c->r[4] + 0x70u), (uint32_t)(c->r[0]));  /* 0076e3cf MOV dword ptr [ESP + 0x70],EAX */
+    {   /* 0076e3d3 CALL 0x7a6a20 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e3d8u);
+        recomp_call(c, 0x7a6a20u);
+    }
+    c->eip = 0x76e3d3u; recomp_jump(c, 0x76e3d8u); return;
+}
+__attribute__((noinline)) void fn_0076e3d8(X86 *RECOMP_CTX c) {
+    c->r[0] = (c->r[4] + 0xb0u);  /* 0076e3d8 LEA EAX,dword ptr [ESP + 0xb0] */
+    {   /* 0076e3df PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0xe4u);  /* 0076e3e0 LEA ECX,dword ptr [ESP + 0xe4] */
+    {   /* 0076e3e7 PUSH ECX */
+        uint32_t v_ = c->r[1];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x148u);  /* 0076e3e8 LEA ECX,dword ptr [ESP + 0x148] */
+    {   /* 0076e3ef CALL 0x7a6a20 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e3f4u);
+        recomp_call(c, 0x7a6a20u);
+    }
+    c->eip = 0x76e3efu; recomp_jump(c, 0x76e3f4u); return;
+}
+__attribute__((noinline)) void fn_0076e3f4(X86 *RECOMP_CTX c) {
+    c->r[2] = (c->r[4] + 0x140u);  /* 0076e3f4 LEA EDX,dword ptr [ESP + 0x140] */
+    {   /* 0076e3fb PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x44u);  /* 0076e3fc LEA ECX,dword ptr [ESP + 0x44] */
+    {   /* 0076e400 CALL 0x7a6990 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e405u);
+        recomp_call(c, 0x7a6990u);
+    }
+    c->eip = 0x76e400u; recomp_jump(c, 0x76e405u); return;
+}
+__attribute__((noinline)) void fn_0076e405(X86 *RECOMP_CTX c) {
+    {   /* 0076e405 PUSH 0x33d6bf95 */
+        uint32_t v_ = 0x33d6bf95u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x44u);  /* 0076e40a LEA ECX,dword ptr [ESP + 0x44] */
+    {   /* 0076e40e CALL 0x7a6820 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e413u);
+        recomp_call(c, 0x7a6820u);
+    }
+    c->eip = 0x76e40eu; recomp_jump(c, 0x76e413u); return;
+}
+__attribute__((noinline)) void fn_0076e413(X86 *RECOMP_CTX c) {
+    {   /* 0076e413 TEST EAX,EAX */
+        uint32_t r_ = (c->r[0] & c->r[0]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x76e415u; recomp_jump(c, 0x76e59bu); return; }  /* 0076e415 JNE 0x76e59b */
+    c->eip = 0x76e415u; recomp_jump(c, 0x76e41bu); return;
+}
+__attribute__((noinline)) void fn_0076e41b(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[7] + 0x4cu));  /* 0076e41b MOV EAX,dword ptr [EDI + 0x4c] */
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e41e MOV ECX,dword ptr [ESI + 0x50] */
+    {   /* 0076e421 MOVAPS XMM1,xmmword ptr [ECX + 0xd0] */
+        uint32_t s0_ = rd32((c->r[1] + 0xd0u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0xd0u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0xd0u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0xd0u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    wr32((c->r[4] + 0xcu), (uint32_t)(c->r[0]));  /* 0076e428 MOV dword ptr [ESP + 0xc],EAX */
+    {   /* 0076e42c MOVSS XMM0,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 0, rdf32((c->r[4] + 0xcu)));
+        c->xmm[0][1] = 0u;
+        c->xmm[0][2] = 0u;
+        c->xmm[0][3] = 0u;
+    }
+    {   /* 0076e432 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 0076e435 SHUFPS XMM2,XMM0,0x0 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d0_;
+        c->xmm[2][1] = d0_;
+        c->xmm[2][2] = s0_;
+        c->xmm[2][3] = s0_;
+    }
+    {   /* 0076e439 MULPS XMM2,XMM1 */
+        float a0_ = sse_float(c->xmm[2][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[2][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[2][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[2][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[2][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[2][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[2][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[2][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    c->r[1] = c->r[6];  /* 0076e43c MOV ECX,ESI */
+    {   /* 0076e43e MOVAPS xmmword ptr [ESP + 0x90],XMM2 */
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        wr32((c->r[4] + 0x90u) + 0u, s0_);
+        wr32((c->r[4] + 0x90u) + 4u, s1_);
+        wr32((c->r[4] + 0x90u) + 8u, s2_);
+        wr32((c->r[4] + 0x90u) + 12u, s3_);
+    }
+    {   /* 0076e446 CALL 0x73fcf0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e44bu);
+        recomp_call(c, 0x73fcf0u);
+    }
+    c->eip = 0x76e446u; recomp_jump(c, 0x76e44bu); return;
+}
+__attribute__((noinline)) void fn_0076e44b(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e44b MOV ECX,dword ptr [ESI + 0x50] */
+    c->r[2] = rd32(c->r[1]);  /* 0076e44e MOV EDX,dword ptr [ECX] */
+    c->r[0] = (c->r[4] + 0x90u);  /* 0076e450 LEA EAX,dword ptr [ESP + 0x90] */
+    {   /* 0076e457 PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e458 CALL dword ptr [EDX + 0x54] */
+        uint32_t t_ = rd32((c->r[2] + 0x54u));
+        c->r[4] -= 4; wr32(c->r[4], 0x76e45bu);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x76e458u; recomp_jump(c, 0x76e45bu); return;
+}
+__attribute__((noinline)) void fn_0076e45b(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[7] + 0x4cu));  /* 0076e45b MOV ECX,dword ptr [EDI + 0x4c] */
+    c->r[2] = rd32((c->r[6] + 0x50u));  /* 0076e45e MOV EDX,dword ptr [ESI + 0x50] */
+    {   /* 0076e461 MOVAPS XMM1,xmmword ptr [EDX + 0xe0] */
+        uint32_t s0_ = rd32((c->r[2] + 0xe0u) + 0u);
+        uint32_t s1_ = rd32((c->r[2] + 0xe0u) + 4u);
+        uint32_t s2_ = rd32((c->r[2] + 0xe0u) + 8u);
+        uint32_t s3_ = rd32((c->r[2] + 0xe0u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    wr32((c->r[4] + 0xcu), (uint32_t)(c->r[1]));  /* 0076e468 MOV dword ptr [ESP + 0xc],ECX */
+    {   /* 0076e46c MOVSS XMM0,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 0, rdf32((c->r[4] + 0xcu)));
+        c->xmm[0][1] = 0u;
+        c->xmm[0][2] = 0u;
+        c->xmm[0][3] = 0u;
+    }
+    {   /* 0076e472 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 0076e475 SHUFPS XMM2,XMM0,0x0 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d0_;
+        c->xmm[2][1] = d0_;
+        c->xmm[2][2] = s0_;
+        c->xmm[2][3] = s0_;
+    }
+    {   /* 0076e479 MULPS XMM2,XMM1 */
+        float a0_ = sse_float(c->xmm[2][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[2][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[2][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[2][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[2][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[2][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[2][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[2][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    c->r[1] = c->r[6];  /* 0076e47c MOV ECX,ESI */
+    {   /* 0076e47e MOVAPS xmmword ptr [ESP + 0xa0],XMM2 */
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        wr32((c->r[4] + 0xa0u) + 0u, s0_);
+        wr32((c->r[4] + 0xa0u) + 4u, s1_);
+        wr32((c->r[4] + 0xa0u) + 8u, s2_);
+        wr32((c->r[4] + 0xa0u) + 12u, s3_);
+    }
+    {   /* 0076e486 CALL 0x73fcf0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e48bu);
+        recomp_call(c, 0x73fcf0u);
+    }
+    c->eip = 0x76e486u; recomp_jump(c, 0x76e48bu); return;
+}
+__attribute__((noinline)) void fn_0076e48b(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e48b MOV ECX,dword ptr [ESI + 0x50] */
+    c->r[0] = rd32(c->r[1]);  /* 0076e48e MOV EAX,dword ptr [ECX] */
+    c->r[2] = (c->r[4] + 0xa0u);  /* 0076e490 LEA EDX,dword ptr [ESP + 0xa0] */
+    {   /* 0076e497 PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e498 CALL dword ptr [EAX + 0x58] */
+        uint32_t t_ = rd32((c->r[0] + 0x58u));
+        c->r[4] -= 4; wr32(c->r[4], 0x76e49bu);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x76e498u; recomp_jump(c, 0x76e49bu); return;
+}
+__attribute__((noinline)) void fn_0076e49b(X86 *RECOMP_CTX c) {
+    c->r[0] = (c->r[4] + 0x30u);  /* 0076e49b LEA EAX,dword ptr [ESP + 0x30] */
+    {   /* 0076e49f PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x24u);  /* 0076e4a0 LEA ECX,dword ptr [ESP + 0x24] */
+    {   /* 0076e4a4 PUSH ECX */
+        uint32_t v_ = c->r[1];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 0076e4a5 MOV ECX,ESI */
+    {   /* 0076e4a7 CALL 0x753700 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e4acu);
+        recomp_call(c, 0x753700u);
+    }
+    c->eip = 0x76e4a7u; recomp_jump(c, 0x76e4acu); return;
+}
+__attribute__((noinline)) void fn_0076e4ac(X86 *RECOMP_CTX c) {
+    fpush(c, (double)rdf32((c->r[7] + 0x44u)));  /* 0076e4ac FLD float ptr [EDI + 0x44] */
+    c->r[3] = rd32((c->r[5] + 0x8u));  /* 0076e4af MOV EBX,dword ptr [EBP + 0x8] */
+    {   /* 0076e4b2 FMUL float ptr [EBX + 0xc] */
+        double v_ = (double)rdf32((c->r[3] + 0xcu));
+        fset(c, 0, fx87(c, ST(c, 0) * v_));
+    }
+    c->r[2] = rd32((c->r[7] + 0x40u));  /* 0076e4b5 MOV EDX,dword ptr [EDI + 0x40] */
+    {   /* 0076e4b8 MOVAPS XMM2,xmmword ptr [ESP + 0x30] */
+        uint32_t s0_ = rd32((c->r[4] + 0x30u) + 0u);
+        uint32_t s1_ = rd32((c->r[4] + 0x30u) + 4u);
+        uint32_t s2_ = rd32((c->r[4] + 0x30u) + 8u);
+        uint32_t s3_ = rd32((c->r[4] + 0x30u) + 12u);
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    c->r[0] = (c->r[4] + 0x80u);  /* 0076e4bd LEA EAX,dword ptr [ESP + 0x80] */
+    {   /* 0076e4c4 FSTP float ptr [ESP + 0xc] */
+        wrf32((c->r[4] + 0xcu), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    {   /* 0076e4c8 MOVSS XMM0,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 0, rdf32((c->r[4] + 0xcu)));
+        c->xmm[0][1] = 0u;
+        c->xmm[0][2] = 0u;
+        c->xmm[0][3] = 0u;
+    }
+    wr32((c->r[4] + 0xcu), (uint32_t)(c->r[2]));  /* 0076e4ce MOV dword ptr [ESP + 0xc],EDX */
+    {   /* 0076e4d2 MOVSS XMM1,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 1, rdf32((c->r[4] + 0xcu)));
+        c->xmm[1][1] = 0u;
+        c->xmm[1][2] = 0u;
+        c->xmm[1][3] = 0u;
+    }
+    {   /* 0076e4d8 MOVAPS XMM3,XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[3][0] = s0_;
+        c->xmm[3][1] = s1_;
+        c->xmm[3][2] = s2_;
+        c->xmm[3][3] = s3_;
+    }
+    {   /* 0076e4db SHUFPS XMM3,XMM1,0x0 */
+        uint32_t d0_ = c->xmm[3][0];
+        uint32_t d1_ = c->xmm[3][1];
+        uint32_t d2_ = c->xmm[3][2];
+        uint32_t d3_ = c->xmm[3][3];
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[3][0] = d0_;
+        c->xmm[3][1] = d0_;
+        c->xmm[3][2] = s0_;
+        c->xmm[3][3] = s0_;
+    }
+    {   /* 0076e4df MOVAPS XMM1,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 0076e4e2 SHUFPS XMM1,XMM0,0x0 */
+        uint32_t d0_ = c->xmm[1][0];
+        uint32_t d1_ = c->xmm[1][1];
+        uint32_t d2_ = c->xmm[1][2];
+        uint32_t d3_ = c->xmm[1][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[1][0] = d0_;
+        c->xmm[1][1] = d0_;
+        c->xmm[1][2] = s0_;
+        c->xmm[1][3] = s0_;
+    }
+    {   /* 0076e4e6 MULPS XMM1,xmmword ptr [ESP + 0x70] */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(rd32((c->r[4] + 0x70u) + 0u));
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(rd32((c->r[4] + 0x70u) + 4u));
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(rd32((c->r[4] + 0x70u) + 8u));
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(rd32((c->r[4] + 0x70u) + 12u));
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 0076e4eb PUSH EAX */
+        uint32_t v_ = c->r[0];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = (c->r[4] + 0x44u);  /* 0076e4ec LEA ECX,dword ptr [ESP + 0x44] */
+    {   /* 0076e4f0 MULPS XMM3,XMM2 */
+        float a0_ = sse_float(c->xmm[3][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[3][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[3][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[3][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[3][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[3][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[3][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[3][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 0076e4f3 PUSH ECX */
+        uint32_t v_ = c->r[1];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e4f4 ADDPS XMM1,XMM3 */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(c->xmm[3][0]);
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(c->xmm[3][1]);
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(c->xmm[3][2]);
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(c->xmm[3][3]);
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ + b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ + b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ + b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ + b3_);
+    }
+    c->r[1] = (c->r[4] + 0x18u);  /* 0076e4f7 LEA ECX,dword ptr [ESP + 0x18] */
+    {   /* 0076e4fb MOVAPS xmmword ptr [ESP + 0x88],XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        wr32((c->r[4] + 0x88u) + 0u, s0_);
+        wr32((c->r[4] + 0x88u) + 4u, s1_);
+        wr32((c->r[4] + 0x88u) + 8u, s2_);
+        wr32((c->r[4] + 0x88u) + 12u, s3_);
+    }
+    {   /* 0076e503 CALL 0x718df0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e508u);
+        recomp_call(c, 0x718df0u);
+    }
+    c->eip = 0x76e503u; recomp_jump(c, 0x76e508u); return;
+}
+__attribute__((noinline)) void fn_0076e508(X86 *RECOMP_CTX c) {
+    {   /* 0076e508 MOVAPS XMM1,xmmword ptr [0xa3cf00] */
+        uint32_t s0_ = rd32(0xa3cf00u + 0u);
+        uint32_t s1_ = rd32(0xa3cf00u + 4u);
+        uint32_t s2_ = rd32(0xa3cf00u + 8u);
+        uint32_t s3_ = rd32(0xa3cf00u + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 0076e50f MOVAPS XMM0,xmmword ptr [ESP + 0x10] */
+        uint32_t s0_ = rd32((c->r[4] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[4] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[4] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[4] + 0x10u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 0076e514 XORPS XMM0,XMM1 */
+        uint32_t d0_ = c->xmm[0][0];
+        uint32_t d1_ = c->xmm[0][1];
+        uint32_t d2_ = c->xmm[0][2];
+        uint32_t d3_ = c->xmm[0][3];
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[0][0] = d0_ ^ s0_;
+        c->xmm[0][1] = d1_ ^ s1_;
+        c->xmm[0][2] = d2_ ^ s2_;
+        c->xmm[0][3] = d3_ ^ s3_;
+    }
+    {   /* 0076e517 MOVAPS xmmword ptr [ESP + 0x10],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[4] + 0x10u) + 0u, s0_);
+        wr32((c->r[4] + 0x10u) + 4u, s1_);
+        wr32((c->r[4] + 0x10u) + 8u, s2_);
+        wr32((c->r[4] + 0x10u) + 12u, s3_);
+    }
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e51c MOV ECX,dword ptr [ESI + 0x50] */
+    {   /* 0076e51f MULPS XMM0,XMM0 */
+        float a0_ = sse_float(c->xmm[0][0]);
+        float b0_ = sse_float(c->xmm[0][0]);
+        float a1_ = sse_float(c->xmm[0][1]);
+        float b1_ = sse_float(c->xmm[0][1]);
+        float a2_ = sse_float(c->xmm[0][2]);
+        float b2_ = sse_float(c->xmm[0][2]);
+        float a3_ = sse_float(c->xmm[0][3]);
+        float b3_ = sse_float(c->xmm[0][3]);
+        c->xmm[0][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[0][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[0][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[0][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 0076e522 MOVAPS XMM1,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 0076e525 SHUFPS XMM1,XMM0,0x55 */
+        uint32_t d0_ = c->xmm[1][0];
+        uint32_t d1_ = c->xmm[1][1];
+        uint32_t d2_ = c->xmm[1][2];
+        uint32_t d3_ = c->xmm[1][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[1][0] = d1_;
+        c->xmm[1][1] = d1_;
+        c->xmm[1][2] = s1_;
+        c->xmm[1][3] = s1_;
+    }
+    {   /* 0076e529 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    xmm_set_f32(c, 1, xmm_f32(c, 1) + xmm_f32(c, 0));  /* 0076e52c ADDSS XMM1,XMM0 */
+    {   /* 0076e530 SHUFPS XMM2,XMM0,0xaa */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d2_;
+        c->xmm[2][1] = d2_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s2_;
+    }
+    c->r[2] = (c->r[4] + 0xcu);  /* 0076e534 LEA EDX,dword ptr [ESP + 0xc] */
+    xmm_set_f32(c, 2, xmm_f32(c, 2) + xmm_f32(c, 1));  /* 0076e538 ADDSS XMM2,XMM1 */
+    wrf32(c->r[2], xmm_f32(c, 2));  /* 0076e53c MOVSS dword ptr [EDX],XMM2 */
+    {   /* 0076e540 CALL 0x72b0f0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e545u);
+        recomp_call(c, 0x72b0f0u);
+    }
+    c->eip = 0x76e540u; recomp_jump(c, 0x76e545u); return;
+}
+__attribute__((noinline)) void fn_0076e545(X86 *RECOMP_CTX c) {
+    {   /* 0076e545 FMUL float ptr [EDI + 0x48] */
+        double v_ = (double)rdf32((c->r[7] + 0x48u));
+        fset(c, 0, fx87(c, ST(c, 0) * v_));
+    }
+    {   /* 0076e548 FMUL float ptr [EBX + 0x8] */
+        double v_ = (double)rdf32((c->r[3] + 0x8u));
+        fset(c, 0, fx87(c, ST(c, 0) * v_));
+    }
+    fpush_st(c, 0);  /* 0076e54b FLD ST0 */
+    fset(c, 0, fx87(c, ST(c, 0) * ST(c, 1)));  /* 0076e54d FMUL ST1 */
+    {   /* 0076e54f FCOMP float ptr [ESP + 0xc] */
+        fcom(c, ST(c, 0), (double)rdf32((c->r[4] + 0xcu)));
+        fdrop(c);
+    }
+    c->r[0] = (c->r[0] & 0xffff0000u) | fstsw(c);  /* 0076e553 FNSTSW AX */
+    {   /* 0076e555 TEST AH,0x5 */
+        uint32_t r_ = ((uint8_t)(c->r[0] >> 8) & 0x5u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_pf) { c->eip = 0x76e558u; recomp_jump(c, 0x76e580u); return; }  /* 0076e558 JP 0x76e580 */
+    c->eip = 0x76e558u; recomp_jump(c, 0x76e55au); return;
+}
+__attribute__((noinline)) void fn_0076e55a(X86 *RECOMP_CTX c) {
+    fpush(c, (double)rdf32((c->r[4] + 0xcu)));  /* 0076e55a FLD float ptr [ESP + 0xc] */
+    {   /* 0076e55e MOVAPS XMM1,xmmword ptr [ESP + 0x10] */
+        uint32_t s0_ = rd32((c->r[4] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[4] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[4] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[4] + 0x10u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    fset(c, 0, fx87(c, sqrt(ST(c, 0))));  /* 0076e563 FSQRT */
+    fset(c, 0, fx87(c, fdivz(c, ST(c, 1), ST(c, 0))));  /* 0076e565 FDIVR ST1 */
+    {   /* 0076e567 FSTP float ptr [ESP + 0xc] */
+        wrf32((c->r[4] + 0xcu), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    {   /* 0076e56b MOVSS XMM0,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 0, rdf32((c->r[4] + 0xcu)));
+        c->xmm[0][1] = 0u;
+        c->xmm[0][2] = 0u;
+        c->xmm[0][3] = 0u;
+    }
+    {   /* 0076e571 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 0076e574 SHUFPS XMM2,XMM0,0x0 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d0_;
+        c->xmm[2][1] = d0_;
+        c->xmm[2][2] = s0_;
+        c->xmm[2][3] = s0_;
+    }
+    {   /* 0076e578 MULPS XMM2,XMM1 */
+        float a0_ = sse_float(c->xmm[2][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[2][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[2][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[2][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[2][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[2][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[2][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[2][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 0076e57b MOVAPS xmmword ptr [ESP + 0x10],XMM2 */
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        wr32((c->r[4] + 0x10u) + 0u, s0_);
+        wr32((c->r[4] + 0x10u) + 4u, s1_);
+        wr32((c->r[4] + 0x10u) + 8u, s2_);
+        wr32((c->r[4] + 0x10u) + 12u, s3_);
+    }
+    c->eip = 0x76e57bu; recomp_jump(c, 0x76e580u); return;
+}
+__attribute__((noinline)) void fn_0076e580(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 0076e580 MOV ECX,ESI */
+    fdrop(c);  /* 0076e582 FSTP ST0 */
+    {   /* 0076e584 CALL 0x73fcf0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x76e589u);
+        recomp_call(c, 0x73fcf0u);
+    }
+    c->eip = 0x76e584u; recomp_jump(c, 0x76e589u); return;
+}
+__attribute__((noinline)) void fn_0076e589(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[6] + 0x50u));  /* 0076e589 MOV ECX,dword ptr [ESI + 0x50] */
+    c->r[0] = rd32(c->r[1]);  /* 0076e58c MOV EAX,dword ptr [ECX] */
+    c->r[2] = (c->r[4] + 0x20u);  /* 0076e58e LEA EDX,dword ptr [ESP + 0x20] */
+    {   /* 0076e592 PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[2] = (c->r[4] + 0x14u);  /* 0076e593 LEA EDX,dword ptr [ESP + 0x14] */
+    {   /* 0076e597 PUSH EDX */
+        uint32_t v_ = c->r[2];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 0076e598 CALL dword ptr [EAX + 0x60] */
+        uint32_t t_ = rd32((c->r[0] + 0x60u));
+        c->r[4] -= 4; wr32(c->r[4], 0x76e59bu);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x76e598u; recomp_jump(c, 0x76e59bu); return;
+}
+__attribute__((noinline)) void fn_0076e59b(X86 *RECOMP_CTX c) {
+    {   /* 0076e59b POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    {   /* 0076e59c POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    {   /* 0076e59d POP EBX */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[3] = v_;
+    }
+    c->r[4] = c->r[5];  /* 0076e59e MOV ESP,EBP */
+    {   /* 0076e5a0 POP EBP */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[5] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 0076e5a1 RET 0x4 */
+}
+__attribute__((noinline)) void fn_007a6820(X86 *RECOMP_CTX c) {
+    {   /* 007a6820 PUSH EBP */
+        uint32_t v_ = c->r[5];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[5] = c->r[4];  /* 007a6821 MOV EBP,ESP */
+    {   /* 007a6823 AND ESP,0xfffffff0 */
+        uint32_t r_ = (c->r[4] & 0xfffffff0u) & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 007a6826 SUB ESP,0x30 */
+        uint32_t a_ = c->r[4], b_ = 0x30u;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 007a6829 MOVAPS XMM0,xmmword ptr [ECX + 0x20] */
+        uint32_t s0_ = rd32((c->r[1] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x20u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a682d MOVAPS XMM1,xmmword ptr [ECX + 0x10] */
+        uint32_t s0_ = rd32((c->r[1] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x10u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 007a6831 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a6834 SHUFPS XMM2,XMM0,0xc9 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d1_;
+        c->xmm[2][1] = d2_;
+        c->xmm[2][2] = s0_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a6838 MOVAPS XMM3,XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[3][0] = s0_;
+        c->xmm[3][1] = s1_;
+        c->xmm[3][2] = s2_;
+        c->xmm[3][3] = s3_;
+    }
+    {   /* 007a683b SHUFPS XMM3,XMM1,0xd2 */
+        uint32_t d0_ = c->xmm[3][0];
+        uint32_t d1_ = c->xmm[3][1];
+        uint32_t d2_ = c->xmm[3][2];
+        uint32_t d3_ = c->xmm[3][3];
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[3][0] = d2_;
+        c->xmm[3][1] = d0_;
+        c->xmm[3][2] = s1_;
+        c->xmm[3][3] = s3_;
+    }
+    {   /* 007a683f MULPS XMM3,XMM2 */
+        float a0_ = sse_float(c->xmm[3][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[3][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[3][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[3][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[3][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[3][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[3][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[3][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6842 MOVAPS XMM2,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a6845 SHUFPS XMM2,XMM0,0xd2 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[2][0] = d2_;
+        c->xmm[2][1] = d0_;
+        c->xmm[2][2] = s1_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a6849 MOVAPS XMM0,XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a684c SHUFPS XMM0,XMM1,0xc9 */
+        uint32_t d0_ = c->xmm[0][0];
+        uint32_t d1_ = c->xmm[0][1];
+        uint32_t d2_ = c->xmm[0][2];
+        uint32_t d3_ = c->xmm[0][3];
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        c->xmm[0][0] = d1_;
+        c->xmm[0][1] = d2_;
+        c->xmm[0][2] = s0_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a6850 MOVAPS XMM5,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[5][0] = s0_;
+        c->xmm[5][1] = s1_;
+        c->xmm[5][2] = s2_;
+        c->xmm[5][3] = s3_;
+    }
+    {   /* 007a6853 MOVAPS XMM0,xmmword ptr [ECX + 0x10] */
+        uint32_t s0_ = rd32((c->r[1] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x10u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a6857 MOVAPS XMM6,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = s0_;
+        c->xmm[6][1] = s1_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a685a SHUFPS XMM6,XMM0,0xd2 */
+        uint32_t d0_ = c->xmm[6][0];
+        uint32_t d1_ = c->xmm[6][1];
+        uint32_t d2_ = c->xmm[6][2];
+        uint32_t d3_ = c->xmm[6][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = d2_;
+        c->xmm[6][1] = d0_;
+        c->xmm[6][2] = s1_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a685e MOVAPS xmmword ptr [ESP + 0x20],XMM6 */
+        uint32_t s0_ = c->xmm[6][0];
+        uint32_t s1_ = c->xmm[6][1];
+        uint32_t s2_ = c->xmm[6][2];
+        uint32_t s3_ = c->xmm[6][3];
+        wr32((c->r[4] + 0x20u) + 0u, s0_);
+        wr32((c->r[4] + 0x20u) + 4u, s1_);
+        wr32((c->r[4] + 0x20u) + 8u, s2_);
+        wr32((c->r[4] + 0x20u) + 12u, s3_);
+    }
+    {   /* 007a6863 MOVAPS XMM4,xmmword ptr [ECX + 0x20] */
+        uint32_t s0_ = rd32((c->r[1] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x20u) + 12u);
+        c->xmm[4][0] = s0_;
+        c->xmm[4][1] = s1_;
+        c->xmm[4][2] = s2_;
+        c->xmm[4][3] = s3_;
+    }
+    {   /* 007a6867 MOVAPS XMM6,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = s0_;
+        c->xmm[6][1] = s1_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a686a SHUFPS XMM6,XMM0,0xc9 */
+        uint32_t d0_ = c->xmm[6][0];
+        uint32_t d1_ = c->xmm[6][1];
+        uint32_t d2_ = c->xmm[6][2];
+        uint32_t d3_ = c->xmm[6][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = d1_;
+        c->xmm[6][1] = d2_;
+        c->xmm[6][2] = s0_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a686e MOVAPS XMM0,xmmword ptr [ECX] */
+        uint32_t s0_ = rd32(c->r[1] + 0u);
+        uint32_t s1_ = rd32(c->r[1] + 4u);
+        uint32_t s2_ = rd32(c->r[1] + 8u);
+        uint32_t s3_ = rd32(c->r[1] + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a6871 MOVAPS xmmword ptr [ESP + 0x10],XMM6 */
+        uint32_t s0_ = c->xmm[6][0];
+        uint32_t s1_ = c->xmm[6][1];
+        uint32_t s2_ = c->xmm[6][2];
+        uint32_t s3_ = c->xmm[6][3];
+        wr32((c->r[4] + 0x10u) + 0u, s0_);
+        wr32((c->r[4] + 0x10u) + 4u, s1_);
+        wr32((c->r[4] + 0x10u) + 8u, s2_);
+        wr32((c->r[4] + 0x10u) + 12u, s3_);
+    }
+    {   /* 007a6876 MULPS XMM5,XMM2 */
+        float a0_ = sse_float(c->xmm[5][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[5][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[5][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[5][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[5][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[5][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[5][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[5][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6879 MOVAPS XMM2,xmmword ptr [ECX] */
+        uint32_t s0_ = rd32(c->r[1] + 0u);
+        uint32_t s1_ = rd32(c->r[1] + 4u);
+        uint32_t s2_ = rd32(c->r[1] + 8u);
+        uint32_t s3_ = rd32(c->r[1] + 12u);
+        c->xmm[2][0] = s0_;
+        c->xmm[2][1] = s1_;
+        c->xmm[2][2] = s2_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a687c SUBPS XMM5,XMM3 */
+        float a0_ = sse_float(c->xmm[5][0]);
+        float b0_ = sse_float(c->xmm[3][0]);
+        float a1_ = sse_float(c->xmm[5][1]);
+        float b1_ = sse_float(c->xmm[3][1]);
+        float a2_ = sse_float(c->xmm[5][2]);
+        float b2_ = sse_float(c->xmm[3][2]);
+        float a3_ = sse_float(c->xmm[5][3]);
+        float b3_ = sse_float(c->xmm[3][3]);
+        c->xmm[5][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[5][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[5][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[5][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a687f MULPS XMM0,XMM5 */
+        float a0_ = sse_float(c->xmm[0][0]);
+        float b0_ = sse_float(c->xmm[5][0]);
+        float a1_ = sse_float(c->xmm[0][1]);
+        float b1_ = sse_float(c->xmm[5][1]);
+        float a2_ = sse_float(c->xmm[0][2]);
+        float b2_ = sse_float(c->xmm[5][2]);
+        float a3_ = sse_float(c->xmm[0][3]);
+        float b3_ = sse_float(c->xmm[5][3]);
+        c->xmm[0][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[0][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[0][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[0][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6882 MOVAPS XMM6,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = s0_;
+        c->xmm[6][1] = s1_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a6885 SHUFPS XMM6,XMM0,0x55 */
+        uint32_t d0_ = c->xmm[6][0];
+        uint32_t d1_ = c->xmm[6][1];
+        uint32_t d2_ = c->xmm[6][2];
+        uint32_t d3_ = c->xmm[6][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = d1_;
+        c->xmm[6][1] = d1_;
+        c->xmm[6][2] = s1_;
+        c->xmm[6][3] = s1_;
+    }
+    xmm_set_f32(c, 6, xmm_f32(c, 6) + xmm_f32(c, 0));  /* 007a6889 ADDSS XMM6,XMM0 */
+    {   /* 007a688d MOVAPS XMM7,XMM6 */
+        uint32_t s0_ = c->xmm[6][0];
+        uint32_t s1_ = c->xmm[6][1];
+        uint32_t s2_ = c->xmm[6][2];
+        uint32_t s3_ = c->xmm[6][3];
+        c->xmm[7][0] = s0_;
+        c->xmm[7][1] = s1_;
+        c->xmm[7][2] = s2_;
+        c->xmm[7][3] = s3_;
+    }
+    {   /* 007a6890 MOVAPS XMM6,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = s0_;
+        c->xmm[6][1] = s1_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s3_;
+    }
+    c->r[0] = (c->r[4] + 0xcu);  /* 007a6893 LEA EAX,dword ptr [ESP + 0xc] */
+    {   /* 007a6897 SHUFPS XMM6,XMM0,0xaa */
+        uint32_t d0_ = c->xmm[6][0];
+        uint32_t d1_ = c->xmm[6][1];
+        uint32_t d2_ = c->xmm[6][2];
+        uint32_t d3_ = c->xmm[6][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = d2_;
+        c->xmm[6][1] = d2_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s2_;
+    }
+    xmm_set_f32(c, 6, xmm_f32(c, 6) + xmm_f32(c, 7));  /* 007a689b ADDSS XMM6,XMM7 */
+    wrf32(c->r[0], xmm_f32(c, 6));  /* 007a689f MOVSS dword ptr [EAX],XMM6 */
+    fpush(c, (double)rdf32((c->r[4] + 0xcu)));  /* 007a68a3 FLD float ptr [ESP + 0xc] */
+    fset(c, 0, fabs(ST(c, 0)));  /* 007a68a7 FABS */
+    {   /* 007a68a9 MOVAPS XMM1,XMM2 */
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    { const uint32_t left_ = rd32((c->r[5] + 0x8u));
+      fpush(c, (double)std::bit_cast<float>(left_));
+      const uint32_t right_ = rd32((c->r[5] + 0x8u));
+      fset(c, 0, reob_x87_binary<true>(c, left_, right_));
+    }
+    {   /* 007a68b2 MOVAPS XMM3,XMM4 */
+        uint32_t s0_ = c->xmm[4][0];
+        uint32_t s1_ = c->xmm[4][1];
+        uint32_t s2_ = c->xmm[4][2];
+        uint32_t s3_ = c->xmm[4][3];
+        c->xmm[3][0] = s0_;
+        c->xmm[3][1] = s1_;
+        c->xmm[3][2] = s2_;
+        c->xmm[3][3] = s3_;
+    }
+    {   /* 007a68b5 SHUFPS XMM1,XMM2,0xd2 */
+        uint32_t d0_ = c->xmm[1][0];
+        uint32_t d1_ = c->xmm[1][1];
+        uint32_t d2_ = c->xmm[1][2];
+        uint32_t d3_ = c->xmm[1][3];
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        c->xmm[1][0] = d2_;
+        c->xmm[1][1] = d0_;
+        c->xmm[1][2] = s1_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 007a68b9 SHUFPS XMM3,XMM4,0xc9 */
+        uint32_t d0_ = c->xmm[3][0];
+        uint32_t d1_ = c->xmm[3][1];
+        uint32_t d2_ = c->xmm[3][2];
+        uint32_t d3_ = c->xmm[3][3];
+        uint32_t s0_ = c->xmm[4][0];
+        uint32_t s1_ = c->xmm[4][1];
+        uint32_t s2_ = c->xmm[4][2];
+        uint32_t s3_ = c->xmm[4][3];
+        c->xmm[3][0] = d1_;
+        c->xmm[3][1] = d2_;
+        c->xmm[3][2] = s0_;
+        c->xmm[3][3] = s3_;
+    }
+    {   /* 007a68bd FMUL float ptr [EBP + 0x8] */
+        double v_ = (double)rdf32((c->r[5] + 0x8u));
+        fset(c, 0, fx87(c, ST(c, 0) * v_));
+    }
+    {   /* 007a68c0 SHUFPS XMM2,XMM2,0xc9 */
+        uint32_t d0_ = c->xmm[2][0];
+        uint32_t d1_ = c->xmm[2][1];
+        uint32_t d2_ = c->xmm[2][2];
+        uint32_t d3_ = c->xmm[2][3];
+        uint32_t s0_ = c->xmm[2][0];
+        uint32_t s1_ = c->xmm[2][1];
+        uint32_t s2_ = c->xmm[2][2];
+        uint32_t s3_ = c->xmm[2][3];
+        c->xmm[2][0] = d1_;
+        c->xmm[2][1] = d2_;
+        c->xmm[2][2] = s0_;
+        c->xmm[2][3] = s3_;
+    }
+    {   /* 007a68c4 SHUFPS XMM4,XMM4,0xd2 */
+        uint32_t d0_ = c->xmm[4][0];
+        uint32_t d1_ = c->xmm[4][1];
+        uint32_t d2_ = c->xmm[4][2];
+        uint32_t d3_ = c->xmm[4][3];
+        uint32_t s0_ = c->xmm[4][0];
+        uint32_t s1_ = c->xmm[4][1];
+        uint32_t s2_ = c->xmm[4][2];
+        uint32_t s3_ = c->xmm[4][3];
+        c->xmm[4][0] = d2_;
+        c->xmm[4][1] = d0_;
+        c->xmm[4][2] = s1_;
+        c->xmm[4][3] = s3_;
+    }
+    {   /* 007a68c8 FCOMPP */
+        fcom(c, ST(c, 0), ST(c, 1));
+        fdrop(c);
+        fdrop(c);
+    }
+    c->r[0] = (c->r[0] & 0xffff0000u) | fstsw(c);  /* 007a68ca FNSTSW AX */
+    {   /* 007a68cc TEST AH,0x5 */
+        uint32_t r_ = ((uint8_t)(c->r[0] >> 8) & 0x5u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_pf) { c->eip = 0x7a68cfu; recomp_jump(c, 0x7a6943u); return; }  /* 007a68cf JP 0x7a6943 */
+    c->eip = 0x7a68cfu; recomp_jump(c, 0x7a68d1u); return;
+}
+__attribute__((noinline)) void fn_007a68d1(X86 *RECOMP_CTX c) {
+    {   /* 007a68d1 MULPS XMM4,XMM2 */
+        float a0_ = sse_float(c->xmm[4][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[4][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[4][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[4][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[4][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[4][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[4][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[4][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a68d4 MULPS XMM2,xmmword ptr [ESP + 0x20] */
+        float a0_ = sse_float(c->xmm[2][0]);
+        float b0_ = sse_float(rd32((c->r[4] + 0x20u) + 0u));
+        float a1_ = sse_float(c->xmm[2][1]);
+        float b1_ = sse_float(rd32((c->r[4] + 0x20u) + 4u));
+        float a2_ = sse_float(c->xmm[2][2]);
+        float b2_ = sse_float(rd32((c->r[4] + 0x20u) + 8u));
+        float a3_ = sse_float(c->xmm[2][3]);
+        float b3_ = sse_float(rd32((c->r[4] + 0x20u) + 12u));
+        c->xmm[2][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[2][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[2][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[2][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    wr32((c->r[4] + 0xcu), (uint32_t)(0x3f800000u));  /* 007a68d9 MOV dword ptr [ESP + 0xc],0x3f800000 */
+    {   /* 007a68e1 MOVSS XMM0,dword ptr [ESP + 0xc] */
+        xmm_set_f32(c, 0, rdf32((c->r[4] + 0xcu)));
+        c->xmm[0][1] = 0u;
+        c->xmm[0][2] = 0u;
+        c->xmm[0][3] = 0u;
+    }
+    xmm_set_f32(c, 0, xmm_f32(c, 0) / xmm_f32(c, 6));  /* 007a68e7 DIVSS XMM0,XMM6 */
+    {   /* 007a68eb SHUFPS XMM0,XMM0,0x0 */
+        uint32_t d0_ = c->xmm[0][0];
+        uint32_t d1_ = c->xmm[0][1];
+        uint32_t d2_ = c->xmm[0][2];
+        uint32_t d3_ = c->xmm[0][3];
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[0][0] = d0_;
+        c->xmm[0][1] = d0_;
+        c->xmm[0][2] = s0_;
+        c->xmm[0][3] = s0_;
+    }
+    {   /* 007a68ef MULPS XMM3,XMM1 */
+        float a0_ = sse_float(c->xmm[3][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[3][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[3][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[3][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[3][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[3][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[3][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[3][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a68f2 MULPS XMM1,xmmword ptr [ESP + 0x10] */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(rd32((c->r[4] + 0x10u) + 0u));
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(rd32((c->r[4] + 0x10u) + 4u));
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(rd32((c->r[4] + 0x10u) + 8u));
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(rd32((c->r[4] + 0x10u) + 12u));
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a68f7 MOVAPS XMM6,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[6][0] = s0_;
+        c->xmm[6][1] = s1_;
+        c->xmm[6][2] = s2_;
+        c->xmm[6][3] = s3_;
+    }
+    {   /* 007a68fa SUBPS XMM3,XMM4 */
+        float a0_ = sse_float(c->xmm[3][0]);
+        float b0_ = sse_float(c->xmm[4][0]);
+        float a1_ = sse_float(c->xmm[3][1]);
+        float b1_ = sse_float(c->xmm[4][1]);
+        float a2_ = sse_float(c->xmm[3][2]);
+        float b2_ = sse_float(c->xmm[4][2]);
+        float a3_ = sse_float(c->xmm[3][3]);
+        float b3_ = sse_float(c->xmm[4][3]);
+        c->xmm[3][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[3][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[3][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[3][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a68fd MOVAPS XMM4,XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        c->xmm[4][0] = s0_;
+        c->xmm[4][1] = s1_;
+        c->xmm[4][2] = s2_;
+        c->xmm[4][3] = s3_;
+    }
+    {   /* 007a6900 MULPS XMM6,XMM5 */
+        float a0_ = sse_float(c->xmm[6][0]);
+        float b0_ = sse_float(c->xmm[5][0]);
+        float a1_ = sse_float(c->xmm[6][1]);
+        float b1_ = sse_float(c->xmm[5][1]);
+        float a2_ = sse_float(c->xmm[6][2]);
+        float b2_ = sse_float(c->xmm[5][2]);
+        float a3_ = sse_float(c->xmm[6][3]);
+        float b3_ = sse_float(c->xmm[5][3]);
+        c->xmm[6][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[6][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[6][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[6][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6903 MOVAPS xmmword ptr [ECX],XMM6 */
+        uint32_t s0_ = c->xmm[6][0];
+        uint32_t s1_ = c->xmm[6][1];
+        uint32_t s2_ = c->xmm[6][2];
+        uint32_t s3_ = c->xmm[6][3];
+        wr32(c->r[1] + 0u, s0_);
+        wr32(c->r[1] + 4u, s1_);
+        wr32(c->r[1] + 8u, s2_);
+        wr32(c->r[1] + 12u, s3_);
+    }
+    {   /* 007a6906 MULPS XMM4,XMM3 */
+        float a0_ = sse_float(c->xmm[4][0]);
+        float b0_ = sse_float(c->xmm[3][0]);
+        float a1_ = sse_float(c->xmm[4][1]);
+        float b1_ = sse_float(c->xmm[3][1]);
+        float a2_ = sse_float(c->xmm[4][2]);
+        float b2_ = sse_float(c->xmm[3][2]);
+        float a3_ = sse_float(c->xmm[4][3]);
+        float b3_ = sse_float(c->xmm[3][3]);
+        c->xmm[4][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[4][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[4][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[4][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6909 MOVAPS xmmword ptr [ECX + 0x10],XMM4 */
+        uint32_t s0_ = c->xmm[4][0];
+        uint32_t s1_ = c->xmm[4][1];
+        uint32_t s2_ = c->xmm[4][2];
+        uint32_t s3_ = c->xmm[4][3];
+        wr32((c->r[1] + 0x10u) + 0u, s0_);
+        wr32((c->r[1] + 0x10u) + 4u, s1_);
+        wr32((c->r[1] + 0x10u) + 8u, s2_);
+        wr32((c->r[1] + 0x10u) + 12u, s3_);
+    }
+    {   /* 007a690d SUBPS XMM2,XMM1 */
+        float a0_ = sse_float(c->xmm[2][0]);
+        float b0_ = sse_float(c->xmm[1][0]);
+        float a1_ = sse_float(c->xmm[2][1]);
+        float b1_ = sse_float(c->xmm[1][1]);
+        float a2_ = sse_float(c->xmm[2][2]);
+        float b2_ = sse_float(c->xmm[1][2]);
+        float a3_ = sse_float(c->xmm[2][3]);
+        float b3_ = sse_float(c->xmm[1][3]);
+        c->xmm[2][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[2][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[2][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[2][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a6910 MULPS XMM0,XMM2 */
+        float a0_ = sse_float(c->xmm[0][0]);
+        float b0_ = sse_float(c->xmm[2][0]);
+        float a1_ = sse_float(c->xmm[0][1]);
+        float b1_ = sse_float(c->xmm[2][1]);
+        float a2_ = sse_float(c->xmm[0][2]);
+        float b2_ = sse_float(c->xmm[2][2]);
+        float a3_ = sse_float(c->xmm[0][3]);
+        float b3_ = sse_float(c->xmm[2][3]);
+        c->xmm[0][0] = sse_arithmetic_bits(a0_, b0_, a0_ * b0_);
+        c->xmm[0][1] = sse_arithmetic_bits(a1_, b1_, a1_ * b1_);
+        c->xmm[0][2] = sse_arithmetic_bits(a2_, b2_, a2_ * b2_);
+        c->xmm[0][3] = sse_arithmetic_bits(a3_, b3_, a3_ * b3_);
+    }
+    {   /* 007a6913 MOVAPS xmmword ptr [ECX + 0x20],XMM0 */
+        uint32_t s0_ = c->xmm[0][0];
+        uint32_t s1_ = c->xmm[0][1];
+        uint32_t s2_ = c->xmm[0][2];
+        uint32_t s3_ = c->xmm[0][3];
+        wr32((c->r[1] + 0x20u) + 0u, s0_);
+        wr32((c->r[1] + 0x20u) + 4u, s1_);
+        wr32((c->r[1] + 0x20u) + 8u, s2_);
+        wr32((c->r[1] + 0x20u) + 12u, s3_);
+    }
+    fpush(c, (double)rdf32((c->r[1] + 0x10u)));  /* 007a6917 FLD float ptr [ECX + 0x10] */
+    c->r[2] = rd32((c->r[1] + 0x4u));  /* 007a691a MOV EDX,dword ptr [ECX + 0x4] */
+    wr32((c->r[1] + 0x10u), (uint32_t)(c->r[2]));  /* 007a691d MOV dword ptr [ECX + 0x10],EDX */
+    {   /* 007a6920 FSTP float ptr [ECX + 0x4] */
+        wrf32((c->r[1] + 0x4u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    c->r[0] = rd32((c->r[1] + 0x8u));  /* 007a6923 MOV EAX,dword ptr [ECX + 0x8] */
+    fpush(c, (double)rdf32((c->r[1] + 0x20u)));  /* 007a6926 FLD float ptr [ECX + 0x20] */
+    wr32((c->r[1] + 0x20u), (uint32_t)(c->r[0]));  /* 007a6929 MOV dword ptr [ECX + 0x20],EAX */
+    {   /* 007a692c FSTP float ptr [ECX + 0x8] */
+        wrf32((c->r[1] + 0x8u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    c->r[2] = rd32((c->r[1] + 0x18u));  /* 007a692f MOV EDX,dword ptr [ECX + 0x18] */
+    fpush(c, (double)rdf32((c->r[1] + 0x24u)));  /* 007a6932 FLD float ptr [ECX + 0x24] */
+    wr32((c->r[1] + 0x24u), (uint32_t)(c->r[2]));  /* 007a6935 MOV dword ptr [ECX + 0x24],EDX */
+    {   /* 007a6938 FSTP float ptr [ECX + 0x18] */
+        wrf32((c->r[1] + 0x18u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    {   /* 007a693b XOR EAX,EAX */
+        uint32_t r_ = (c->r[0] ^ c->r[0]) & 0xffffffffu;
+        c->r[0] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    c->r[4] = c->r[5];  /* 007a693d MOV ESP,EBP */
+    {   /* 007a693f POP EBP */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[5] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007a6940 RET 0x4 */
+}
+__attribute__((noinline)) void fn_007a6943(X86 *RECOMP_CTX c) {
+    c->r[0] = 0x1u;  /* 007a6943 MOV EAX,0x1 */
+    c->r[4] = c->r[5];  /* 007a6948 MOV ESP,EBP */
+    {   /* 007a694a POP EBP */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[5] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007a694b RET 0x4 */
+}
+__attribute__((noinline)) void fn_007a6990(X86 *RECOMP_CTX c) {
+    {   /* 007a6990 PUSH EBP */
+        uint32_t v_ = c->r[5];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[5] = c->r[4];  /* 007a6991 MOV EBP,ESP */
+    c->r[0] = rd32((c->r[5] + 0x8u));  /* 007a6993 MOV EAX,dword ptr [EBP + 0x8] */
+    {   /* 007a6996 MOVAPS XMM0,xmmword ptr [EAX] */
+        uint32_t s0_ = rd32(c->r[0] + 0u);
+        uint32_t s1_ = rd32(c->r[0] + 4u);
+        uint32_t s2_ = rd32(c->r[0] + 8u);
+        uint32_t s3_ = rd32(c->r[0] + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a6999 MOVAPS XMM1,xmmword ptr [ECX] */
+        uint32_t s0_ = rd32(c->r[1] + 0u);
+        uint32_t s1_ = rd32(c->r[1] + 4u);
+        uint32_t s2_ = rd32(c->r[1] + 8u);
+        uint32_t s3_ = rd32(c->r[1] + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 007a699c SUBPS XMM1,XMM0 */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(c->xmm[0][0]);
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(c->xmm[0][1]);
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(c->xmm[0][2]);
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(c->xmm[0][3]);
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a699f MOVAPS xmmword ptr [ECX],XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        wr32(c->r[1] + 0u, s0_);
+        wr32(c->r[1] + 4u, s1_);
+        wr32(c->r[1] + 8u, s2_);
+        wr32(c->r[1] + 12u, s3_);
+    }
+    {   /* 007a69a2 MOVAPS XMM0,xmmword ptr [EAX + 0x10] */
+        uint32_t s0_ = rd32((c->r[0] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[0] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[0] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[0] + 0x10u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a69a6 MOVAPS XMM1,xmmword ptr [ECX + 0x10] */
+        uint32_t s0_ = rd32((c->r[1] + 0x10u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x10u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x10u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x10u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 007a69aa SUBPS XMM1,XMM0 */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(c->xmm[0][0]);
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(c->xmm[0][1]);
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(c->xmm[0][2]);
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(c->xmm[0][3]);
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a69ad MOVAPS xmmword ptr [ECX + 0x10],XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        wr32((c->r[1] + 0x10u) + 0u, s0_);
+        wr32((c->r[1] + 0x10u) + 4u, s1_);
+        wr32((c->r[1] + 0x10u) + 8u, s2_);
+        wr32((c->r[1] + 0x10u) + 12u, s3_);
+    }
+    {   /* 007a69b1 MOVAPS XMM0,xmmword ptr [EAX + 0x20] */
+        uint32_t s0_ = rd32((c->r[0] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[0] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[0] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[0] + 0x20u) + 12u);
+        c->xmm[0][0] = s0_;
+        c->xmm[0][1] = s1_;
+        c->xmm[0][2] = s2_;
+        c->xmm[0][3] = s3_;
+    }
+    {   /* 007a69b5 MOVAPS XMM1,xmmword ptr [ECX + 0x20] */
+        uint32_t s0_ = rd32((c->r[1] + 0x20u) + 0u);
+        uint32_t s1_ = rd32((c->r[1] + 0x20u) + 4u);
+        uint32_t s2_ = rd32((c->r[1] + 0x20u) + 8u);
+        uint32_t s3_ = rd32((c->r[1] + 0x20u) + 12u);
+        c->xmm[1][0] = s0_;
+        c->xmm[1][1] = s1_;
+        c->xmm[1][2] = s2_;
+        c->xmm[1][3] = s3_;
+    }
+    {   /* 007a69b9 SUBPS XMM1,XMM0 */
+        float a0_ = sse_float(c->xmm[1][0]);
+        float b0_ = sse_float(c->xmm[0][0]);
+        float a1_ = sse_float(c->xmm[1][1]);
+        float b1_ = sse_float(c->xmm[0][1]);
+        float a2_ = sse_float(c->xmm[1][2]);
+        float b2_ = sse_float(c->xmm[0][2]);
+        float a3_ = sse_float(c->xmm[1][3]);
+        float b3_ = sse_float(c->xmm[0][3]);
+        c->xmm[1][0] = sse_arithmetic_bits(a0_, b0_, a0_ - b0_);
+        c->xmm[1][1] = sse_arithmetic_bits(a1_, b1_, a1_ - b1_);
+        c->xmm[1][2] = sse_arithmetic_bits(a2_, b2_, a2_ - b2_);
+        c->xmm[1][3] = sse_arithmetic_bits(a3_, b3_, a3_ - b3_);
+    }
+    {   /* 007a69bc AND ESP,0xfffffff0 */
+        uint32_t r_ = (c->r[4] & 0xfffffff0u) & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 007a69bf MOVAPS xmmword ptr [ECX + 0x20],XMM1 */
+        uint32_t s0_ = c->xmm[1][0];
+        uint32_t s1_ = c->xmm[1][1];
+        uint32_t s2_ = c->xmm[1][2];
+        uint32_t s3_ = c->xmm[1][3];
+        wr32((c->r[1] + 0x20u) + 0u, s0_);
+        wr32((c->r[1] + 0x20u) + 4u, s1_);
+        wr32((c->r[1] + 0x20u) + 8u, s2_);
+        wr32((c->r[1] + 0x20u) + 12u, s3_);
+    }
+    c->r[4] = c->r[5];  /* 007a69c3 MOV ESP,EBP */
+    {   /* 007a69c5 POP EBP */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[5] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007a69c6 RET 0x4 */
+}
+__attribute__((noinline)) void fn_007a6b40(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[4] + 0x4u));  /* 007a6b40 MOV EAX,dword ptr [ESP + 0x4] */
+    fpush(c, (double)rdf32((c->r[0] + 0x4u)));  /* 007a6b44 FLD float ptr [EAX + 0x4] */
+    {   /* 007a6b47 XOR EDX,EDX */
+        uint32_t r_ = (c->r[2] ^ c->r[2]) & 0xffffffffu;
+        c->r[2] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    fset(c, 0, -(ST(c, 0)));  /* 007a6b49 FCHS */
+    fpush(c, (double)rdf32((c->r[0] + 0x8u)));  /* 007a6b4b FLD float ptr [EAX + 0x8] */
+    wr32(c->r[1], (uint32_t)(c->r[2]));  /* 007a6b4e MOV dword ptr [ECX],EDX */
+    {   /* 007a6b50 FSTP float ptr [ECX + 0x4] */
+        wrf32((c->r[1] + 0x4u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    {   /* 007a6b53 FSTP float ptr [ECX + 0x8] */
+        wrf32((c->r[1] + 0x8u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    wr32((c->r[1] + 0xcu), (uint32_t)(c->r[2]));  /* 007a6b56 MOV dword ptr [ECX + 0xc],EDX */
+    fpush(c, (double)rdf32(c->r[0]));  /* 007a6b59 FLD float ptr [EAX] */
+    fpush(c, (double)rdf32((c->r[0] + 0x8u)));  /* 007a6b5b FLD float ptr [EAX + 0x8] */
+    fset(c, 0, -(ST(c, 0)));  /* 007a6b5e FCHS */
+    {   /* 007a6b60 FSTP float ptr [ECX + 0x10] */
+        wrf32((c->r[1] + 0x10u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    wr32((c->r[1] + 0x14u), (uint32_t)(c->r[2]));  /* 007a6b63 MOV dword ptr [ECX + 0x14],EDX */
+    {   /* 007a6b66 FSTP float ptr [ECX + 0x18] */
+        wrf32((c->r[1] + 0x18u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    wr32((c->r[1] + 0x1cu), (uint32_t)(c->r[2]));  /* 007a6b69 MOV dword ptr [ECX + 0x1c],EDX */
+    fpush(c, (double)rdf32(c->r[0]));  /* 007a6b6c FLD float ptr [EAX] */
+    c->r[0] = rd32((c->r[0] + 0x4u));  /* 007a6b6e MOV EAX,dword ptr [EAX + 0x4] */
+    wr32((c->r[1] + 0x20u), (uint32_t)(c->r[0]));  /* 007a6b71 MOV dword ptr [ECX + 0x20],EAX */
+    fset(c, 0, -(ST(c, 0)));  /* 007a6b74 FCHS */
+    {   /* 007a6b76 FSTP float ptr [ECX + 0x24] */
+        wrf32((c->r[1] + 0x24u), fto_float(c, ST(c, 0)));
+        fdrop(c);
+    }
+    wr32((c->r[1] + 0x28u), (uint32_t)(c->r[2]));  /* 007a6b79 MOV dword ptr [ECX + 0x28],EDX */
+    wr32((c->r[1] + 0x2cu), (uint32_t)(c->r[2]));  /* 007a6b7c MOV dword ptr [ECX + 0x2c],EDX */
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007a6b7f RET 0x4 */
+}
+__attribute__((noinline)) void fn_007b50f0(X86 *RECOMP_CTX c) {
+    c->r[0] = c->r[1];  /* 007b50f0 MOV EAX,ECX */
+    c->r[1] = rd32((c->r[0] + 0x8u));  /* 007b50f2 MOV ECX,dword ptr [EAX + 0x8] */
+    {   /* 007b50f5 TEST ECX,ECX */
+        uint32_t r_ = (c->r[1] & c->r[1]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x7b50f7u; recomp_jump(c, 0x7b5102u); return; }  /* 007b50f7 JE 0x7b5102 */
+    c->eip = 0x7b50f7u; recomp_jump(c, 0x7b50f9u); return;
+}
+__attribute__((noinline)) void fn_007b50f9(X86 *RECOMP_CTX c) {
+    wr32((c->r[4] + 0x4u), (uint32_t)(c->r[0]));  /* 007b50f9 MOV dword ptr [ESP + 0x4],EAX */
+    c->eip = 0x7b50fdu; recomp_jump(c, 0x74f4a0u); return;  /* 007b50fd JMP 0x74f4a0 */
+}
+__attribute__((noinline)) void fn_007b5102(X86 *RECOMP_CTX c) {
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007b5102 RET 0x4 */
+}
+__attribute__((noinline)) void fn_007dc610(X86 *RECOMP_CTX c) {
+    {   /* 007dc610 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[6] = rd32((c->r[4] + 0x8u));  /* 007dc611 MOV ESI,dword ptr [ESP + 0x8] */
+    c->r[0] = rd32((c->r[6] + 0x8u));  /* 007dc615 MOV EAX,dword ptr [ESI + 0x8] */
+    {   /* 007dc618 PUSH EDI */
+        uint32_t v_ = c->r[7];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[7] = c->r[1];  /* 007dc619 MOV EDI,ECX */
+    c->r[1] = rd32((c->r[6] + 0x4u));  /* 007dc61b MOV ECX,dword ptr [ESI + 0x4] */
+    {   /* 007dc61e AND EAX,0x3fffffff */
+        uint32_t r_ = (c->r[0] & 0x3fffffffu) & 0xffffffffu;
+        c->r[0] = r_;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 007dc623 CMP ECX,EAX */
+        uint32_t a_ = c->r[1], b_ = c->r[0];
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x7dc625u; recomp_jump(c, 0x7dc632u); return; }  /* 007dc625 JNE 0x7dc632 */
+    c->eip = 0x7dc625u; recomp_jump(c, 0x7dc627u); return;
+}
+__attribute__((noinline)) void fn_007dc627(X86 *RECOMP_CTX c) {
+    {   /* 007dc627 PUSH 0x4 */
+        uint32_t v_ = 0x4u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 007dc629 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 007dc62a CALL 0x749690 */
+        c->r[4] -= 4; wr32(c->r[4], 0x7dc62fu);
+        recomp_call(c, 0x749690u);
+    }
+    c->eip = 0x7dc62au; recomp_jump(c, 0x7dc62fu); return;
+}
+__attribute__((noinline)) void fn_007dc62f(X86 *RECOMP_CTX c) {
+    {   /* 007dc62f ADD ESP,0x8 */
+        uint32_t a_ = c->r[4], b_ = 0x8u;
+        uint64_t rf_ = (uint64_t)a_ + b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)((~(a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    c->eip = 0x7dc62fu; recomp_jump(c, 0x7dc632u); return;
+}
+__attribute__((noinline)) void fn_007dc632(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[7] + 0x18u));  /* 007dc632 MOV EAX,dword ptr [EDI + 0x18] */
+    c->r[1] = rd32((c->r[6] + 0x4u));  /* 007dc635 MOV ECX,dword ptr [ESI + 0x4] */
+    c->r[2] = rd32(c->r[6]);  /* 007dc638 MOV EDX,dword ptr [ESI] */
+    wr32((c->r[2] + c->r[1] * 4u), (uint32_t)(c->r[0]));  /* 007dc63a MOV dword ptr [EDX + ECX*0x4],EAX */
+    c->r[0] = rd32((c->r[6] + 0x4u));  /* 007dc63d MOV EAX,dword ptr [ESI + 0x4] */
+    {   /* 007dc640 INC EAX */
+        uint32_t a_ = c->r[0], b_ = 1u;
+        uint64_t rf_ = (uint64_t)a_ + b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[0] = r_;
+        c->eflags_of = (uint32_t)((~(a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 007dc641 POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    wr32((c->r[6] + 0x4u), (uint32_t)(c->r[0]));  /* 007dc642 MOV dword ptr [ESI + 0x4],EAX */
+    {   /* 007dc645 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 007dc646 RET 0x4 */
+}
 extern "C" int menu(X86* c, uint8_t *base) { g_mem=base; switch (c->eip) {
 case 4785664: fn_00490600(c); return 1;
 case 4785695: fn_0049061f(c); return 1;
@@ -5882,4 +8137,46 @@ case 6101915: fn_005d1b9b(c); return 1;
 case 6101936: fn_005d1bb0(c); return 1;
 case 8703638: fn_0084ce96(c); return 1;
 case 8703645: fn_0084ce9d(c); return 1;
+case 7790912: fn_0076e140(c); return 1;
+case 7790935: fn_0076e157(c); return 1;
+case 7791184: fn_0076e250(c); return 1;
+case 7791197: fn_0076e25d(c); return 1;
+case 7791264: fn_0076e2a0(c); return 1;
+case 7791278: fn_0076e2ae(c); return 1;
+case 7791289: fn_0076e2b9(c); return 1;
+case 7791296: fn_0076e2c0(c); return 1;
+case 7791311: fn_0076e2cf(c); return 1;
+case 7791329: fn_0076e2e1(c); return 1;
+case 7791392: fn_0076e320(c); return 1;
+case 7791432: fn_0076e348(c); return 1;
+case 7791494: fn_0076e386(c); return 1;
+case 7791510: fn_0076e396(c); return 1;
+case 7791576: fn_0076e3d8(c); return 1;
+case 7791604: fn_0076e3f4(c); return 1;
+case 7791621: fn_0076e405(c); return 1;
+case 7791635: fn_0076e413(c); return 1;
+case 7791643: fn_0076e41b(c); return 1;
+case 7791691: fn_0076e44b(c); return 1;
+case 7791707: fn_0076e45b(c); return 1;
+case 7791755: fn_0076e48b(c); return 1;
+case 7791771: fn_0076e49b(c); return 1;
+case 7791788: fn_0076e4ac(c); return 1;
+case 7791880: fn_0076e508(c); return 1;
+case 7791941: fn_0076e545(c); return 1;
+case 7791962: fn_0076e55a(c); return 1;
+case 7792000: fn_0076e580(c); return 1;
+case 7792009: fn_0076e589(c); return 1;
+case 7792027: fn_0076e59b(c); return 1;
+case 8022048: fn_007a6820(c); return 1;
+case 8022225: fn_007a68d1(c); return 1;
+case 8022339: fn_007a6943(c); return 1;
+case 8022416: fn_007a6990(c); return 1;
+case 8022848: fn_007a6b40(c); return 1;
+case 8081648: fn_007b50f0(c); return 1;
+case 8081657: fn_007b50f9(c); return 1;
+case 8081666: fn_007b5102(c); return 1;
+case 8242704: fn_007dc610(c); return 1;
+case 8242727: fn_007dc627(c); return 1;
+case 8242735: fn_007dc62f(c); return 1;
+case 8242738: fn_007dc632(c); return 1;
 default: return 0;}}

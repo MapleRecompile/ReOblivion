@@ -26,7 +26,7 @@
 JOBS=6 .venv/bin/python tools/build_client.py --source generated/video --output build/video --cache build/obj-cache
 ```
 
-第二条命令核对两份源码映射和编译结果，生成仅供本机使用的 `web/host/menu_blocks_local.mjs`。其中的 332 个基本块来自同一份静态翻译。旧版首次遇到相应未映射入口时加载并校验模块，其余未知入口仍会中断。新版无需该文件。最后一条命令生成独立的完整构建，不会替换性能版。
+第二条命令核对两份源码映射和编译结果，生成仅供本机使用的 `web/host/menu_blocks_local.mjs`。其中 332 个基本块来自菜单和着色器分支，另有 42 个基本块覆盖抓取物体时用到的 Havok 鼠标弹簧动作。首次遇到相应未映射入口时加载并校验模块，其余未知入口仍会中断。新版 post-window 构建自带菜单分支，仍需该文件补充物理方法。最后一条命令生成独立的完整构建，不会替换性能版。
 
 ## 本机验收
 

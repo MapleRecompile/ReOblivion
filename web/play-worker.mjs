@@ -1,5 +1,6 @@
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
+import {guardVoices,prisonVoice} from './host/prison_voice.mjs';
 import {sceneDriver} from './host/scene_driver.mjs';
 import {characterDraws} from './host/character_draws.mjs';
 import {menuSettings,legacyMenu} from './host/menu_settings.mjs';
@@ -139,7 +140,10 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
 async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer},panel={}) {
   const target=display(device,canvas,{batch:true,fixedBatch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
-  const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
+  let voiceLock,voiceCache;
+  const voiceCPU=profile.baseGame?new Uint32Array(w.memory.buffer,w.regs(),9):null;
+  const soundProfile={onVoiceLock:voiceCPU?lock=>{voiceLock=lock;}:undefined,
+    lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   let saveOptions,menuBlock;
@@ -177,16 +181,23 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
     if (polls) i+=polls.count-1;
+    if (voiceLock) {
+      const lock=voiceLock;
+      voiceLock=undefined;
+      if (openingCell && stop.handled) await prisonVoice(voiceCPU,rt.guest,lock,globalThis,voiceCache);
+    }
     if (stop.reason==='io') {
       const begin=performance.now();
       await stop.ready;
       metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
       if (scene?.resume(stop)) continue;
-      // Pinned performance trials predate the shader tier switch and Options callbacks.
-      // Only these old engines need the locally compiled additional blocks.
+      // The pinned engine also omits hkMouseSpringAction. Load on the
+      // first virtual call, then let the module dispatch its exact PCs.
+      // This includes the continuation after the game grows the array.
       if (stop.reason==='unmapped' && !menuBlock &&
-          (stop.pc===0x84ce9d || stop.pc===0x84ce96 || stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
+          (stop.pc===0x7dc610 || stop.pc===0x76e320 || stop.pc===0x76e250 || stop.pc===0x76e2a0 ||
+           stop.pc===0x84ce9d || stop.pc===0x84ce96 || stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
         menuBlock=await legacyMenu(w);
       }
       if (stop.reason==='unmapped' && menuBlock && w.pc()===stop.pc && menuBlock(w.regs(),w.guest())) continue;
@@ -205,6 +216,9 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       // launch configuration when leaving the opening cell.
       if (scene && openingCell!==scene.active()) {
         openingCell=scene.active();
+        voiceCache=openingCell && profile.cachedReads?guardVoices(source):undefined;
+        // A restored game can start mid-conversation without a prior line.
+        if (panel.selection) void voiceCache?.warm('arrival');
         if (mergePasses!==true) target.setMergePasses(openingCell);
         if (batchPoll!==true) polls=openingCell?batcher:null;
       }

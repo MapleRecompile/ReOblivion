@@ -160,7 +160,7 @@ const sourceSlots=[['GetAllParameters',2],['GetConeAngles',3],['GetConeOrientati
   ['SetConeOrientation',5],['SetConeOutsideVolume',3],['SetMaxDistance',3],
   ['SetMinDistance',3],['SetMode',3],['SetPosition',5],['SetVelocity',5]];
 
-function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA,traceEnds,onNaturalEnd},device,ear,voices,desc,out,flags,frame) {
+function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA,traceEnds,onNaturalEnd,onVoiceLock},device,ear,voices,desc,out,flags,frame) {
   const {get,put,span,view,guest}=com;
   const bytes=get(desc+8),fmt=get(desc+16);
   if (!span(fmt,16,frame) || bytes<4 || bytes>0xfffffff || (flags&0x50)===0x50) return invalid;
@@ -268,6 +268,10 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
       locked=[base+start,n,length>n?base:0,length-n];
       put(c,locked[0]);put(d,n);
       if (e) {put(e,locked[2]);put(f,length-n);}
+      if (onVoiceLock && frame && get(frame.start)===0x692255 && g===2 &&
+          !a && !b && !e && !f && c===frame.end+20 && d===frame.end+32 &&
+          channels===1 && bits===16 && rate===44100 && !started)
+        onVoiceLock({sp:frame.end,id,base,bytes});
       return 0;
     }
     if (name==='Unlock') {

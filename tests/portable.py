@@ -37,7 +37,7 @@ def test(root, archive):
     assert (build / 'SHA256SUMS').read_text().split() == [digest, 'oblivion.wasm']
     subprocess.run(['node', Path(__file__).resolve().with_name('source_boot.mjs'), build], cwd=root, check=True)
     menu = (root / 'web/host/menu_blocks_local.mjs').read_text().split("'")[1]
-    assert sha256(base64.b64decode(menu)).hexdigest() == '48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac'
+    assert sha256(base64.b64decode(menu)).hexdigest() == '6398e53699a950dcbd6d98e973ddfd7cbfd3cf12aa2998a9346ffd600e6b3318'
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]

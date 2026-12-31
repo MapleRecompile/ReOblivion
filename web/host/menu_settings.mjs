@@ -119,7 +119,7 @@ export function menuSettings({view,saveOptions,display}) {
   };
 }
 
-// New post-window engines include these entries in their ordinary dispatcher.
+// Some player engines omit the Options menu and Havok mouse spring methods.
 // The static player also serves older, hash-pinned experimental engines.
 export async function legacyMenu(w) {
   const response=await fetch(new URL('./menu_blocks_local.mjs',import.meta.url));
@@ -129,7 +129,7 @@ export async function legacyMenu(w) {
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==
-      '48c8c07a2b7acbdd45fe11b104241d536db3e4a93ee3bd8b3a42f97cf466a0ac')
+      '6398e53699a950dcbd6d98e973ddfd7cbfd3cf12aa2998a9346ffd600e6b3318')
     throw Error('unverified menu blocks');
   const {instance}=await WebAssembly.instantiate(bytes,{env:{memory:w.memory}});
   return instance.exports.menu;

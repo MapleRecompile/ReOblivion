@@ -53,11 +53,11 @@ test('sound caps, primary volume, deferred listener and shared COM lifetime',()=
   assert.deepEqual(api.stats(),[]);
 });
 
-function fixture({size=2000,lateVoiceReturnVA,traceEnds,onNaturalEnd}={}) {
+function fixture({size=2000,lateVoiceReturnVA,traceEnds,onNaturalEnd,onVoiceLock}={}) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const api=guestCom(new Uint8Array(0x90000),layout),events=[];
   let ms=0,released=0;
-  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,traceEnds,onNaturalEnd,
+  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,traceEnds,onNaturalEnd,onVoiceLock,
     reserve:bytes=>bytes===size?{ptr:0x18000,dispose(){released++;}}:undefined});
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
   api.bind(table);
@@ -334,4 +334,21 @@ test('natural completion is observed once per one-shot without adding playback c
   advance(100);
   assert.equal(status(),0);
   assert.deepEqual(ended,[id,id]);
+});
+
+test('only a successful full lock at the voice call site exposes the allocated range',()=>{
+  const locks=[];
+  const {get,put,dev,desc,fmt,out,call}=fixture({size:4608,onVoiceLock:lock=>locks.push(lock)});
+  put(fmt+4,44100);put(fmt+8,88200);
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out),sp=0x14000+36;
+  const lock=()=>call(id,11,0,0,sp+20,sp+32,0,0,2);
+  assert.equal(lock(),0);
+  assert.equal(locks.length,0);
+  assert.equal(call(id,19,get(sp+20),get(sp+32),0,0),0);
+  put(0x14000,0x692255);
+  assert.equal(lock(),0);
+  assert.equal(lock(),0x80070057);
+  assert.deepEqual(locks,[{id,sp,base:0x18000,bytes:4608}]);
+  assert.equal(call(id,19,get(sp+20),get(sp+32),0,0),0);
 });
