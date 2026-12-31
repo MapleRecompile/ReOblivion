@@ -312112,6 +312112,820 @@ __attribute__((noinline)) void fn_00679437(X86 *RECOMP_CTX c) {
 __attribute__((noinline)) void fn_0067943f(X86 *RECOMP_CTX c) {
     c->eip = rd32(c->r[4]); c->r[4] += 8u; recomp_return(c); return;  /* 0067943f RET 0x4 */
 }
+__attribute__((noinline)) void fn_00616160(X86 *RECOMP_CTX c) {
+    {   /* 00616160 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[6] = rd32((c->r[4] + 0x8u));  /* 00616161 MOV ESI,dword ptr [ESP + 0x8] */
+    {   /* 00616165 TEST ESI,ESI */
+        uint32_t r_ = (c->r[6] & c->r[6]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616167u; recomp_jump(c, 0x616355u); return; }  /* 00616167 JE 0x616355 */
+    c->eip = 0x616167u; recomp_jump(c, 0x61616du); return;
+}
+__attribute__((noinline)) void fn_0061616d(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32(c->r[6]);  /* 0061616d MOV EAX,dword ptr [ESI] */
+    {   /* 0061616f PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 00616171 MOV ECX,ESI */
+    {   /* 00616173 CALL dword ptr [EAX + 0x198] */
+        uint32_t t_ = rd32((c->r[0] + 0x198u));
+        c->r[4] -= 4; wr32(c->r[4], 0x616179u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x616173u; recomp_jump(c, 0x616179u); return;
+}
+__attribute__((noinline)) void fn_00616179(X86 *RECOMP_CTX c) {
+    {   /* 00616179 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x61617bu; recomp_jump(c, 0x616355u); return; }  /* 0061617b JNE 0x616355 */
+    c->eip = 0x61617bu; recomp_jump(c, 0x616181u); return;
+}
+__attribute__((noinline)) void fn_00616181(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[6] + 0x8u));  /* 00616181 MOV EAX,dword ptr [ESI + 0x8] */
+    c->r[1] = c->r[0];  /* 00616184 MOV ECX,EAX */
+    c->r[1] = shr32_f(c, c->r[1], 0x5u);  /* 00616186 SHR ECX,0x5 */
+    {   /* 00616189 TEST CL,0x1 */
+        uint32_t r_ = ((uint8_t)c->r[1] & 0x1u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x61618cu; recomp_jump(c, 0x616355u); return; }  /* 0061618c JNE 0x616355 */
+    c->eip = 0x61618cu; recomp_jump(c, 0x616192u); return;
+}
+__attribute__((noinline)) void fn_00616192(X86 *RECOMP_CTX c) {
+    c->r[2] = c->r[0];  /* 00616192 MOV EDX,EAX */
+    c->r[2] = shr32_f(c, c->r[2], 0xeu);  /* 00616194 SHR EDX,0xe */
+    {   /* 00616197 TEST DL,0x1 */
+        uint32_t r_ = ((uint8_t)c->r[2] & 0x1u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x61619au; recomp_jump(c, 0x616355u); return; }  /* 0061619a JNE 0x616355 */
+    c->eip = 0x61619au; recomp_jump(c, 0x6161a0u); return;
+}
+__attribute__((noinline)) void fn_006161a0(X86 *RECOMP_CTX c) {
+    c->r[0] = shr32_f(c, c->r[0], 0xbu);  /* 006161a0 SHR EAX,0xb */
+    {   /* 006161a3 TEST AL,0x1 */
+        uint32_t r_ = ((uint8_t)c->r[0] & 0x1u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x6161a5u; recomp_jump(c, 0x616355u); return; }  /* 006161a5 JNE 0x616355 */
+    c->eip = 0x6161a5u; recomp_jump(c, 0x6161abu); return;
+}
+__attribute__((noinline)) void fn_006161ab(X86 *RECOMP_CTX c) {
+    {   /* 006161ab PUSH EDI */
+        uint32_t v_ = c->r[7];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[7] = rd32((c->r[4] + 0x10u));  /* 006161ac MOV EDI,dword ptr [ESP + 0x10] */
+    {   /* 006161b0 TEST EDI,EDI */
+        uint32_t r_ = (c->r[7] & c->r[7]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x6161b2u; recomp_jump(c, 0x6161b9u); return; }  /* 006161b2 JNE 0x6161b9 */
+    c->eip = 0x6161b2u; recomp_jump(c, 0x6161b4u); return;
+}
+__attribute__((noinline)) void fn_006161b4(X86 *RECOMP_CTX c) {
+    {   /* 006161b4 POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    {   /* 006161b5 XOR AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] ^ (uint8_t)c->r[0]) & 0xffu;
+        c->r[0] = (c->r[0] & 0xffffff00u) | ((r_) & 0xffu);
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 006161b7 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 006161b8 RET */
+}
+__attribute__((noinline)) void fn_006161b9(X86 *RECOMP_CTX c) {
+    {   /* 006161b9 PUSH EBX */
+        uint32_t v_ = c->r[3];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161ba PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161bc PUSH 0xaaf75c */
+        uint32_t v_ = 0xaaf75cu;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161c1 PUSH 0xaaf740 */
+        uint32_t v_ = 0xaaf740u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161c6 PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161c8 PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    {   /* 006161c9 CALL 0x96183e */
+        c->r[4] -= 4; wr32(c->r[4], 0x6161ceu);
+        recomp_call(c, 0x96183eu);
+    }
+    c->eip = 0x6161c9u; recomp_jump(c, 0x6161ceu); return;
+}
+__attribute__((noinline)) void fn_006161ce(X86 *RECOMP_CTX c) {
+    c->r[6] = c->r[0];  /* 006161ce MOV ESI,EAX */
+    {   /* 006161d0 ADD ESP,0x14 */
+        uint32_t a_ = c->r[4], b_ = 0x14u;
+        uint64_t rf_ = (uint64_t)a_ + b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->r[4] = r_;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)((~(a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 006161d3 XOR BL,BL */
+        uint32_t r_ = ((uint8_t)c->r[3] ^ (uint8_t)c->r[3]) & 0xffu;
+        c->r[3] = (c->r[3] & 0xffffff00u) | ((r_) & 0xffu);
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 006161d5 TEST ESI,ESI */
+        uint32_t r_ = (c->r[6] & c->r[6]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6161d7u; recomp_jump(c, 0x6162a8u); return; }  /* 006161d7 JE 0x6162a8 */
+    c->eip = 0x6161d7u; recomp_jump(c, 0x6161ddu); return;
+}
+__attribute__((noinline)) void fn_006161dd(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32(c->r[6]);  /* 006161dd MOV EAX,dword ptr [ESI] */
+    {   /* 006161df PUSH 0x1 */
+        uint32_t v_ = 0x1u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 006161e1 MOV ECX,ESI */
+    {   /* 006161e3 CALL dword ptr [EAX + 0x334] */
+        uint32_t t_ = rd32((c->r[0] + 0x334u));
+        c->r[4] -= 4; wr32(c->r[4], 0x6161e9u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x6161e3u; recomp_jump(c, 0x6161e9u); return;
+}
+__attribute__((noinline)) void fn_006161e9(X86 *RECOMP_CTX c) {
+    {   /* 006161e9 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x6161ebu; recomp_jump(c, 0x616211u); return; }  /* 006161eb JNE 0x616211 */
+    c->eip = 0x6161ebu; recomp_jump(c, 0x6161edu); return;
+}
+__attribute__((noinline)) void fn_006161ed(X86 *RECOMP_CTX c) {
+    c->r[2] = rd32(c->r[7]);  /* 006161ed MOV EDX,dword ptr [EDI] */
+    c->r[1] = c->r[7];  /* 006161ef MOV ECX,EDI */
+    {   /* 006161f1 CALL dword ptr [EDX + 0x330] */
+        uint32_t t_ = rd32((c->r[2] + 0x330u));
+        c->r[4] -= 4; wr32(c->r[4], 0x6161f7u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x6161f1u; recomp_jump(c, 0x6161f7u); return;
+}
+__attribute__((noinline)) void fn_006161f7(X86 *RECOMP_CTX c) {
+    {   /* 006161f7 TEST EAX,EAX */
+        uint32_t r_ = (c->r[0] & c->r[0]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6161f9u; recomp_jump(c, 0x616213u); return; }  /* 006161f9 JE 0x616213 */
+    c->eip = 0x6161f9u; recomp_jump(c, 0x6161fbu); return;
+}
+__attribute__((noinline)) void fn_006161fb(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32(c->r[7]);  /* 006161fb MOV EAX,dword ptr [EDI] */
+    {   /* 006161fd PUSH ESI */
+        uint32_t v_ = c->r[6];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[7];  /* 006161fe MOV ECX,EDI */
+    {   /* 00616200 CALL dword ptr [EAX + 0x330] */
+        uint32_t t_ = rd32((c->r[0] + 0x330u));
+        c->r[4] -= 4; wr32(c->r[4], 0x616206u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x616200u; recomp_jump(c, 0x616206u); return;
+}
+__attribute__((noinline)) void fn_00616206(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[0];  /* 00616206 MOV ECX,EAX */
+    {   /* 00616208 CALL 0x604290 */
+        c->r[4] -= 4; wr32(c->r[4], 0x61620du);
+        recomp_call(c, 0x604290u);
+    }
+    c->eip = 0x616208u; recomp_jump(c, 0x61620du); return;
+}
+__attribute__((noinline)) void fn_0061620d(X86 *RECOMP_CTX c) {
+    {   /* 0061620d TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x61620fu; recomp_jump(c, 0x616213u); return; }  /* 0061620f JE 0x616213 */
+    c->eip = 0x61620fu; recomp_jump(c, 0x616211u); return;
+}
+__attribute__((noinline)) void fn_00616211(X86 *RECOMP_CTX c) {
+    c->r[3] = (c->r[3] & 0xffffff00u) | ((0x1u) & 0xffu);  /* 00616211 MOV BL,0x1 */
+    c->eip = 0x616211u; recomp_jump(c, 0x616213u); return;
+}
+__attribute__((noinline)) void fn_00616213(X86 *RECOMP_CTX c) {
+    {   /* 00616213 CMP ESI,EDI */
+        uint32_t a_ = c->r[6], b_ = c->r[7];
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616215u; recomp_jump(c, 0x6162a8u); return; }  /* 00616215 JE 0x6162a8 */
+    c->eip = 0x616215u; recomp_jump(c, 0x61621bu); return;
+}
+__attribute__((noinline)) void fn_0061621b(X86 *RECOMP_CTX c) {
+    {   /* 0061621b CMP EDI,dword ptr [0xad51d4] */
+        uint32_t a_ = c->r[7], b_ = rd32(0xad51d4u);
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616221u; recomp_jump(c, 0x6162a8u); return; }  /* 00616221 JE 0x6162a8 */
+    c->eip = 0x616221u; recomp_jump(c, 0x616227u); return;
+}
+__attribute__((noinline)) void fn_00616227(X86 *RECOMP_CTX c) {
+    {   /* 00616227 TEST BL,BL */
+        uint32_t r_ = ((uint8_t)c->r[3] & (uint8_t)c->r[3]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x616229u; recomp_jump(c, 0x6162a8u); return; }  /* 00616229 JNE 0x6162a8 */
+    c->eip = 0x616229u; recomp_jump(c, 0x61622bu); return;
+}
+__attribute__((noinline)) void fn_0061622b(X86 *RECOMP_CTX c) {
+    c->r[1] = rd32((c->r[6] + 0x8u));  /* 0061622b MOV ECX,dword ptr [ESI + 0x8] */
+    c->r[1] = shr32_f(c, c->r[1], 0xbu);  /* 0061622e SHR ECX,0xb */
+    {   /* 00616231 TEST CL,0x1 */
+        uint32_t r_ = ((uint8_t)c->r[1] & 0x1u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x616234u; recomp_jump(c, 0x6162a8u); return; }  /* 00616234 JNE 0x6162a8 */
+    c->eip = 0x616234u; recomp_jump(c, 0x616236u); return;
+}
+__attribute__((noinline)) void fn_00616236(X86 *RECOMP_CTX c) {
+    c->r[2] = rd32(c->r[6]);  /* 00616236 MOV EDX,dword ptr [ESI] */
+    {   /* 00616238 PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 0061623a MOV ECX,ESI */
+    {   /* 0061623c CALL dword ptr [EDX + 0x198] */
+        uint32_t t_ = rd32((c->r[2] + 0x198u));
+        c->r[4] -= 4; wr32(c->r[4], 0x616242u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x61623cu; recomp_jump(c, 0x616242u); return;
+}
+__attribute__((noinline)) void fn_00616242(X86 *RECOMP_CTX c) {
+    {   /* 00616242 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x616244u; recomp_jump(c, 0x6162a8u); return; }  /* 00616244 JNE 0x6162a8 */
+    c->eip = 0x616244u; recomp_jump(c, 0x616246u); return;
+}
+__attribute__((noinline)) void fn_00616246(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[6] + 0x8u));  /* 00616246 MOV EAX,dword ptr [ESI + 0x8] */
+    c->r[0] = shr32_f(c, c->r[0], 0x5u);  /* 00616249 SHR EAX,0x5 */
+    {   /* 0061624c TEST AL,0x1 */
+        uint32_t r_ = ((uint8_t)c->r[0] & 0x1u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x61624eu; recomp_jump(c, 0x6162a8u); return; }  /* 0061624e JNE 0x6162a8 */
+    c->eip = 0x61624eu; recomp_jump(c, 0x616250u); return;
+}
+__attribute__((noinline)) void fn_00616250(X86 *RECOMP_CTX c) {
+    {   /* 00616250 PUSH 0x1 */
+        uint32_t v_ = 0x1u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[7];  /* 00616252 MOV ECX,EDI */
+    {   /* 00616254 CALL 0x5d1f70 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616259u);
+        recomp_call(c, 0x5d1f70u);
+    }
+    c->eip = 0x616254u; recomp_jump(c, 0x616259u); return;
+}
+__attribute__((noinline)) void fn_00616259(X86 *RECOMP_CTX c) {
+    c->r[3] = c->r[0];  /* 00616259 MOV EBX,EAX */
+    c->r[1] = (c->r[3] + 0x3cu);  /* 0061625b LEA ECX,dword ptr [EBX + 0x3c] */
+    {   /* 0061625e CALL 0x668f40 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616263u);
+        recomp_call(c, 0x668f40u);
+    }
+    c->eip = 0x61625eu; recomp_jump(c, 0x616263u); return;
+}
+__attribute__((noinline)) void fn_00616263(X86 *RECOMP_CTX c) {
+    {   /* 00616263 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616265u; recomp_jump(c, 0x616272u); return; }  /* 00616265 JE 0x616272 */
+    c->eip = 0x616265u; recomp_jump(c, 0x616267u); return;
+}
+__attribute__((noinline)) void fn_00616267(X86 *RECOMP_CTX c) {
+    {   /* 00616267 PUSH 0x0 */
+        uint32_t v_ = 0x0u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[7];  /* 00616269 MOV ECX,EDI */
+    {   /* 0061626b CALL 0x5d1f70 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616270u);
+        recomp_call(c, 0x5d1f70u);
+    }
+    c->eip = 0x61626bu; recomp_jump(c, 0x616270u); return;
+}
+__attribute__((noinline)) void fn_00616270(X86 *RECOMP_CTX c) {
+    c->r[3] = c->r[0];  /* 00616270 MOV EBX,EAX */
+    c->eip = 0x616270u; recomp_jump(c, 0x616272u); return;
+}
+__attribute__((noinline)) void fn_00616272(X86 *RECOMP_CTX c) {
+    c->r[1] = (c->r[3] + 0x24u);  /* 00616272 LEA ECX,dword ptr [EBX + 0x24] */
+    {   /* 00616275 CALL 0x4612d0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x61627au);
+        recomp_call(c, 0x4612d0u);
+    }
+    c->eip = 0x616275u; recomp_jump(c, 0x61627au); return;
+}
+__attribute__((noinline)) void fn_0061627a(X86 *RECOMP_CTX c) {
+    {   /* 0061627a TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (!c->eflags_zf) { c->eip = 0x61627cu; recomp_jump(c, 0x6162aeu); return; }  /* 0061627c JNE 0x6162ae */
+    c->eip = 0x61627cu; recomp_jump(c, 0x61627eu); return;
+}
+__attribute__((noinline)) void fn_0061627e(X86 *RECOMP_CTX c) {
+    c->r[2] = rd32(c->r[7]);  /* 0061627e MOV EDX,dword ptr [EDI] */
+    {   /* 00616280 PUSH 0x24 */
+        uint32_t v_ = 0x24u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[7];  /* 00616282 MOV ECX,EDI */
+    {   /* 00616284 CALL dword ptr [EDX + 0x284] */
+        uint32_t t_ = rd32((c->r[2] + 0x284u));
+        c->r[4] -= 4; wr32(c->r[4], 0x61628au);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x616284u; recomp_jump(c, 0x61628au); return;
+}
+__attribute__((noinline)) void fn_0061628a(X86 *RECOMP_CTX c) {
+    {   /* 0061628a CMP EAX,dword ptr [0xadd150] */
+        uint32_t a_ = c->r[0], b_ = rd32(0xadd150u);
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_sf != c->eflags_of) { c->eip = 0x616290u; recomp_jump(c, 0x6162aeu); return; }  /* 00616290 JL 0x6162ae */
+    c->eip = 0x616290u; recomp_jump(c, 0x616292u); return;
+}
+__attribute__((noinline)) void fn_00616292(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 00616292 MOV ECX,ESI */
+    {   /* 00616294 CALL 0x5d4ba0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616299u);
+        recomp_call(c, 0x5d4ba0u);
+    }
+    c->eip = 0x616294u; recomp_jump(c, 0x616299u); return;
+}
+__attribute__((noinline)) void fn_00616299(X86 *RECOMP_CTX c) {
+    {   /* 00616299 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x61629bu; recomp_jump(c, 0x6162a8u); return; }  /* 0061629b JE 0x6162a8 */
+    c->eip = 0x61629bu; recomp_jump(c, 0x61629du); return;
+}
+__attribute__((noinline)) void fn_0061629d(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[7];  /* 0061629d MOV ECX,EDI */
+    {   /* 0061629f CALL 0x5d2350 */
+        c->r[4] -= 4; wr32(c->r[4], 0x6162a4u);
+        recomp_call(c, 0x5d2350u);
+    }
+    c->eip = 0x61629fu; recomp_jump(c, 0x6162a4u); return;
+}
+__attribute__((noinline)) void fn_006162a4(X86 *RECOMP_CTX c) {
+    {   /* 006162a4 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6162a6u; recomp_jump(c, 0x6162cfu); return; }  /* 006162a6 JE 0x6162cf */
+    c->eip = 0x6162a6u; recomp_jump(c, 0x6162a8u); return;
+}
+__attribute__((noinline)) void fn_006162a8(X86 *RECOMP_CTX c) {
+    {   /* 006162a8 POP EBX */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[3] = v_;
+    }
+    {   /* 006162a9 POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    {   /* 006162aa XOR AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] ^ (uint8_t)c->r[0]) & 0xffu;
+        c->r[0] = (c->r[0] & 0xffffff00u) | ((r_) & 0xffu);
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 006162ac POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 006162ad RET */
+}
+__attribute__((noinline)) void fn_006162ae(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32(c->r[6]);  /* 006162ae MOV EAX,dword ptr [ESI] */
+    {   /* 006162b0 PUSH EDI */
+        uint32_t v_ = c->r[7];
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 006162b1 MOV ECX,ESI */
+    {   /* 006162b3 CALL dword ptr [EAX + 0x224] */
+        uint32_t t_ = rd32((c->r[0] + 0x224u));
+        c->r[4] -= 4; wr32(c->r[4], 0x6162b9u);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x6162b3u; recomp_jump(c, 0x6162b9u); return;
+}
+__attribute__((noinline)) void fn_006162b9(X86 *RECOMP_CTX c) {
+    {   /* 006162b9 CMP EAX,0x46 */
+        uint32_t a_ = c->r[0], b_ = 0x46u;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_sf != c->eflags_of) { c->eip = 0x6162bcu; recomp_jump(c, 0x6162a8u); return; }  /* 006162bc JL 0x6162a8 */
+    c->eip = 0x6162bcu; recomp_jump(c, 0x6162beu); return;
+}
+__attribute__((noinline)) void fn_006162be(X86 *RECOMP_CTX c) {
+    c->r[2] = rd32(c->r[6]);  /* 006162be MOV EDX,dword ptr [ESI] */
+    {   /* 006162c0 PUSH 0x21 */
+        uint32_t v_ = 0x21u;
+        c->r[4] -= 4; wr32(c->r[4], v_);
+    }
+    c->r[1] = c->r[6];  /* 006162c2 MOV ECX,ESI */
+    {   /* 006162c4 CALL dword ptr [EDX + 0x284] */
+        uint32_t t_ = rd32((c->r[2] + 0x284u));
+        c->r[4] -= 4; wr32(c->r[4], 0x6162cau);
+        if (t_ - GUEST_SHIM_BASE < GUEST_SHIM_END - GUEST_SHIM_BASE && !recomp_frame_watch) recomp_shim_call(c, t_); else recomp_call(c, t_);
+    }
+    c->eip = 0x6162c4u; recomp_jump(c, 0x6162cau); return;
+}
+__attribute__((noinline)) void fn_006162ca(X86 *RECOMP_CTX c) {
+    {   /* 006162ca CMP EAX,0x32 */
+        uint32_t a_ = c->r[0], b_ = 0x32u;
+        uint64_t rf_ = (uint64_t)a_ - b_;
+        uint32_t r_ = (uint32_t)rf_ & 0xffffffffu;
+        c->eflags_cf = (uint32_t)((rf_ >> 32) & 1u);
+        c->eflags_of = (uint32_t)(((a_ ^ b_) & (a_ ^ r_)) >> 31) & 1u;
+        c->eflags_af = ((a_ ^ b_ ^ r_) >> 4) & 1u;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_sf != c->eflags_of) { c->eip = 0x6162cdu; recomp_jump(c, 0x6162a8u); return; }  /* 006162cd JL 0x6162a8 */
+    c->eip = 0x6162cdu; recomp_jump(c, 0x6162cfu); return;
+}
+__attribute__((noinline)) void fn_006162cf(X86 *RECOMP_CTX c) {
+    c->r[0] = rd32((c->r[6] + 0x34u));  /* 006162cf MOV EAX,dword ptr [ESI + 0x34] */
+    c->r[1] = c->r[7];  /* 006162d2 MOV ECX,EDI */
+    wr32((c->r[4] + 0x10u), (uint32_t)(c->r[0]));  /* 006162d4 MOV dword ptr [ESP + 0x10],EAX */
+    {   /* 006162d8 CALL 0x5d6720 */
+        c->r[4] -= 4; wr32(c->r[4], 0x6162ddu);
+        recomp_call(c, 0x5d6720u);
+    }
+    c->eip = 0x6162d8u; recomp_jump(c, 0x6162ddu); return;
+}
+__attribute__((noinline)) void fn_006162dd(X86 *RECOMP_CTX c) {
+    {   /* 006162dd TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6162dfu; recomp_jump(c, 0x616321u); return; }  /* 006162df JE 0x616321 */
+    c->eip = 0x6162dfu; recomp_jump(c, 0x6162e1u); return;
+}
+__attribute__((noinline)) void fn_006162e1(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[7];  /* 006162e1 MOV ECX,EDI */
+    {   /* 006162e3 CALL 0x5d8530 */
+        c->r[4] -= 4; wr32(c->r[4], 0x6162e8u);
+        recomp_call(c, 0x5d8530u);
+    }
+    c->eip = 0x6162e3u; recomp_jump(c, 0x6162e8u); return;
+}
+__attribute__((noinline)) void fn_006162e8(X86 *RECOMP_CTX c) {
+    {   /* 006162e8 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6162eau; recomp_jump(c, 0x616321u); return; }  /* 006162ea JE 0x616321 */
+    c->eip = 0x6162eau; recomp_jump(c, 0x6162ecu); return;
+}
+__attribute__((noinline)) void fn_006162ec(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[7];  /* 006162ec MOV ECX,EDI */
+    {   /* 006162ee CALL 0x5d6920 */
+        c->r[4] -= 4; wr32(c->r[4], 0x6162f3u);
+        recomp_call(c, 0x5d6920u);
+    }
+    c->eip = 0x6162eeu; recomp_jump(c, 0x6162f3u); return;
+}
+__attribute__((noinline)) void fn_006162f3(X86 *RECOMP_CTX c) {
+    {   /* 006162f3 TEST AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] & (uint8_t)c->r[0]) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x6162f5u; recomp_jump(c, 0x616349u); return; }  /* 006162f5 JE 0x616349 */
+    c->eip = 0x6162f5u; recomp_jump(c, 0x6162f7u); return;
+}
+__attribute__((noinline)) void fn_006162f7(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 006162f7 MOV ECX,ESI */
+    {   /* 006162f9 CALL 0x4a7af0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x6162feu);
+        recomp_call(c, 0x4a7af0u);
+    }
+    c->eip = 0x6162f9u; recomp_jump(c, 0x6162feu); return;
+}
+__attribute__((noinline)) void fn_006162fe(X86 *RECOMP_CTX c) {
+    {   /* 006162fe TEST EAX,EAX */
+        uint32_t r_ = (c->r[0] & c->r[0]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616300u; recomp_jump(c, 0x616349u); return; }  /* 00616300 JE 0x616349 */
+    c->eip = 0x616300u; recomp_jump(c, 0x616302u); return;
+}
+__attribute__((noinline)) void fn_00616302(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 00616302 MOV ECX,ESI */
+    {   /* 00616304 CALL 0x4a7af0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616309u);
+        recomp_call(c, 0x4a7af0u);
+    }
+    c->eip = 0x616304u; recomp_jump(c, 0x616309u); return;
+}
+__attribute__((noinline)) void fn_00616309(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[0];  /* 00616309 MOV ECX,EAX */
+    {   /* 0061630b CALL 0x4c1020 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616310u);
+        recomp_call(c, 0x4c1020u);
+    }
+    c->eip = 0x61630bu; recomp_jump(c, 0x616310u); return;
+}
+__attribute__((noinline)) void fn_00616310(X86 *RECOMP_CTX c) {
+    {   /* 00616310 FCOMP float ptr [ESP + 0x10] */
+        fcom(c, ST(c, 0), (double)rdf32((c->r[4] + 0x10u)));
+        fdrop(c);
+    }
+    c->r[0] = (c->r[0] & 0xffff0000u) | fstsw(c);  /* 00616314 FNSTSW AX */
+    {   /* 00616316 TEST AH,0x5 */
+        uint32_t r_ = ((uint8_t)(c->r[0] >> 8) & 0x5u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_pf) { c->eip = 0x616319u; recomp_jump(c, 0x616349u); return; }  /* 00616319 JP 0x616349 */
+    c->eip = 0x616319u; recomp_jump(c, 0x61631bu); return;
+}
+__attribute__((noinline)) void fn_0061631b(X86 *RECOMP_CTX c) {
+    {   /* 0061631b POP EBX */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[3] = v_;
+    }
+    {   /* 0061631c POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    {   /* 0061631d XOR AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] ^ (uint8_t)c->r[0]) & 0xffu;
+        c->r[0] = (c->r[0] & 0xffffff00u) | ((r_) & 0xffu);
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 0061631f POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 00616320 RET */
+}
+__attribute__((noinline)) void fn_00616321(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 00616321 MOV ECX,ESI */
+    {   /* 00616323 CALL 0x4a7af0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616328u);
+        recomp_call(c, 0x4a7af0u);
+    }
+    c->eip = 0x616323u; recomp_jump(c, 0x616328u); return;
+}
+__attribute__((noinline)) void fn_00616328(X86 *RECOMP_CTX c) {
+    {   /* 00616328 TEST EAX,EAX */
+        uint32_t r_ = (c->r[0] & c->r[0]) & 0xffffffffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 31) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x61632au; recomp_jump(c, 0x616349u); return; }  /* 0061632a JE 0x616349 */
+    c->eip = 0x61632au; recomp_jump(c, 0x61632cu); return;
+}
+__attribute__((noinline)) void fn_0061632c(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[6];  /* 0061632c MOV ECX,ESI */
+    {   /* 0061632e CALL 0x4a7af0 */
+        c->r[4] -= 4; wr32(c->r[4], 0x616333u);
+        recomp_call(c, 0x4a7af0u);
+    }
+    c->eip = 0x61632eu; recomp_jump(c, 0x616333u); return;
+}
+__attribute__((noinline)) void fn_00616333(X86 *RECOMP_CTX c) {
+    c->r[1] = c->r[0];  /* 00616333 MOV ECX,EAX */
+    {   /* 00616335 CALL 0x4c1020 */
+        c->r[4] -= 4; wr32(c->r[4], 0x61633au);
+        recomp_call(c, 0x4c1020u);
+    }
+    c->eip = 0x616335u; recomp_jump(c, 0x61633au); return;
+}
+__attribute__((noinline)) void fn_0061633a(X86 *RECOMP_CTX c) {
+    {   /* 0061633a FCOMP float ptr [ESP + 0x10] */
+        fcom(c, ST(c, 0), (double)rdf32((c->r[4] + 0x10u)));
+        fdrop(c);
+    }
+    c->r[0] = (c->r[0] & 0xffff0000u) | fstsw(c);  /* 0061633e FNSTSW AX */
+    {   /* 00616340 TEST AH,0x41 */
+        uint32_t r_ = ((uint8_t)(c->r[0] >> 8) & 0x41u) & 0xffu;
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    if (c->eflags_zf) { c->eip = 0x616343u; recomp_jump(c, 0x6162a8u); return; }  /* 00616343 JE 0x6162a8 */
+    c->eip = 0x616343u; recomp_jump(c, 0x616349u); return;
+}
+__attribute__((noinline)) void fn_00616349(X86 *RECOMP_CTX c) {
+    {   /* 00616349 POP EBX */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[3] = v_;
+    }
+    {   /* 0061634a POP EDI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[7] = v_;
+    }
+    wr32(0xae42a8u, (uint32_t)(c->r[6]));  /* 0061634b MOV dword ptr [0xae42a8],ESI */
+    c->r[0] = (c->r[0] & 0xffffff00u) | ((0x1u) & 0xffu);  /* 00616351 MOV AL,0x1 */
+    {   /* 00616353 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 00616354 RET */
+}
+__attribute__((noinline)) void fn_00616355(X86 *RECOMP_CTX c) {
+    {   /* 00616355 XOR AL,AL */
+        uint32_t r_ = ((uint8_t)c->r[0] ^ (uint8_t)c->r[0]) & 0xffu;
+        c->r[0] = (c->r[0] & 0xffffff00u) | ((r_) & 0xffu);
+        c->eflags_cf = 0;
+        c->eflags_of = 0;
+        c->eflags_zf = (r_ == 0);
+        c->eflags_sf = (r_ >> 7) & 1u;
+        c->eflags_pf = parity8(r_);
+    }
+    {   /* 00616357 POP ESI */
+        uint32_t v_ = rd32(c->r[4]); c->r[4] += 4;
+        c->r[6] = v_;
+    }
+    c->eip = rd32(c->r[4]); c->r[4] += 4u; recomp_return(c); return;  /* 00616358 RET */
+}
 static __attribute__((noinline)) int page_1025(X86* c) { switch (c->eip) {
 case 4199648: fn_004014e0(c); break;
 case 4199661: fn_004014ed(c); break;
@@ -316049,6 +316863,70 @@ static __attribute__((noinline)) int page_1555(X86* c) { switch (c->eip) {
 case 6373280: fn_00613fa0(c); break;
 case 6373294: fn_00613fae(c); break;
 case 6373296: fn_00613fb0(c); break;
+default: return 0;} return reob_fault ? -int(reob_fault) : 1;}
+static __attribute__((noinline)) int page_1558(X86* c) { switch (c->eip) {
+case 6381920: fn_00616160(c); break;
+case 6381933: fn_0061616d(c); break;
+case 6381945: fn_00616179(c); break;
+case 6381953: fn_00616181(c); break;
+case 6381970: fn_00616192(c); break;
+case 6381984: fn_006161a0(c); break;
+case 6381995: fn_006161ab(c); break;
+case 6382004: fn_006161b4(c); break;
+case 6382009: fn_006161b9(c); break;
+case 6382030: fn_006161ce(c); break;
+case 6382045: fn_006161dd(c); break;
+case 6382057: fn_006161e9(c); break;
+case 6382061: fn_006161ed(c); break;
+case 6382071: fn_006161f7(c); break;
+case 6382075: fn_006161fb(c); break;
+case 6382086: fn_00616206(c); break;
+case 6382093: fn_0061620d(c); break;
+case 6382097: fn_00616211(c); break;
+case 6382099: fn_00616213(c); break;
+case 6382107: fn_0061621b(c); break;
+case 6382119: fn_00616227(c); break;
+case 6382123: fn_0061622b(c); break;
+case 6382134: fn_00616236(c); break;
+case 6382146: fn_00616242(c); break;
+case 6382150: fn_00616246(c); break;
+case 6382160: fn_00616250(c); break;
+case 6382169: fn_00616259(c); break;
+case 6382179: fn_00616263(c); break;
+case 6382183: fn_00616267(c); break;
+case 6382192: fn_00616270(c); break;
+case 6382194: fn_00616272(c); break;
+case 6382202: fn_0061627a(c); break;
+case 6382206: fn_0061627e(c); break;
+case 6382218: fn_0061628a(c); break;
+case 6382226: fn_00616292(c); break;
+case 6382233: fn_00616299(c); break;
+case 6382237: fn_0061629d(c); break;
+case 6382244: fn_006162a4(c); break;
+case 6382248: fn_006162a8(c); break;
+case 6382254: fn_006162ae(c); break;
+case 6382265: fn_006162b9(c); break;
+case 6382270: fn_006162be(c); break;
+case 6382282: fn_006162ca(c); break;
+case 6382287: fn_006162cf(c); break;
+case 6382301: fn_006162dd(c); break;
+case 6382305: fn_006162e1(c); break;
+case 6382312: fn_006162e8(c); break;
+case 6382316: fn_006162ec(c); break;
+case 6382323: fn_006162f3(c); break;
+case 6382327: fn_006162f7(c); break;
+case 6382334: fn_006162fe(c); break;
+case 6382338: fn_00616302(c); break;
+case 6382345: fn_00616309(c); break;
+case 6382352: fn_00616310(c); break;
+case 6382363: fn_0061631b(c); break;
+case 6382369: fn_00616321(c); break;
+case 6382376: fn_00616328(c); break;
+case 6382380: fn_0061632c(c); break;
+case 6382387: fn_00616333(c); break;
+case 6382394: fn_0061633a(c); break;
+case 6382409: fn_00616349(c); break;
+case 6382421: fn_00616355(c); break;
 default: return 0;} return reob_fault ? -int(reob_fault) : 1;}
 static __attribute__((noinline)) int page_1609(X86* c) { switch (c->eip) {
 case 6593184: fn_00649aa0(c); break;
@@ -328902,6 +329780,7 @@ case 1537: return page_1537(c);
 case 1539: return page_1539(c);
 case 1546: return page_1546(c);
 case 1555: return page_1555(c);
+case 1558: return page_1558(c);
 case 1609: return page_1609(c);
 case 1615: return page_1615(c);
 case 1631: return page_1631(c);

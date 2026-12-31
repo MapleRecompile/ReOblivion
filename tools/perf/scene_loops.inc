@@ -250,3 +250,46 @@ extern "C" uint32_t scene_support() {
     cpu.r[4] = sp+12;
     return 1;
 }
+
+// Gather collision vertices in guest order. The index can alias the
+// destination, so reload it after MOVAPS. Leave the final iteration to
+// the translated block to restore XMM0, EDI and the arithmetic flags.
+static inline void gather_vertices(X86 *c, unsigned &left) {
+    if (!left || c->r[6] < 2 || g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    auto dst = c->r[0], index = c->r[2];
+    unsigned n = c->r[6]-1;
+    if (n > left) n = left;
+    if (n > GUEST_SIZE/16 || !span(dst,16*n) || !span(index,2*n)) return;
+    unsigned i = 0;
+    for (; i < n; ++i, dst += 16, index += 2) {
+        const auto src = c->r[1] + rd16(index) + 16u;
+        if (!span(src,16)) break;
+        wasm_v128_store(RECOMP_GUEST_BASE+dst, wasm_v128_load(RECOMP_GUEST_BASE+src));
+        wr32(dst+12, 0x3f000000u | rd16(index));
+    }
+    c->r[0] = dst;
+    c->r[2] = index;
+    c->r[6] -= i;
+    left -= i;
+}
+
+// Triangle tests use three vertices and a point or four coefficients.
+// With |input| <= 2^20 the longest product (degree five, including
+// differences and cross products) stays below 2^110. No packed operation
+// can produce NaN. For exceptional inputs use the ordinary dispatcher path before
+// the first push, so even NaN payloads follow the scalar implementation.
+template<bool Coefficients>
+static inline bool triangle_inputs(X86 *c) {
+    const auto sp = c->r[4], bottom = ((sp-4u) & ~15u) - (Coefficients ? 0x120u : 0x40u);
+    if (sp < bottom || !span(bottom,sp-bottom+24)) return false;
+    const auto tri = rd32(sp+(Coefficients ? 12 : 8));
+    const auto arg = rd32(sp+(Coefficients ? 20 : 4));
+    if (!span(tri,48) || !span(arg,16) || (tri < sp && tri+48 > bottom) ||
+        (arg < sp && arg+16 > bottom)) return false;
+    const auto limit = wasm_f32x4_splat(1048576.f);
+    auto bounded = [limit](unsigned p) {
+        return wasm_f32x4_le(wasm_f32x4_abs(wasm_v128_load(RECOMP_GUEST_BASE+p)),limit);
+    };
+    return wasm_i32x4_all_true(wasm_v128_and(wasm_v128_and(bounded(tri),bounded(tri+16)),
+                                            wasm_v128_and(bounded(tri+32),bounded(arg))));
+}

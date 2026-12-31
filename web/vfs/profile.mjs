@@ -312,6 +312,13 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
           return {eax:0xffffffff,error:2};
         // The game probes the install directory before Data. Loose mods only
         // live in Data and must not satisfy an install-root mesh lookup.
+        // Some meshes reference a bare texture filename. Probe only
+        // the install root here, leaving Data and archive lookup to the game.
+        if (mount && path.startsWith(root+'\\') && /^[^\\]+\.dds$/.test(path.slice(root.length+1))) {
+          const leaf=path.slice(root.length+1);
+          if (!mount.has(leaf)) return {eax:0xffffffff,error:2};
+          return {eax:mount.stat(leaf).directory?16:32};
+        }
         const texture=path.endsWith('.dds') &&
           ['characters','facegen','textures'].some(dir=>path.startsWith(root+'\\'+dir+'\\'));
         const distant=path.startsWith(lodRoot+'\\') &&

@@ -47,7 +47,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?9145:3755);
+  assert.equal(pcs.length,n===1?9146:3756);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -159,6 +159,39 @@ function exercise(w,run,pc,n,k) {
   bytes.fill(0);
   r[4]=base;
   switch (pc) {
+    case 0x82deb0:
+    case 0x7a4c50:
+      r[1]=src;
+      r[4]=base+3072;
+      u.set([base+1536,base+1024,base+1152,base+1280,base+1408],769);
+      for (let i=128;i<400;i++) f[i]=(i-200)/17;
+      // Mixed NaN payloads, signed zeros, extreme coordinates and an
+      // input overwritten by the prologue must match ordinary dispatch.
+      if (k===3) f[288]=f[320]=2**100;
+      if (k===4) u[pc===0x82deb0?770:771]=base+3040;
+      if (k===5) for (let i=256;i<400;i++) f[i]=(i%7-3)*2**18;
+      if (k===1 || k===2) for (let i=256;i<400;i+=4)
+        u.set(k===1?[0x7fc01234,0xff800000,0x7f800000,0x80000000]:
+          [0x7f805678,0xffc04321,0,0x80000001],i);
+      break;
+    case 0x8065b4:
+      r[0]=k===1?src:base+2048;
+      r[1]=base+1024;
+      r[2]=src;
+      r[6]=12;
+      for (let i=0;i<12;i++) {
+        u[128+i]=i*16;
+        u.set([16,0x80000000,0x7fc01234,i],260+i*4);
+      }
+      break;
+    case 0x4c1220:
+      r[1]=src;
+      bytes[512+36]=k;
+      u[148]=42;
+      break;
+    case 0x614080:
+      u[1]=k?13:20;
+      break;
     case 0x564c40:
       r[2]=0;
       r[6]=src+8;
@@ -318,6 +351,8 @@ function exercise(w,run,pc,n,k) {
   return {status,pc:w.pc(),last:w.last(),cpu,bytes};
 }
 for (const [pc,limits] of [
+  [0x82deb0,Array(6).fill(1)], [0x7a4c50,Array(6).fill(1)],
+  [0x8065b4,[12,12]], [0x4c1220,[3,2]], [0x614080,[3,2]],
   [0x564c40,[400,23,23]], [0x712680,[27,7]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
   [0x666ec0,[27,19]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
   [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],

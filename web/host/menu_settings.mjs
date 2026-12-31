@@ -133,7 +133,7 @@ export async function verifiedMenu(w,text,timestamp) {
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==
-      '3a8d369e0dcc2a72c16c545fe6202247ee549ce88d89eaf49159a83b465b1936')
+      '1e61e5ffc9a8661fc897a0b4cb4930c1aa2bb365bc910302a048313a9735d943')
     throw Error('unverified menu blocks');
   const {instance}=await WebAssembly.instantiate(bytes,{env:{memory:w.memory}});
   const dispatch=instance.exports.menu;

@@ -158,9 +158,11 @@ test('bare and prefixed character texture probes leave fallback to the guest',as
   const source=(...paths)=>({files:paths.map(path=>({path,bytes:16})),
     readAt(){throw Error('metadata only');}});
   const mount=mountReadOnly([{id:'base',source:source('Data/Oblivion.esm')},
-    {id:'mod',source:source(path,'Data/Textures/'+ears)}],1);
+    {id:'mod',source:source(path,'Data/Textures/'+ears,'Data/Textures/Grey.dds')}],1);
   const {kernel,put}=fixture({mount});
   const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  assert.deepEqual(attr('Grey.dds'),{eax:0xffffffff,error:2});
+  assert.deepEqual(attr('Data/Textures/Grey.dds'),{eax:32});
   for (const p of [name,'./Textures/'+name.toUpperCase(),ears,'Textures/'+ears])
     assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
   assert.deepEqual(attr('Data/'+name),{eax:0xffffffff,error:2});

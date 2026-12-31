@@ -2,7 +2,7 @@ import json
 import unittest
 
 from tools.perf.opening_routes import dialogue_groups
-from tools.scene_routes import CONTINUATIONS, PLAN, groups, release_plan, slot, validate
+from tools.scene_routes import CONTINUATIONS, PLAN, groups, release_plan, slot, triangle_ops, validate
 
 
 class SceneRoutesTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class SceneRoutesTest(unittest.TestCase):
     def test_actor_routes_preserve_existing_groups(self):
         plan = release_plan()
         self.assertEqual(len(validate(plan)), 32045)
-        self.assertEqual(sum(len(heads) for heads, _ in plan), 9201)
+        self.assertEqual(sum(len(heads) for heads, _ in plan), 9202)
         for (heads, rows), (expanded, same) in zip(release_plan(actors=False), plan):
             self.assertEqual(heads, expanded[:len(heads)])
             self.assertEqual(rows, same)
@@ -64,6 +64,17 @@ class SceneRoutesTest(unittest.TestCase):
                      [[[0xc00190], [[0xc00190]]]], [[[a], [[a], [a]]]]):
             with self.subTest(plan=plan), self.assertRaises(ValueError):
                 validate(plan)
+
+    def test_triangle_shuffle_uses_both_inputs_and_keeps_memory_operations(self):
+        memory = ['    {   /* 0082df3c MULPS XMM4,xmmword ptr [ESP + 0x10] */',
+                  '        load();', '    }']
+        shuffle = ['    {   /* 0082dedf SHUFPS XMM5,XMM1,0xc9 */',
+                   '        original();', '    }']
+        self.assertEqual(list(triangle_ops(shuffle + memory)), [
+            '    wasm_v128_store(c->xmm[5], wasm_i32x4_shuffle(wasm_v128_load(c->xmm[5]), '
+            'wasm_v128_load(c->xmm[1]), 1, 2, 4, 7));', *memory])
+        with self.assertRaises(ValueError):
+            list(triangle_ops(shuffle[:-1]))
 
     def test_every_edge_checks_pc_fault_and_budget(self):
         a, b = 0x401000, 0x402000

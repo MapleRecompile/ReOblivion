@@ -82,6 +82,39 @@ for (const [block,slot,pops,arg] of [[0x613fb0,0x3c4,0],[0x68c3ad,0x9c,2,1],[0x6
 assert.equal(new Set(sample.edges.map(e=>e.site)).size,16);
 assert.equal(sample.overflow,false);
 
+// The cell visitor must reject a null candidate, dispatch a real
+// candidate via its current vtable and restore the guest stack on return.
+const visitor=()=>{
+  assert.equal(supplement(w.regs(),w.guest()),1);
+  return w.pc();
+};
+for (const candidate of [0,obj]) {
+  w.enter(0x616160);
+  cpu[4]=sp;cpu[6]=123;
+  put(sp,0x4cb8ea);put(sp+4,candidate);
+  put(obj,buffer);put(buffer+0x198,0x401010);
+  if (candidate) {
+    assert.equal(visitor(),0x61616d);
+    assert.equal(visitor(),0x401010);
+    assert.equal(cpu[1],candidate);
+    assert.equal(read(cpu[4]),0x616179);
+    assert.equal(read(cpu[4]+4),0);
+    cpu[8]=read(cpu[4]);cpu[4]+=8;cpu[0]=1;
+  }
+  assert.equal(visitor(),0x616355);
+  assert.equal(visitor(),0x4cb8ea);
+  assert.equal(cpu[4],sp+4);
+  assert.equal(cpu[6],123);
+  assert.equal(cpu[0]&255,0);
+}
+w.enter(0x616349);
+cpu[4]=sp;cpu[6]=obj;
+put(sp,1);put(sp+4,2);put(sp+8,3);put(sp+12,0x4cb8ea);
+assert.equal(visitor(),0x4cb8ea);
+assert.equal(read(0xae42a8),obj);
+assert.equal(cpu[0]&255,1);
+assert.equal(cpu[4],sp+16);
+
 // RDTSC must resume once at the exact successor without replaying stores.
 w.enter(0x7c0dc5);
 cpu[0]=obj;cpu[4]=sp;put(obj+0x1a4,buffer);

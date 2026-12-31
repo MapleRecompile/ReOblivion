@@ -87,6 +87,12 @@ def supplemental_blocks(source, rows, mapping):
         blocks += extend(effects, 'magic-effect', 0x27825b, expected)
         effects = virtual_entries(image, mapped)
     pe.require(not effects, 'additional magic effect callbacks require review')
+    # The actor search passes this predicate to the cell visitor. Lift
+    # the entire callback including both acceptance and rejection paths.
+    pe.require(image.data[0x216378:0x21637d] == b'\x68\x60\x61\x61\x00' and
+               image.data[0x216397:0x21639c] == b'\xe8\x14\xb8\xe2\xff',
+               'changed actor search callback')
+    blocks += extend([0x216160], 'actor-query', 0x216378, 62)
     # These are non-indexed tail calls through a vptr. Retain the guest
     # load and dispatch its actual result. Do not infer a fixed destination.
     tails = {pc+pe.BASE:operand for pc,operand in graph.indirect.items()

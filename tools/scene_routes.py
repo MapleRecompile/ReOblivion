@@ -2,6 +2,7 @@
 from functools import lru_cache
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 
@@ -12,7 +13,7 @@ MULTIPLIER = 2654435769
 SHIFT = 15
 BATCH = {
     0x691e70: 'copy_bytes', 0x4024a0: 'scan_words', 0x626601: 'find_object',
-    0x564c40: 'scan_positions',
+    0x564c40: 'scan_positions', 0x8065b4: 'gather_vertices',
     0x713c37: 'find_pointer', 0x7c98f0: 'shift_suffix',
 }
 
@@ -20,6 +21,18 @@ BATCH = {
 # predicted continuation locally, while keeping its normal entry intact.
 # Each tuple ends at an existing label in the caller's group.
 CONTINUATIONS = {
+    # Actor queries, controller traversal and physics callbacks.
+    0x4c1220: (0x4c122a, 0x4c122d),
+    0x614080: (0x614089, 0x61408e),
+    0x62ff24: (0x512880, 0x512899, 0x5128ae, 0x5128c3, 0x50f530),
+    0x513b20: (0x512880, 0x512899, 0x5128ae, 0x5128c3, 0x50f530),
+    0x6e0f8c: (0x6e0f90, 0x6e0f80),
+    0x7006ec: (0x7006f0, 0x7006e0),
+    0x72fa97: (0x597010, 0x72faa6),
+    0x74a409: (0x74a417, 0x74a420),
+    0x802580: (0x828bd1, 0x803500),
+    0x803500: (0x828bdd, 0x832100),
+    0x85a3c0: (0x85a44d, 0x85a3b0),
     # Actor process and state queries, including virtual calls.
     0x666ee5: (0x5d4c10, 0x5d4c1a, 0x638c60, 0x638c6a, 0x638c6d,
                0x5d4c24, 0x5d4c28, 0x5d4c5d, 0x5d4c64, 0x5d4c57, 0x666ef3, 0x666f2d, 0x666f35,
@@ -32,6 +45,9 @@ CONTINUATIONS = {
 
 # Batches depend on the exact translated instructions, including side exits.
 LOOP_HASHES = {
+    0x7a4c50: '0642b70b6a53c75b8a68be4c64d92e676bb04e5eada6b3041a455133493014e2',
+    0x82deb0: '53cfe77f28f21495d7c925797faa874e0fae9c0fed8ada46dd06b3a17ed304d3',
+    0x8065b4: '1feac8175c6da7d7c8b06f036de9b9f6f709379c32838602d1118e8b427d1d7d',
     0x564c40: '90e3aa17725513ac51925f03a3b1735a8ed601aaff63f0022b6c0032d4460c14',
     0x564c64: '1d156e8b66a318eeeb191c95dfcb0e713e080fc7f70d1487e549b0788a108d80',
     0x712680: '8c8a5a30788e50023ba05710b4129bb29bbc61ad9dcb5f40d338dc812e95a953',
@@ -106,6 +122,32 @@ def validate(plan):
     return sorted(seen)
 
 
+def triangle_ops(lines):
+    # Only used on two hash-checked blocks with bounded inputs. Leave all
+    # memory operands, stack operations and x87 instructions in guest order.
+    ops = {'ADDPS': 'add', 'SUBPS': 'sub', 'MULPS': 'mul'}
+    it = iter(lines)
+    for line in it:
+        match = re.fullmatch(r'    \{   /\* [0-9a-f]+ (ADDPS|SUBPS|MULPS|SHUFPS) '
+                             r'XMM([0-7]),XMM([0-7])(?:,(0x[0-9a-f]+))? \*/', line)
+        if not match:
+            yield line
+            continue
+        op, dst, src, mask = match.groups()
+        for end in it:
+            if end == '    }':
+                break
+        else:
+            raise ValueError('unterminated triangle operation')
+        a, b = (f'wasm_v128_load(c->xmm[{reg}])' for reg in (dst, src))
+        if op == 'SHUFPS':
+            lanes = [(int(mask, 16) >> (2*i) & 3) + (4 if i >= 2 else 0) for i in range(4)]
+            expr = f'wasm_i32x4_shuffle({a}, {b}, {", ".join(map(str, lanes))})'
+        else:
+            expr = f'wasm_f32x4_{ops[op]}({a}, {b})'
+        yield f'    wasm_v128_store(c->xmm[{dst}], {expr});'
+
+
 def instructions(source, mapping, pcs):
     # Read in address order to avoid retaining the entire translated game.
     @lru_cache(maxsize=2)
@@ -125,7 +167,19 @@ def instructions(source, mapping, pcs):
             if hashlib.sha256(body.encode()).hexdigest() != LOOP_HASHES[pc]:
                 raise ValueError(f'changed scene loop at {pc:#x}')
         yield unit[i].replace(marker, f'__attribute__((always_inline)) static void step_{pc:08x}(')
-        yield from unit[i+1:unit.index('}', i+1)+1]
+        body_lines = unit[i+1:unit.index('}', i+1)+1]
+        if pc in (0x82deb0, 0x7a4c50):
+            kind = 'true' if pc == 0x7a4c50 else 'false'
+            # Ordinary run(1) checks stack_region before dispatch. Using
+            # the standalone shard can change which NaN payload survives.
+            yield f'    if (!triangle_inputs<{kind}>(c)) {{'
+            yield f'        unsigned left = 0, prev = {pc:#x}u;'
+            yield f'        if (!stack_region(c, {pc:#x}u, left, prev)) ::fn_{pc:08x}(c);'
+            yield '        return;'
+            yield '    }'
+            yield from triangle_ops(body_lines)
+        else:
+            yield from body_lines
 
 
 def groups(plan):
@@ -199,6 +253,7 @@ def extend(source, driver, plan):
     pcs = validate(plan)
     mapping = json.loads((source / 'source-map.json').read_bytes())
     code = ['#include <wasm_simd128.h>', 'void fn_00759831(X86*);', 'void fn_007eb7a0(X86*);',
+            'void fn_0082deb0(X86*);', 'void fn_007a4c50(X86*);',
             'namespace scene_routes {', PLAN.with_name('scene_loops.inc').read_text()]
     code.extend(instructions(source, mapping, pcs))
     code.extend(groups(plan))
