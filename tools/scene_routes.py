@@ -15,8 +15,24 @@ BATCH = {
     0x713c37: 'find_pointer', 0x7c98f0: 'shift_suffix',
 }
 
+# Frequent call/return paths that cross a group boundary. Inline the
+# predicted continuation locally, while keeping its normal entry intact.
+# Each tuple ends at an existing label in the caller's group.
+CONTINUATIONS = {
+    # Actor process and state queries, including virtual calls.
+    0x666ee5: (0x5d4c10, 0x5d4c1a, 0x638c60, 0x638c6a, 0x638c6d,
+               0x5d4c24, 0x5d4c28, 0x5d4c5d, 0x5d4c64, 0x5d4c57, 0x666ef3, 0x666f2d, 0x666f35,
+               0x5d8470, 0x5d848d, 0x5d8492, 0x5d8497, 0x5d849c, 0x666f41),
+    # Terrain sample index conversion and collision sweep back edge.
+    0x7584a0: (0x9610c4, 0x9610e7, 0x96110b, 0x961137, 0x7584b5),
+    0x7cb254: (0x7cb26b, 0x7cb200),
+    0x7a59e0: (0x7a5b4e, 0x7a5b59),
+}
+
 # Batches depend on the exact translated instructions, including side exits.
 LOOP_HASHES = {
+    0x759831: 'd8b4bec35a4b2e60f973c94fe1f81fe70306b8e01f967e5b7ea59af3e6933653',
+    0x7eb7a0: '3f68b9a90bbc2b6ac7491b383d8abf8d2cb1dcd4b71742e91314ad3588f00940',
     0x4024a0: '3b20f8dec7889be680bc91afc82e69610a8abb768237475f6829db138f18fba6',
     0x4024a7: '9767fe149be7cce4ca4307529c236c6d21a9246d0bae4cf103d59215afd0001b',
     0x626601: '883e93f1f881f671628e08985b0bcc09019e7d813c0c36ed9ea6f13e1099633a',
@@ -38,7 +54,10 @@ def release_plan(*, actors=True):
     # Some paths enter the middle of existing groups. Identify
     # each by its lowest block PC so plan reordering cannot misroute it.
     groups = {rows[0][0]: heads for heads, rows in plan}
-    for name in ('market_routes.json', 'actor_routes.json') if actors else ('market_routes.json',):
+    names = ['market_routes.json']
+    if actors:
+        names.extend(['actor_routes.json', 'physics_routes.json'])
+    for name in names:
         routes = json.loads(PLAN.with_name(name).read_bytes())
         for first, *entries in routes['entries']:
             groups[first].extend(entries)
@@ -117,8 +136,26 @@ def groups(plan):
             if pc in BATCH:
                 yield f'    {BATCH[pc]}(c, left);'
             prefix = 'if (!weighted_rows(c)) ' if pc == 0x744c16 else ''
-            yield f'    {prefix}step_{pc:08x}(c);'
+            # Reuse the driver's checked matrix dot products in both dispatchers.
+            step = 'hot' if pc in (0x716f30, 0x749d40) else 'step'
+            if pc in (0x759831, 0x7eb7a0):
+                translate = 'true' if pc == 0x7eb7a0 else 'false'
+                yield f'    if (!transform_vector<{translate}>(c)) ::fn_{pc:08x}(c);'
+            else:
+                yield f'    {prefix}{step}_{pc:08x}(c);'
             yield f'    previous = {pc:#x}u;'
+            if pc in CONTINUATIONS:
+                *steps, resume = CONTINUATIONS[pc]
+                if resume not in {row[0] for row in rows}:
+                    raise ValueError('missing local continuation')
+                yield f'    if (left && !reob_fault && c->eip == {steps[0]:#x}u) {{'
+                for block, expected in zip(steps, steps[1:] + [resume]):
+                    yield '        --left;'
+                    yield f'        step_{block:08x}(c);'
+                    yield f'        previous = {block:#x}u;'
+                    yield f'        if (!left || reob_fault || c->eip != {expected:#x}u) return left;'
+                yield f'        --left; goto L_{resume:x};'
+                yield '    }'
             if targets:
                 yield '    if (left && !reob_fault) {'
                 for t in targets:
@@ -136,22 +173,24 @@ def groups(plan):
 def extend(source, driver, plan):
     pcs = validate(plan)
     mapping = json.loads((source / 'source-map.json').read_bytes())
-    code = ['namespace scene_routes {', PLAN.with_name('scene_loops.inc').read_text()]
+    code = ['#include <wasm_simd128.h>', 'void fn_00759831(X86*);', 'void fn_007eb7a0(X86*);',
+            'namespace scene_routes {', PLAN.with_name('scene_loops.inc').read_text()]
     code.extend(instructions(source, mapping, pcs))
     code.extend(groups(plan))
     code.append('}')
-    # Retain the original entry for diagnostics and other scenes. The loop
-    # already checked imports and charged the first block. Every local edge
-    # above consumes exactly one additional unit before transferring.
+    # Only translated PCs can hit the table. Check the full target before
+    # the generic import and range tests. Zero denotes an empty entry.
+    # Keep the original loop intact on misses, including the sentinel.
     signature = 'uint32_t run(uint32_t budget) {'
     start = driver.index(signature)
     kernel = driver[start:driver.index('\n}', start)+2]
-    anchor = '        previous = target;'
+    anchor = '        const uint32_t target = cpu.eip;'
     if driver.count(signature) != 1 or kernel.count(anchor) != 1:
         raise ValueError('unexpected release dispatcher')
     lookup = f'''
         const auto &entry = scene_routes::table[(target * {MULTIPLIER}u) >> {SHIFT}];
-        if ((entry.key & 0xffffffu) == target) {{
+        if (target && (entry.key & 0xffffffu) == target) {{
+            previous = target;
             budget = entry.go(&cpu, entry.key >> 24, budget);
             if (reob_fault) return reason = Stop(reob_fault);
             continue;

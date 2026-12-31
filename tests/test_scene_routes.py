@@ -2,7 +2,7 @@ import json
 import unittest
 
 from tools.perf.opening_routes import dialogue_groups
-from tools.scene_routes import PLAN, groups, release_plan, slot, validate
+from tools.scene_routes import CONTINUATIONS, PLAN, groups, release_plan, slot, validate
 
 
 class SceneRoutesTest(unittest.TestCase):
@@ -22,13 +22,20 @@ class SceneRoutesTest(unittest.TestCase):
 
     def test_actor_routes_preserve_existing_groups(self):
         plan = release_plan()
-        self.assertEqual(len(validate(plan)), 32040)
-        self.assertEqual(sum(len(heads) for heads, _ in plan), 9195)
+        self.assertEqual(len(validate(plan)), 32045)
+        self.assertEqual(sum(len(heads) for heads, _ in plan), 9199)
         for (heads, rows), (expanded, same) in zip(release_plan(actors=False), plan):
             self.assertEqual(heads, expanded[:len(heads)])
             self.assertEqual(rows, same)
         self.assertTrue({0x744c16, 0x691e70, 0x4024a0, 0x626601, 0x713c37, 0x7c98f0}
                         <= {pc for heads, _ in plan for pc in heads})
+
+    def test_continuations_use_translated_blocks_and_local_exits(self):
+        plan = release_plan()
+        owners = {pc: i for i, (_, rows) in enumerate(plan) for pc, *_ in rows}
+        for pc, path in CONTINUATIONS.items():
+            self.assertTrue(set(path) <= owners.keys())
+            self.assertEqual(owners[pc], owners[path[-1]])
 
     def test_dialogue_edges_preserve_existing_slots_and_only_predict_local_pcs(self):
         a = 0x69a283

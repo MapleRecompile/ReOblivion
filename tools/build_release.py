@@ -21,7 +21,8 @@ def main():
         raw = build_menu(source / 'menu', source / 'engine/include', Path(work))
         engine = Path(work) / 'engine'
         prepare(source / 'engine', engine)
-        record = build(engine, output, int(os.environ.get('JOBS', '3')), args.cache)
+        record = build(engine, output, int(os.environ.get('JOBS', '3')), args.cache,
+                       simd_source='driver.cpp')
     (output / 'menu_blocks_local.mjs').write_bytes(b"export default '" + base64.b64encode(raw) + b"';\n")
     print(record['wasm']['sha256'], output / 'oblivion.wasm')
 

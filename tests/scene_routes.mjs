@@ -8,11 +8,12 @@ import {load} from '../tools/perf/trial_wasm.mjs';
 import {scanVoice} from '../web/host/prison_voice.mjs';
 
 const dir=process.argv[2]??'build/release';
-const {w:a}=await load(dir),{w:b}=await load(dir);
+// Optionally compare against the previous release before enabling new compiler flags.
+const {w:a}=await load(process.argv[3]??dir),{w:b}=await load(dir);
 assert.equal(typeof b.run_scene,'function');
 const source='generated/release/engine/';
 const plan=JSON.parse(readFileSync('tools/perf/opening_routes.json'));
-for (const name of ['market','actor']) {
+for (const name of ['market','actor','physics']) {
   const extra=JSON.parse(readFileSync(`tools/perf/${name}_routes.json`));
   const groups=new Map(plan.map(([heads,rows])=>[rows[0][0],heads]));
   for (const [first,...entries] of extra.entries) groups.get(first).push(...entries);
@@ -45,7 +46,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?9139:3750);
+  assert.equal(pcs.length,n===1?9143:3754);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -74,7 +75,7 @@ for (let n=0;n<=194;n++) {
   assert.deepEqual(scan(b,b.run_scene,n),expected);
   if (n===194) assert.equal(expected.last,0x4e9234);
 }
-for (const pc of [0x400160,0x20000,0xc00190,0xce0000,0xffffffff]) {
+for (const pc of [0,0x1666ec0,0x400160,0x20000,0xc00190,0xce0000,0xffffffff]) {
   a.enter(pc);
   b.enter(pc);
   assert.equal(b.run_scene(65536),a.run(65536));
@@ -157,6 +158,82 @@ function exercise(w,run,pc,n,k) {
   bytes.fill(0);
   r[4]=base;
   switch (pc) {
+    case 0x666ec0: {
+      // One actor with a process object and two virtual calls. Exercise
+      // a full traversal and the early non-default state return.
+      const actor=base+768,process=base+1024,table=base+1536;
+      r[3]=0;
+      r[4]=base+3072;
+      r[7]=src;
+      u[128]=base+640;
+      u[160]=actor;
+      u[192]=table;
+      u[192+22]=process;
+      u[192+44]=k?2:0;
+      u[256]=table;
+      u[258]=base+1280;
+      u[384+0x180/4]=0x638c60;
+      u[384+0x198/4]=0x5d8470;
+      break;
+    }
+    case 0x7584a0:
+      r[1]=src;
+      r[4]=base+3072;
+      u[132]=k?0:8;
+      u[152]=base+1024;
+      u[770]=2;
+      f[258]=0.25;
+      break;
+    case 0x7cb1a0:
+      r[3]=0;
+      r[6]=base+1024;
+      u[26]=u[27]=u[28]=src;
+      u[45]=u[46]=u[47]=4;
+      bytes[47]=16;
+      for (let i=0;i<16;i++) u[128+i]=((i+1)<<16)|3;
+      break;
+    case 0x7ac310:
+      r[2]=0;
+      r[3]=src;
+      r[5]=base+1024;
+      u[263]=base+1280;
+      u[274]=3;
+      u[279]=base+1536;
+      f[139]=10;
+      f[9]=1;
+      f[320]=1;
+      break;
+    case 0x759831:
+    case 0x7eb7a0: {
+      const xmm=new Float32Array(cpu.buffer,cpu.byteOffset+224,32);
+      for (let i=0;i<xmm.length;i++) xmm[i]=(i-17)/13;
+      for (let i=128;i<140;i++) f[i]=(i-130)/7;
+      if (k===1) {
+        xmm[0]=Infinity;
+        xmm[1]=-Infinity;
+        u.set([0x80000000,0,0x7fc01234,0x7f800000],128);
+      }
+      if (k===2) {
+        xmm[4]=Infinity;
+        xmm[16]=Infinity;
+        f[128]=0;
+      }
+      r[0]=src;
+      // Alias the next input and exercise overflow and auxiliary
+      // borrow boundaries of the final ADD and DEC.
+      r[1]=r[6]=k===3?16:512;
+      r[2]=r[7]=k===4?0x80000000:k===5?0x10:3;
+      break;
+    }
+    case 0x7a59e0:
+    case 0x716f30:
+    case 0x749d40:
+      r[1]=src;
+      r[4]=base+3072;
+      u.set([base+1536,base+1024,base+1152,base+1280,base+1408],769);
+      for (let i=128;i<400;i++) f[i]=(i-200)/17;
+      if (k) u.set([0x7fc01234,0xff800000,0x7f800000,0x80000000],256);
+      break;
     case 0x691e70:
       r[3]=k===1?src+1:base+1024;
       r[5]=0;
@@ -211,11 +288,19 @@ function exercise(w,run,pc,n,k) {
   return {status,pc:w.pc(),last:w.last(),cpu,bytes};
 }
 for (const [pc,limits] of [
+  [0x666ec0,[27,19]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
+  [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],
+  [0x7a59e0,[1,1]], [0x716f30,[1,1]], [0x749d40,[1,1]],
   [0x691e70,[98,98,55]], [0x4024a0,[96,57]], [0x744c16,Array(8).fill(4)],
   [0x713c37,[96,57]], [0x626601,[96,59]], [0x7c98f0,[48,28]]
 ]) {
   for (const [k,end] of limits.entries()) for (let n=0;n<=end;n++) {
     const expected=exercise(a,a.run,pc,n,k);
+    if (n===end) {
+      const exits=new Map([[0x666ec0,k?0x5d8488:0x666fa9],[0x7cb1a0,0x7cb254],
+        [0x7584a0,0x7584b5],[0x7ac310,0x7ac463],[0x759831,0x759831],[0x7eb7a0,0x7eb7a0]]);
+      if (exits.has(pc)) assert.equal(expected.last,exits.get(pc),pc.toString(16));
+    }
     assert.deepEqual(exercise(b,b.run_scene,pc,n,k),expected,`${pc.toString(16)} seed ${k} budget ${n}`);
   }
 }

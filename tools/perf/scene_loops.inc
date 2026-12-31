@@ -131,3 +131,39 @@ static inline void shift_suffix(X86 *c, unsigned &left) {
     c->r[0] = p;
     left -= n;
 }
+
+// Two SSE loops transform three-component vectors, with an optional
+// translation. Keep each multiply and add separate, including the fourth
+// lane and scratch registers. Any NaN propagates to the final sum. In that
+// case let the original scalar shard choose its payload before committing.
+template<bool Translate>
+static inline bool transform_vector(X86 *c) {
+    const auto src = c->r[0], dst = src + c->r[Translate ? 1 : 6];
+    if (!span(src,16) || !span(dst,16) || g_watch_len || g_dirty_count || recomp_frame_watch)
+        return false;
+    const auto v = wasm_v128_load(RECOMP_GUEST_BASE+src);
+    const auto x = wasm_i32x4_shuffle(v,v,0,0,0,0);
+    const auto y = wasm_i32x4_shuffle(v,v,1,1,1,1);
+    const auto z = wasm_i32x4_shuffle(v,v,2,2,2,2);
+    auto zz = wasm_f32x4_mul(wasm_v128_load(c->xmm[Translate ? 3 : 2]),z);
+    const auto yy = wasm_f32x4_mul(wasm_v128_load(c->xmm[Translate ? 2 : 0]),y);
+    const auto xx = wasm_f32x4_mul(wasm_v128_load(c->xmm[Translate ? 1 : 4]),x);
+    if (Translate) zz = wasm_f32x4_add(zz,wasm_v128_load(c->xmm[4]));
+    const auto result = wasm_f32x4_add(wasm_f32x4_add(xx,yy),zz);
+    if (!wasm_i32x4_all_true(wasm_f32x4_eq(result,result))) return false;
+    wasm_v128_store(c->xmm[Translate ? 5 : 3],x);
+    wasm_v128_store(c->xmm[Translate ? 6 : 5],zz);
+    wasm_v128_store(c->xmm[Translate ? 7 : 6],yy);
+    wasm_v128_store(c->xmm[Translate ? 0 : 1],result);
+    wasm_v128_store(RECOMP_GUEST_BASE+dst,result);
+    c->r[0] += 16;
+    const auto count = --c->r[Translate ? 2 : 7];
+    c->eflags_cf = 0; // Checked source span rules out carry.
+    c->eflags_of = count == 0x7fffffffu;
+    c->eflags_af = (count & 15) == 15;
+    c->eflags_zf = !count;
+    c->eflags_sf = count >> 31;
+    c->eflags_pf = parity8(count);
+    c->eip = Translate ? (count ? 0x7eb7a0 : 0x7eb7dd) : (count ? 0x759831 : 0x75986b);
+    return true;
+}
