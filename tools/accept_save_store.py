@@ -16,7 +16,7 @@ await fetch('/result',{method:'POST',body:result});
 def check(chrome):
     routes={'/':('text/html',lambda:PAGE)}
     for name in ['tests/host/save_restart','web/vfs/save_store','web/vfs/saves','web/vfs/profile',
-                 'web/vfs/readonly','web/vfs/read_files','web/host/process']:
+                 'web/vfs/readonly','web/vfs/logs','web/vfs/read_files','web/host/process']:
         path=ROOT/(name+'.mjs')
         require(path.resolve()==path and path.is_file(),'bad browser test module')
         routes['/'+name+'.mjs']=('text/javascript',path.read_bytes)
@@ -24,7 +24,7 @@ def check(chrome):
         require(event=='stored',event)
     event,_=check_browser(None,chrome,routes=routes,expected=None,restart=restart,timeout=30)
     require(event=='restored',event)
-    print('Chrome restart, IndexedDB save readback and stale writer rejection passed')
+    print('Chrome restart, IndexedDB save readback, rename collision rollback and stale writer rejection passed')
 
 
 if __name__=='__main__':

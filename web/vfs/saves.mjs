@@ -7,7 +7,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
     throw RangeError('invalid save quota');
   const files=new Map(),active=new Set(),empty=new Map();
   const rotations=new Map();
-  let used=0;
+  let used=0,overwrite;
   const keyOf=path=>saveLeaf(path)?.toLowerCase();
   const lookup=path=>empty.get(keyOf(path))??files.get(keyOf(path));
   for (const row of initial) {
@@ -24,7 +24,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
   function rotate(source,target) {
     const key=keyOf(source),dest=keyOf(target);
     if (!key?.endsWith('.ess') || dest!==key.slice(0,-4)+'.bak') return;
-    if (active.has(key) || active.has(dest) || empty.has(key)) return 32;
+    if (overwrite || active.has(key) || active.has(dest) || empty.has(key)) return 32;
     const old=files.get(key);
     if (!old) return 2;
     if (lookup(target)) return 183;
@@ -37,7 +37,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
     const dest=keyOf(path);
     if (!dest?.endsWith('.bak')) return;
     const key=dest.slice(0,-4)+'.ess';
-    if (active.has(dest) || active.has(key) || rotations.has(key)) return 32;
+    if (overwrite || active.has(dest) || active.has(key) || rotations.has(key)) return 32;
     if (!files.has(dest)) return 2;
     if (!files.has(key)) return 5;
     used-=files.get(dest).bytes.length;
@@ -51,11 +51,40 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
     files.delete(rotation.dest);
     rotations.delete(key);
   }
-  function create(path) {
+  // A manual overwrite changes the filename (location and play time).
+  // Keep the selected slot pinned until the same thread closes a complete
+  // replacement. The CRT may close and reopen a zero-length file first.
+  function beginOverwrite(path,thread) {
+    const key=keyOf(path);
+    if (!key?.endsWith('.ess')) return;
+    if (active.size || rotations.size || empty.size || overwrite) return 32;
+    if (!files.has(key)) return 2;
+    overwrite={key,thread};
+    return 0;
+  }
+  // Both opens normally follow DeleteFileA before the next Present.
+  // Discard an abandoned request before a later unrelated manual save.
+  function endFrame() {
+    if (!overwrite || active.size) return;
+    empty.delete(overwrite.target);
+    overwrite=undefined;
+  }
+  function create(path,thread) {
     const leaf=saveLeaf(path);
     if (!leaf) throw Error('invalid save path');
     const key=leaf.toLowerCase();
     if (active.has(key) || (key.endsWith('.bak') && (commit || rotations.has(key.slice(0,-4)+'.ess')))) return;
+    if (overwrite) {
+      if (thread!==overwrite.thread || (overwrite.target && overwrite.target!==key)) return;
+      if (key!==overwrite.key && !/^save [0-9]+ - .+\.ess$/.test(key)) {
+        // An unrelated quicksave must never consume an abandoned request.
+        overwrite=undefined;
+      } else {
+        if (key!==overwrite.key && files.has(key)) return;
+        overwrite.target=key;
+      }
+    }
+    const replaceKey=overwrite?.key;
     active.add(key);
     let buffer=new Uint8Array(0),size=0,failed=false,closed=false;
     let prepared;
@@ -63,6 +92,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
       if (closed) throw Error('closed save');
       active.delete(key);
       used-=buffer.length;
+      if (replaceKey && (failed || size)) overwrite=undefined;
       closed=true;
     }
     return {
@@ -97,7 +127,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
         prepared={leaf,bytes:buffer.slice(0,size),modifiedMs:clock()};
         const rotation=rotations.get(key);
         if (rotation) prepared.backupLeaf=files.get(rotation.dest).leaf;
-        return Promise.resolve().then(()=>commit({...prepared,bytes:prepared.bytes.slice()}))
+        return Promise.resolve().then(()=>commit({...prepared,replaceKey,bytes:prepared.bytes.slice()}))
           .then(()=>{prepared.done=true;});
       },
       close() {
@@ -112,18 +142,24 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
         }
         empty.delete(key);
         rotations.delete(key);
+        if (replaceKey) {
+          const bak=replaceKey.slice(0,-4)+'.bak';
+          used-=files.get(replaceKey).bytes.length+(files.get(bak)?.bytes.length??0);
+          files.delete(replaceKey);
+          files.delete(bak);
+        }
         const previous=files.get(key);
         used+=size-(previous?.bytes.length??0);
         files.set(key,prepared??{leaf,bytes:buffer.slice(0,size),modifiedMs:clock()});
         return true;
       },
-      abort() {finish();empty.delete(key);rollback(key);}
+      abort() {failed=true;finish();empty.delete(key);rollback(key);}
     };
   }
   // Called only while the player is paused. Keep existing readers pinned
   // and publish the slot change only after the database commits.
   function planSlotChange(key,size,adding=false) {
-    if (active.size || rotations.has(key) || empty.has(key) || files.has(key)===adding)
+    if (overwrite || active.size || rotations.has(key) || empty.has(key) || files.has(key)===adding)
       throw Error('A save is in progress. Try again in a moment.');
     const bak=key.slice(0,-4)+'.bak';
     const total=used-(files.get(key)?.bytes.length??0)-(files.get(bak)?.bytes.length??0)+size;
@@ -139,7 +175,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
     if (row) return {path:row.leaf,bytes:row.bytes.length,modifiedMs:row.modifiedMs,directory:false};
   }
   return {
-    create,rotate,removeBackup,planSlotChange,
+    create,rotate,removeBackup,beginOverwrite,endFrame,planSlotChange,
     stat:path=>metadata(lookup(path)),
     read:path=>files.get(keyOf(path))?.bytes.slice(),
     reader(path) {

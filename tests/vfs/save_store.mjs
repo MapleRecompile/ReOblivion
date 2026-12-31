@@ -12,9 +12,15 @@ function storage() {
     rows:[],
     load(){return structuredClone(this.rows);},
     get(key){return this.load().find(row=>row.key===key);},
-    replace(row) {
+    replace(row,expected,from) {
       if (this.failure) throw this.failure;
-      this.rows=row.latest?[structuredClone(row)]:[];
+      const key=from?.leaf.toLowerCase()??row.key;
+      if (from) {
+        assert.equal(this.get(key).latest.checksum,from.checksum);
+        assert.equal(this.get(row.key),undefined);
+      }
+      this.rows=this.rows.filter(old=>old.key!==key);
+      if (row.latest) this.rows.push(structuredClone(row));
     }
   };
 }
@@ -187,4 +193,105 @@ for (const part of ['latest','previous']) test('delete only '+part+' and keep th
   assert.equal(state.saves.stats().used,0);
   await write(state,data(4));
   assert.deepEqual(state.revisions(),[1]);
+});
+
+const manual=saveDir+'\\Save 1 - Test - Imperial Prison, Level 1, Playing Time 00.03.13.ess';
+function overwriteMenu(state) {
+  const guest=new Uint8Array(0x20000),view=new DataView(guest.buffer);
+  const {call}=readFiles(guest,state);
+  const sp=0x18000,p=65536;
+  const put=value=>{guest.set(encode(value+'\0'),p);return p;};
+  function select(name=path,caller=0x45c21a) {
+    view.setUint32(sp,0x453fcc,true);
+    view.setUint32(sp+20,caller,true);
+    return call('DeleteFileA',[put(name)],1,{start:sp,end:sp+8});
+  }
+  const open=(name,mode,thread=1)=>call('CreateFileA',[put(name),0xc0000000,3,0,mode,128,0],thread);
+  const close=h=>call('CloseHandle',[h],1,{start:sp,end:sp+8});
+  async function save(name,bytes,error) {
+    const h=open(name,2).eax;
+    assert.deepEqual(close(h),{eax:1});
+    const second=open(name,3).eax;
+    guest.set(bytes,p+512);
+    assert.equal(call('WriteFile',[second,p+512,bytes.length,p+480,0]).eax,1);
+    const pending=close(second);
+    assert.equal(pending.pending,'io');
+    await pending.ready;
+    assert.deepEqual(close(second),error?{eax:0,error}:{eax:1});
+  }
+  return {select,open,close,save};
+}
+
+test('manual overwrite keeps the selected ESS until a complete renamed save replaces it',async()=>{
+  const db=storage(),state=await restoreSaves(db,context);
+  await write(state,data(1));
+  const {select,open,close,save}=overwriteMenu(state);
+  const pinned=state.saves.reader(path);
+  assert.ok(select(path,0x5a0f14).pending);
+  assert.equal(select(manual).error,2);
+  const h=open(path,3).eax;
+  assert.equal(select().error,32);
+  assert.equal(close(h).eax,1);
+  assert.equal(select(path.toUpperCase()).eax,1);
+  assert.equal(open(manual,2,2).error,32);
+  assert.deepEqual((await restoreSaves(db,context)).saves.read(path),data(1));
+  assert.throws(()=>state.saves.planSlotChange('autosave.ess',0),/progress/);
+  await save(manual,data(2));
+  assert.deepEqual(pinned(0,100),data(1));
+  assert.deepEqual(state.saves.stats(),{used:data(2).length,files:1,writers:0});
+  const fresh=await restoreSaves(db,context);
+  assert.equal(fresh.saves.stat(path),undefined);
+  assert.deepEqual(fresh.saves.read(manual),data(2));
+  assert.deepEqual(fresh.revisions(),[2]);
+  const good=db.load();
+  db.rows[0].latest.bytes[12]^=1;
+  assert.deepEqual((await restoreSaves(db,context)).saves.read(manual),data(1));
+  db.rows=good;
+  assert.equal(select(manual).eax,1);
+  await save(manual,data(3));
+  assert.deepEqual((await restoreSaves(db,context)).saves.read(manual),data(3));
+});
+
+test('failed manual overwrite retains the selected file and its backup for retry',async()=>{
+  const db=storage(),state=await restoreSaves(db,context);
+  const bak=saveDir+'\\autosave.bak';
+  await write(state,data(1));
+  state.saves.rotate(path,bak);
+  await write(state,data(2));
+  const {select,save}=overwriteMenu(state);
+  for (const [name,code] of [['QuotaExceededError',112],['SaveConflict',32]]) {
+    assert.equal(select().eax,1);
+    db.failure=Object.assign(Error(name),{name});
+    await save(manual,data(3),code);
+    assert.deepEqual(state.saves.read(path),data(2));
+    assert.deepEqual(state.saves.read(bak),data(1));
+    assert.equal(state.saves.stat(manual),undefined);
+    assert.deepEqual((await restoreSaves(db,context)).saves.read(path),data(2));
+  }
+  db.failure=null;
+  assert.equal(select().eax,1);
+  await save(manual,data(3));
+  assert.equal(state.saves.stat(bak),undefined);
+  assert.deepEqual(state.saves.stats(),{used:data(3).length,files:1,writers:0});
+});
+
+test('abandoned menu overwrites cannot claim the next manual save',async()=>{
+  const db=storage(),state=await restoreSaves(db,context);
+  await write(state,data(1));
+  const {select,open,close,save}=overwriteMenu(state);
+  assert.equal(select().eax,1);
+  const h=open(manual,2).eax;
+  assert.equal(close(h).eax,1);
+  state.saves.endFrame();
+  assert.equal(state.saves.stat(manual),undefined);
+  await save(manual,data(2));
+  assert.deepEqual(state.saves.read(path),data(1));
+  assert.deepEqual(state.saves.read(manual),data(2));
+  assert.equal(select().eax,1);
+  assert.equal(open(manual,2).error,32);
+  state.saves.endFrame();
+  assert.deepEqual(state.saves.read(path),data(1));
+  const fresh=await restoreSaves(db,context);
+  assert.deepEqual(fresh.saves.read(path),data(1));
+  assert.deepEqual(fresh.saves.read(manual),data(2));
 });

@@ -78,7 +78,12 @@ export function readFiles(guest,profile={},process,sync) {
         return {pending:'outside save rotation'};
       const names=[source,target].filter(Boolean).map(p=>saveLeaf(p).toLowerCase());
       for (const file of handles.values()) if (file.save && names.includes(file.leaf)) return {eax:0,error:32};
-      const error=target?profile.saves.rotate(source,target):profile.saves.removeBackup(source);
+      // TES4's overwrite path calls 0x453fa0 from 0x45c215. The other
+      // callers are explicit menu deletions, not replacement requests.
+      const overwrite=!target && names[0].endsWith('.ess') && frame &&
+        frame.start+24<=guest.length && get(frame.start)===0x453fcc && get(frame.start+20)===0x45c21a;
+      const error=overwrite?profile.saves.beginOverwrite(source,thread):
+        target?profile.saves.rotate(source,target):profile.saves.removeBackup(source);
       if (error===undefined) return {pending:'unsupported save rotation'};
       return error?{eax:0,error}:{eax:1};
     }
@@ -101,7 +106,7 @@ export function readFiles(guest,profile={},process,sync) {
         const prior=profile.saves.stat(path);
         if (e===3 && !prior) return {eax:invalid,error:2};
         if (next>=limit) return {eax:invalid,error:8};
-        const writer=writable?profile.saves.create(path):null;
+        const writer=writable?profile.saves.create(path,thread):null;
         if (writable && !writer) return {eax:invalid,error:32};
         const previous=e!==2 && prior?profile.saves.reader(path):null;
         if (writer && previous && !writer.write(0,previous(0,prior.bytes))) {

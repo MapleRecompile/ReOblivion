@@ -55,6 +55,8 @@ const prisonSlots=[
   ...listSlots
 ];
 const slots=[table+0x160,table+0x164];
+const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']);
+
 // Observed opaque, lighting and depth passes in the opening cell.
 // Leave screen-space effects, the menu itself and unknown shaders alone.
 const rigid=new Set([96,98,100,146,172,198,202,232,234,248,260,261,264,269,291,293,399]);
@@ -397,7 +399,13 @@ export function characterDraws(w,rt,target) {
   // regenerated at the same guest address.
   const receive=rt.receiveInput;
   rt.receiveInput=event=>{
-    if (owner && event.type!=='mousemove') invalidate();
+    // DirectInput ignores auto-repeat. Relearning on every repeat can
+    // otherwise keep all meshes permanently below their three-frame
+    // warm-up. Walking changes the camera and poses, checked per draw.
+    const repeat=event.type==='keydown' && event.repeat;
+    const moving=owner===prison && (event.type==='keydown' || event.type==='keyup') &&
+      movementKeys.has(event.code);
+    if (owner && event.type!=='mousemove' && !repeat && !moving) invalidate();
     return receive(event);
   };
   function temporary(cpu) {

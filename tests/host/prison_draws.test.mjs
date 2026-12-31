@@ -124,6 +124,29 @@ test('shadow projection, clipping, pixel constants and shadow map advance togeth
   assert.equal(draw(b,374,[light]),false);
 });
 
+test('walking and auto-repeat keep warm meshes while material changes and edits invalidate them',()=>{
+  const {scene,draw,write,packet,rt}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=64;
+  function frame() {
+    scene.present();draw(a,260);
+    return draw(c,260);
+  }
+  for (let i=0;i<3;i++) assert.equal(frame(),false);
+  for (const code of ['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']) {
+    for (const event of [{type:'keydown',code},{type:'keydown',code,repeat:true},{type:'keyup',code}]) {
+      rt.receiveInput(event);
+      assert.equal(frame(),true);
+    }
+  }
+  rt.receiveInput({type:'keydown',code:'KeyF',repeat:true});
+  assert.equal(frame(),true);
+  write(c+0x210,0x26000);
+  assert.equal(frame(),false);
+  for (let i=0;i<3;i++) frame();
+  rt.receiveInput({type:'mousedown',button:0});
+  assert.equal(frame(),false);
+});
+
 test('only one-draw packets with live transforms survive an edit or reorder',()=>{
   const {scene,draw,write,packet,rt}=fixture();
   packet.vs.result.reflection.floatRegionBytes=64;
@@ -138,7 +161,7 @@ test('only one-draw packets with live transforms survive an edit or reorder',()=
   write(c+0x14c,9);
   assert.equal(draw(c,260),false);
   write(c+0x14c,0);
-  rt.receiveInput({type:'keydown',code:'KeyW'});
+  rt.receiveInput({type:'keydown',code:'KeyF'});
   scene.present();draw(a,260);
   assert.equal(draw(c,260),false);
 });

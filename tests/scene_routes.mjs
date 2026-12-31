@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {guarded,measure} from '../tools/perf/arena_entries.mjs';
 import {probe} from '../tools/perf/spike_entries.mjs';
 import {load} from '../tools/perf/trial_wasm.mjs';
+import {scanVoice} from '../web/host/prison_voice.mjs';
 
 const dir=process.argv[2]??'build/release';
 const {w:a}=await load(dir),{w:b}=await load(dir);
@@ -110,3 +111,29 @@ for (let n=0;n<=32;n++) {
   assert.deepEqual(readBits(b,b.run_scene,n),expected);
   if (n===32) assert.equal(expected.bytes[132],3);
 }
+
+// Stop at every early budget boundary, including exits between the two
+// byte comparisons. Compare the complete CPU at the guest's loop exit.
+function voiceSize(w,run,cut,fast) {
+  const reader=0x9000000,source=reader+32,sp=reader+512;
+  w.enter(0x69a777);
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const r=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+  const guest=new Uint8Array(cpu.buffer,w.guest(),reader+1024);
+  const bytes=guest.subarray(reader);
+  const words=new Uint32Array(cpu.buffer,bytes.byteOffset,256);
+  bytes.fill(0);
+  r.set([0,source,251,0,sp,0,63,reader]);
+  words.set([0,0,source,64]);
+  words.set([0,reader,0x69b4c3,1],128);
+  for (const i of [0,4,7,10,19,25,62]) bytes.set([255,251],32+i);
+  bytes[38]=255;
+  if (cut) assert.equal(run(cut),0);
+  if (fast) scanVoice(r,guest);
+  for (let i=0;i<160 && w.pc()!==0x69a78e;i++) assert.equal(run(1),0);
+  assert.equal(w.pc(),0x69a78e);
+  assert.equal(words[0],7);
+  return {cpu,bytes,last:w.last()};
+}
+for (let cut=0;cut<=96;cut++)
+  assert.deepEqual(voiceSize(b,b.run_scene,cut,true),voiceSize(a,a.run,cut,false));

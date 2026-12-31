@@ -43,9 +43,10 @@ export async function restoreSaves(storage,context) {
     }
     current.set(key,record);
   }
-  async function commit({leaf,bytes,modifiedMs,backupLeaf}) {
-    const key=leaf.toLowerCase(),old=current.get(key);
-    if (recovered.has(key)) throw Error('recovery requires explicit repair');
+  async function commit({leaf,bytes,modifiedMs,backupLeaf,replaceKey}) {
+    const key=leaf.toLowerCase(),source=replaceKey??key,old=current.get(source);
+    if (replaceKey && (!old || (source!==key && current.has(key)))) throw Error('invalid overwrite');
+    if (recovered.has(source)) throw Error('recovery requires explicit repair');
     const revision=(old?.revision??0)+1;
     if (!Number.isSafeInteger(revision) || !Number.isSafeInteger(modifiedMs) ||
         !signature.every((value,i)=>bytes[i]===value)) throw Error('invalid save candidate');
@@ -55,7 +56,14 @@ export async function restoreSaves(storage,context) {
       latest.backupLeaf=backupLeaf;
     }
     latest.checksum=await checksum(latest);
-    await storage.replace({key,revision,latest,previous:old});
+    let previous=old;
+    if (source!==key) {
+      // Recovery and export verify both generations against the slot key.
+      previous={...old,leaf,backupLeaf:undefined};
+      previous.checksum=await checksum(previous);
+    }
+    await storage.replace({key,revision,latest,previous},undefined,source!==key?old:undefined);
+    if (source!==key) current.delete(source);
     current.set(key,latest);
   }
   const saves=saveVolume({initial,commit});
@@ -102,11 +110,12 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB,onS
     request.onsuccess=()=>resolve(request.result);
   });
   db.onversionchange=()=>db.close();
-  function transaction(row,expected,readKey) {
+  function transaction(row,expected,from,readKey) {
     return new Promise((resolve,reject)=>{
       const tx=row?db.transaction('slots','readwrite',{durability:'strict'}):db.transaction('slots');
       const slots=tx.objectStore('slots');
-      const request=row?slots.get(row.key):readKey?slots.get(readKey):slots.getAll();
+      const source=from?.leaf.toLowerCase()??row?.key;
+      const request=row?slots.get(source):readKey?slots.get(readKey):slots.getAll();
       let failure;
       tx.onabort=()=>reject(failure??tx.error??Error('save transaction aborted'));
       tx.oncomplete=()=>{
@@ -118,19 +127,28 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB,onS
         const stale=expected?
           old?.revision!==expected.revision || old.latest?.checksum!==expected.latest.checksum ||
             old.previous?.checksum!==expected.previous?.checksum :
-          (old===undefined?0:old.revision)!==row.revision-1 || old?.latest?.checksum!==row.previous?.checksum;
+          (old===undefined?0:old.revision)!==row.revision-1 || old?.latest?.checksum!==(from??row.previous)?.checksum;
         if (stale) {
           failure=Object.assign(Error('stale save generation'),{name:'SaveConflict'});
           tx.abort();
           return;
         }
-        if (row.latest) slots.put(row);
+        if (from) {
+          // add (not put) aborts the whole transaction on a collision,
+          // including a destination created by another tab.
+          const added=slots.add(row);
+          added.onerror=()=>{
+            if (added.error?.name==='ConstraintError')
+              failure=Object.assign(Error('occupied save slot'),{name:'SaveConflict'});
+          };
+          slots.delete(source);
+        } else if (row.latest) slots.put(row);
         else slots.delete(row.key);
       };
     });
   }
   try {
-    const state=await restoreSaves({load:()=>transaction(),get:key=>transaction(null,null,key),replace:transaction},context);
+    const state=await restoreSaves({load:()=>transaction(),get:key=>transaction(null,null,null,key),replace:transaction},context);
     return {...state,close:()=>db.close()};
   } catch (error) {db.close();throw error;}
 }

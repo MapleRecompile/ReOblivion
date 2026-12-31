@@ -11,9 +11,10 @@ export async function check() {
   const open=()=>openSaveStore('test','test-install:plugins-v1');
   const a=await open(),b=await open();
   function expect(ok,label) {if (!ok) throw Error(label);}
-  async function write(profile) {
+  async function write(profile,destination=path) {
+    guest.set(encode(destination+'\0'),p);
     const {call}=readFiles(guest,profile);
-    const h=call('CreateFileA',[p,0x40000000,3,0,2,128,0]).eax;
+    const h=call('CreateFileA',[p,0x40000000,3,0,2,128,0],1).eax;
     guest.set(sample,buf);
     expect(call('WriteFile',[h,buf,sample.length,count,0]).eax,'write');
     const first=call('CloseHandle',[h],1);
@@ -37,6 +38,25 @@ export async function check() {
     expect(call('CloseHandle',[h]).eax,'close reader');
     expect((await write(a)).eax===1 && a.revisions()[0]===2,'replacement');
     expect((await write(b)).error===32,'stale replacement');
+    // Both tabs see generation 2. A later insert occupies the proposed
+    // destination without changing the source generation.
+    const other=await open();
+    const occupied=saveDir+'\\Save 1 - Occupied.ess',free=saveDir+'\\Save 2 - Free.ess';
+    try {
+      expect((await write(a,occupied)).eax===1,'reserve destination');
+      expect(other.saves.beginOverwrite(path,1)===0,'begin collision');
+      expect((await write(other,occupied)).error===32,'destination collision');
+      expect(other.saves.stat(path) && !other.saves.stat(occupied),'collision rollback');
+      expect(other.saves.beginOverwrite(path,1)===0,'retry overwrite');
+      expect((await write(other,free)).eax===1,'rename after collision');
+      expect((await write(a)).error===32,'stale source after rename');
+      const fresh=await open();
+      try {
+        expect(!fresh.saves.stat(path) && fresh.saves.stat(occupied) &&
+          fresh.saves.stat(free) && fresh.saves.list().length===2,'durable rename');
+        expect(fresh.revisions().includes(3),'rename generation');
+      } finally {fresh.close();}
+    } finally {other.close();}
     return 'restored';
   } finally { a.close();b.close(); }
 }

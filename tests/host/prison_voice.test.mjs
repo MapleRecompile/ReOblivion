@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {guardVoices,prisonVoice} from '../../web/host/prison_voice.mjs';
+import {guardVoices,prisonVoice,scanVoice,warmPrisonAssets} from '../../web/host/prison_voice.mjs';
 
 const sp=0x11000,id=0x12000,base=0x13000,reader=0x16000,decoder=0x17000,source=0x1c000;
 const bytes=3*2304;
@@ -124,4 +124,95 @@ test('first-line read-ahead is optional and a failed read leaves normal decoding
   assert.deepEqual(reads,[[archive,204829733,7371]]);
   assert.equal(await run(cache),true);
   assert.equal(packets.length,2);
+});
+
+test('long opening taunt preserves the silent tail and primes the next line in Voices1',async()=>{
+  const {cpu,guest:small,codecs,packets}=fixture();
+  const count=572,capacity=count*2304,output=0x50000;
+  const guest=new Uint8Array(output+capacity+4),words=new Uint32Array(guest.buffer);
+  guest.set(small);
+  const name='data\\sound\\voice\\oblivion.esm\\high elf\\m\\charactergen_chargentaunt2_0003334e_1.mp3';
+  guest.set(Buffer.from(name+'\0'),sp+92);
+  words[(sp+20)/4]=output;
+  words[(sp+32)/4]=capacity;
+  words[reader/4]=count;
+  words[reader/4+3]=536*208;
+  guest.fill(0,source,source+536*208);
+  for (let i=0;i<536;i++) guest.set([255,251,80,196],source+i*208);
+  guest[output-1]=guest[output+capacity]=42;
+  const calls=[];
+  assert.equal(await prisonVoice(cpu,guest,{sp,id,base:output,bytes:capacity},codecs,
+    {lookup(){},warm:path=>calls.push(path)}),true);
+  assert.deepEqual(calls,[name]);
+  assert.equal(packets.length,536);
+  assert.equal(cpu[3],output+536*2304);
+  assert.ok(guest.subarray(cpu[3],output+capacity).every(x=>!x));
+  assert.deepEqual([guest[output-1],guest[output+capacity]],[42,42]);
+
+  const path='Data/Oblivion - Voices1.bsa',reads=[];
+  const cache=guardVoices({files:[{path,bytes:787373673}],async readAt(...args){
+    reads.push(args);return small.slice(source,source+417);
+  }},codecs);
+  await cache.warm('arrival');
+  await cache.warm('taunt');
+  await cache.warm('taunt');
+  await cache.warm(name);
+  assert.deepEqual(reads,[[path,360548665,16712],[path,362516454,112014],
+    [path,360565377,12691],[path,362628468,87772]]);
+});
+
+test('footstep prefetch is bounded to the original stone sounds and tolerates failed reads',async()=>{
+  const path='Data/Oblivion - Sounds.bsa',reads=[];
+  const source={files:[{path,bytes:1}],async readAt(...args){reads.push(args);}};
+  await warmPrisonAssets(source);
+  assert.equal(reads.length,0);
+  source.files[0].bytes=330432865;
+  await warmPrisonAssets(source);
+  let start=86854517;
+  for (const [file,at,size] of reads) {
+    assert.equal(file,path);
+    assert.equal(at,start);
+    assert.ok(size>0 && size<=131072);
+    start+=size;
+  }
+  assert.equal(start,87487165);
+  await warmPrisonAssets({...source,async readAt(){throw Error('offline');}});
+});
+
+test('voice size scan counts raw matches exactly once across both budget exits',()=>{
+  for (const pc of [0x69a777,0x69a785]) {
+    const {guest}=fixture(),words=new Uint32Array(guest.buffer);
+    const cpu=Uint32Array.of(2,source,0xabfb,0,sp,decoder,416,reader,pc);
+    words.set([reader,0x69b4c3,1],sp/4+1);
+    guest.set([255,251,255,251,255,255,251],source);
+    guest.set([255,251],source+415);
+    words[reader/4]=pc===0x69a777?1:2;
+    const original=guest.slice();
+    assert.equal(scanVoice(cpu,guest),true);
+    assert.deepEqual(cpu,Uint32Array.of(415,source,0xabfb,0,sp,decoder,416,reader,0x69a777));
+    // The last pair is still for the guest to process.
+    original[reader]=4;
+    assert.deepEqual(guest,original);
+    assert.equal(scanVoice(cpu,guest),false);
+  }
+});
+
+test('voice scan rejects unrelated callers and mismatched or aliased buffers',()=>{
+  const {guest}=fixture(),words=new Uint32Array(guest.buffer);
+  for (const [buffer,length,caller] of [[source,417,1],[reader,417,0x69b4c3],
+    [source,400,0x69b4c3],[guest.length-1,417,0x69b4c3]]) {
+    const cpu=Uint32Array.of(20,buffer,251,0,sp,decoder,416,reader,0x69a777);
+    words.set([reader,caller,1],sp/4+1);
+    words.set([buffer,length],reader/4+2);
+    const original=guest.slice(),registers=cpu.slice();
+    assert.equal(scanVoice(cpu,guest),false);
+    assert.deepEqual(guest,original);
+    assert.deepEqual(cpu,registers);
+  }
+});
+
+test('opening animation can warm independently of the sound archive',async()=>{
+  const path='Data/Oblivion - Meshes.bsa',reads=[];
+  await warmPrisonAssets({files:[{path,bytes:691562829}],async readAt(...args){reads.push(args);}});
+  assert.deepEqual(reads,[[path,412497489,7087]]);
 });

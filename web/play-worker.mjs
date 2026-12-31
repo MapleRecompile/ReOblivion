@@ -1,6 +1,6 @@
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
-import {guardVoices,prisonVoice} from './host/prison_voice.mjs';
+import {guardVoices,prisonVoice,scanVoice,warmPrisonAssets} from './host/prison_voice.mjs';
 import {sceneDriver} from './host/scene_driver.mjs';
 import {characterDraws} from './host/character_draws.mjs';
 import {menuSettings,legacyMenu} from './host/menu_settings.mjs';
@@ -140,7 +140,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
 async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume,musicTimer},panel={}) {
   const target=display(device,canvas,{batch:true,fixedBatch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
-  let voiceLock,voiceCache;
+  let voiceLock,voiceCache,prisonAssets;
   const voiceCPU=profile.baseGame?new Uint32Array(w.memory.buffer,w.regs(),9):null;
   const soundProfile={onVoiceLock:voiceCPU?lock=>{voiceLock=lock;}:undefined,
     lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
@@ -181,6 +181,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
     if (polls) i+=polls.count-1;
+    if (openingCell && stop.reason==='budget' && (stop.pc===0x69a777 || stop.pc===0x69a785)
+        && voiceCPU[8]===stop.pc) scanVoice(voiceCPU,rt.guest);
     if (voiceLock) {
       const lock=voiceLock;
       voiceLock=undefined;
@@ -211,12 +213,15 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
     }
     if (swapped) {
+      rt.saves?.endFrame();
       // Present has drained the encoder and counted the final poll.
       // Switch both policies only between frames and restore the
       // launch configuration when leaving the opening cell.
       if (scene && openingCell!==scene.active()) {
         openingCell=scene.active();
         voiceCache=openingCell && profile.cachedReads?guardVoices(source):undefined;
+        if (openingCell && profile.cachedReads) prisonAssets??=warmPrisonAssets(source);
+        void voiceCache?.warm('taunt');
         // A restored game can start mid-conversation without a prior line.
         if (panel.selection) void voiceCache?.warm('arrival');
         if (mergePasses!==true) target.setMergePasses(openingCell);
