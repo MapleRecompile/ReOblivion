@@ -8,7 +8,7 @@ function transform(m,i,v,j,out,k) {
   out[k+1]=round(s*round(m[i+5]*z+m[i+3]*x+m[i+4]*y))+m[i+10];
   out[k+2]=round(s*round(m[i+8]*z+m[i+6]*x+m[i+7]*y))+m[i+11];
 }
-export function compose(a,i,b,j,out,k) {
+function rotate(a,i,b,j,out,k) {
   for (let n=0;n<3;n++) {
     const x=b[j+n],y=b[j+3+n],z=b[j+6+n];
     const u=a[i]*x,v=a[i+1]*y,w=a[i+2]*z;
@@ -16,6 +16,9 @@ export function compose(a,i,b,j,out,k) {
     out[k+n+3]=a[i+5]*z+a[i+4]*y+a[i+3]*x;
     out[k+n+6]=a[i+8]*z+a[i+6]*x+a[i+7]*y;
   }
+}
+export function compose(a,i,b,j,out,k) {
+  rotate(a,i,b,j,out,k);
   transform(a,i,b,j+9,out,k+9);
   out[k+12]=a[i+12]*b[j+12];
 }
@@ -91,10 +94,10 @@ export function prisonBounds({mem,get,valid}) {
   // The ordinary node and both geometry classes use 0x706ab0.
   // The controller has already run. Only skip the collision callback
   // when its actual entry point and flags prove it returns immediately.
-  function idle(ptr) {
+  function idle(ptr,base=false) {
     if (!ptr) return true;
     if (!valid(ptr,16) || !valid(get(ptr),84)) return false;
-    const method=get(get(ptr)+80);
+    const method=base?0x710940:get(get(ptr)+80);
     if (method!==0x710940 && method!==0x718f90) return false;
     const flags=get(ptr+12),mode=get(0xb4878c);
     if (mode===3 || !(flags&65) || (mode===2 && (flags&64))) return true;
@@ -130,6 +133,39 @@ export function prisonBounds({mem,get,valid}) {
       if (!valid(parent,0x180) || parent===obj) return false;
       compose(f,parent/4+83,f,local,f,local+13);
     } else mem.copyWithin(local+13,local,local+13);
+    return true;
+  }
+  // 0x706ab0 can finish the parent transform even when the collision
+  // object needs a real callback. Reconstruct the temporary matrix and
+  // enter the original virtual call with its receiver and return frame.
+  let callbacks=0,rotations=0;
+  function collision(cpu) {
+    const sp=cpu[4],obj=cpu[1];
+    if (!valid(obj,0x194) || get(obj)!==0xa3af90 || cpu[7]!==obj ||
+        !valid(sp-52,56) || (get(sp)!==0x7008e0 && get(sp)!==0x7009b5)) return false;
+    const ptr=get(obj+0x190),parent=get(obj+0x104);
+    if (!valid(ptr,16) || !valid(get(ptr),84) || !valid(parent,0x180) || parent===obj) return false;
+    const method=get(get(ptr)+80);
+    if (method!==0x710580 && method!==0x718f90 && method!==0x710940) return false;
+    const world=obj/4+83;
+    compose(f,parent/4+83,f,obj/4+70,f,world);
+    // 0x710580 appends one extra rotation after 0x710940. Only
+    // inline it when the latter is idle and the owner matches.
+    if (method===0x710580 && valid(ptr,76) && get(ptr+8)===obj &&
+        (!get(ptr+16) || idle(ptr,true))) {
+      rotate(f,world,f,ptr/4+10,model,0);
+      for (let j=0;j<9;j++) f[world+j]=model[j];
+      cpu[8]=get(sp);
+      cpu[4]=sp+4;
+      rotations++;
+    } else {
+      mem.copyWithin(sp/4-13,world,world+13);
+      cpu[0]=cpu[4]=sp-52;
+      cpu[1]=ptr;
+      cpu[2]=mem[world+9];
+      cpu[8]=0x706afd;
+      callbacks++;
+    }
     return true;
   }
   // After the root's controller and transform, 0x7008e0 recursively
@@ -202,5 +238,5 @@ export function prisonBounds({mem,get,valid}) {
     folded++;
     return true;
   }
-  return {shape,world,children,fold,folded:()=>folded};
+  return {shape,world,collision,children,fold,folded:()=>folded,callbacks:()=>callbacks,rotations:()=>rotations};
 }

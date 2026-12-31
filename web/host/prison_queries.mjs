@@ -245,6 +245,36 @@ export function prisonQueries({mem,get,valid}) {
     temporaries++;
     return true;
   }
+  // 0x8675d8 computes attenuation for a point light. The common
+  // zero branch takes three short-lived references. The first comparison
+  // uses the unrounded sum of squares and the second reloads the spill.
+  let outside=0;
+  function dark(cpu,sp,frame,owner,node) {
+    if (get(sp+8)!==owner || cpu[5]!==0xc001a0 || (cpu[3]&7) ||
+        !valid(frame,0x110) || get(frame+0xf8)!==0xffffffff ||
+        get(frame+0x10)>=40 || !valid(node,0x2a0) || get(node)!==0x9fef54 ||
+        get(node+4)>=0x7ffffffe || get(0x9eb4e0)!==0x3f800000 || get(0xa60f94)) return false;
+    const base=frame/4,k=node/4;
+    const x=round(f[k+92]-f[base+65]),y=round(f[k+93]-f[base+66]),z=round(f[k+94]-f[base+67]);
+    const sum=x*x+y*y+z*z,d2=round(sum),r=f[k+167],radius=f[base+18];
+    if (!(r>0) || !Number.isFinite(d2+radius+r) ||
+        !((Math.sqrt(sum)-radius)/r>1 && (Math.sqrt(d2)-radius)/r>1)) return false;
+    f[base+14]=x;
+    f[base+6]=d2;
+    mem[base+5]=0;
+    mem[base+23]=cpu[3];
+    mem[base+30]=mem[base+42]=node;
+    cpu[0]=get(node+4);
+    cpu[1]=0;
+    cpu[2]=frame+0x78;
+    cpu[6]=node;
+    cpu[7]=get(frame+0x44);
+    cpu[4]=frame;
+    cpu[8]=0x867836;
+    outside++;
+    temporaries+=3;
+    return true;
+  }
   // 0x405060 / 0x405670 return a temporary smart pointer. Only
   // consume a pair if the caller releases it without any callback.
   // These sites have already stored the pointer in a caller local.
@@ -261,8 +291,34 @@ export function prisonQueries({mem,get,valid}) {
     if (!valid(value,8) || value+4!==get(sp+4) || get(out)!==value ||
         !get(value+4) || get(value+4)>=0x7fffffff) return false;
     if (ret===0x405084) {
-      if (owner!==cpu[5]) return false;
-      if (site===0x85cbb1 && out===frame+40) {
+      if (site===0x86a8b1 && out===frame+16 && get(sp+8)===owner && !cpu[3] &&
+          valid(frame,56) && get(frame+40)===0x98edf8 && get(frame+52)===owner && valid(value,28)) {
+        // 0x86a870 reads the same property again for its shader.
+        mem[frame/4+13]=value;
+        cpu[3]=get(value+24);
+        cpu[6]=owner;
+        cpu[7]=value;
+        cpu[8]=0x86a92d;
+        temporaries++;
+      } else if (site===0x85d3e3 && out===frame+48 && valid(cpu[5],4) && get(cpu[5])===owner) {
+        cpu[1]=out;
+        cpu[6]=get(sp+8);
+        cpu[7]=value;
+        cpu[8]=0x85d3ee;
+      } else if (site===0x900b97 && owner===cpu[5] && out===frame+124 &&
+                 valid(frame,148) && valid(value,12) && get(value+4)<0x7ffffffe) {
+        // Two outstanding copies until 0x900bf4 and 0x900c24.
+        mem[frame/4+32]=value;
+        mem[frame/4+36]=0xffffffff;
+        cpu[3]=0;
+        cpu[2]=value+4;
+        cpu[5]=value;
+        cpu[6]=get(sp+8);
+        cpu[7]=mem[frame/4+25]=get(value+8);
+        cpu[8]=0x900c3b;
+        temporaries++;
+      } else if (owner!==cpu[5]) return false;
+      else if (site===0x85cbb1 && out===frame+40) {
         cpu[6]=cpu[7]=value;
         cpu[8]=0x85cbd7;
       } else if (site===0x87c4f9 && out===frame+24) {
@@ -270,7 +326,19 @@ export function prisonQueries({mem,get,valid}) {
         cpu[3]=cpu[7]=mem[frame/4+4]=value;
         cpu[8]=0x87c523;
       } else return false;
-      cpu[1]=0;
+      if (site!==0x85d3e3) cpu[1]=0;
+    } else if (site===0x8675e7 && out===frame+172) {
+      return dark(cpu,sp,frame,owner,value);
+    } else if (site===0x8ff436 && out===frame+16 && get(sp+8)===owner &&
+               get(frame+24)===0x994037 && valid(value,0x29c)) {
+      const k=value/4+164,base=0xb483f0/4;
+      if (!Number.isFinite(f[k]+f[k+1]+f[k+2]+f[base]+f[base+1]+f[base+2])) return false;
+      const same=f[k]===f[base] && f[k+1]===f[base+1] && f[k+2]===f[base+2];
+      cpu[1]=cpu[7]=value;
+      cpu[2]=value+4;
+      cpu[3]=(cpu[3]&0xffffff00)|Number(same);
+      cpu[6]=owner;
+      cpu[8]=0x8ff49f;
     } else if (site===0x864ae0 && out===frame+36) {
       return testLight(cpu,frame,owner,value);
     } else if (site===0x87f93f && owner===cpu[7] && out===frame+16) {
@@ -431,12 +499,22 @@ export function prisonQueries({mem,get,valid}) {
       if (first && second) return property;
     }
   }
-  // 0x65e310 scans the low-process actor list. For actors whose last
-  // update is less than an hour old, the common branch only reads the
-  // clock and two virtual properties. Stop before any actor that might
-  // need an update, a callback, or a list change. Leave the last matching
-  // iteration to the guest to reproduce its stack stores and FP flags.
-  let skipped=0;
+  // 0x6301a0 stamps a low-process actor with the current game
+  // time and packed calendar date. Accept only integral, in-range
+  // dates so the three conversions at 0x9610c4 are exact.
+  function date() {
+    const year=get(0xad5064),month=get(0xad5068),day=get(0xad506c);
+    if (!valid(year,40) || !valid(month,40) || !valid(day,40)) return 0;
+    const y=f[year/4+9],m=f[month/4+9],d=f[day/4+9];
+    if (!(y>0 && y<65536 && m>=0 && m<12 && d>=1 && d<=31) ||
+        !Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return 0;
+    return (y<<13)|(m<<9)|d;
+  }
+  let skipped=0,stamped=0;
+  // Group consecutive actors on the same branch of 0x65e310.
+  // The time check writes stack locals and comparison flags that
+  // the date stamp leaves untouched. Keep a guest iteration at every
+  // branch change, callback, overdue actor or possible list change.
   function actors(cpu,marker) {
     const sp=cpu[4],clock=get(0xad5070);
     if (!valid(sp,40) || get(sp)!==0x65e3b3 || cpu[1]!==cpu[6] || get(cpu[6])!==cpu[0] ||
@@ -445,27 +523,88 @@ export function prisonQueries({mem,get,valid}) {
         f[0x9eb4e0/4]!==1 || f[0xa60f94/4]!==0) return;
     const now=f[clock/4+9];
     if (!(now>=0 && now<24)) return;
-    let obj=cpu[6],link=cpu[7];
+    let obj=cpu[6],link=cpu[7],pending=0,today;
     for (let i=0;i<128;i++) {
       const table=get(obj);
       if (!valid(obj,92) || (table!==0xa2c51c && table!==0xa2d9ac) || (get(obj+8)&0x200820) ||
           get(table+0x1f0)!==marker || get(table+0x170)!==0x7ff0e0 || get(table+0x190)!==0x775f20) break;
       const base=get(obj+28),process=get(obj+88);
-      if (!valid(base,44) || (get(base+40)&512) || !valid(process,24) ||
-          get(process)!==0xa2e98c) break;
-      const then=f[process/4+5];
-      if (!(then>=0 && then<=now && now-then<1)) break;
+      if (!valid(base,44) || !valid(process,28) || get(process)!==0xa2e98c) break;
+      const stamp=get(base+40)&512;
+      if (i && !!stamp!==!!pending) break;
+      if (stamp) {
+        if (get(0xa2e9ac)!==0x6301a0 || !(today??=date())) break;
+      } else {
+        const then=f[process/4+5];
+        if (!(then>=0 && then<=now && now-then<1)) break;
+      }
       if (i) {
+        // Commit only the preceding iteration. The last one always
+        // runs through the guest, including its timestamp if due.
+        if (pending) {
+          f[pending/4+5]=now;
+          mem[pending/4+6]=today;
+          stamped++;
+        }
         cpu[0]=table;
         cpu[1]=cpu[6]=obj;
         cpu[2]=get(obj+8)>>>11;
         cpu[7]=link;
         skipped++;
       }
+      pending=stamp?process:0;
       if (!valid(link,8)) break;
       obj=get(link);
       link=get(link+4);
     }
   }
-  return {light,support,cull,material,actors,temporary,moved:()=>moved,temporaries:()=>temporaries,inserted:()=>inserted,skipped:()=>skipped};
+  // The two cell walks call IsActor on every reference. For a plain
+  // TESObjectREFR, prove that the following check has no side effects.
+  // Leave the last such call in the guest to set the result and flags.
+  let scanned=0;
+  function references(cpu,marker) {
+    const sp=cpu[4],vt=0xa02bfc;
+    if (!valid(sp,4) || cpu[1]!==cpu[6] || get(vt+0x190)!==marker ||
+        get(vt+0x154)!==0x41fca0) return;
+    const update=get(sp)===0x4c5533;
+    if (update ? cpu[0]!==vt || get(vt+0x160)!==0x4d8220 || get(vt+0x164)!==0x4ce760
+               : get(sp)!==0x4c3832 || (cpu[3]&255) || cpu[2]!==vt || get(vt+0x170)!==0x7ff0e0) return;
+    let obj=cpu[6],link=cpu[7];
+    for (let i=0;i<128;i++) {
+      if (!valid(obj,88) || get(obj)!==vt || (get(obj+8)&0x820)) break;
+      const base=get(obj+28),root=get(obj+60);
+      if (!valid(base,8)) break;
+      const type=get(base+4)&255,extra=get(obj+76)>>>16;
+      if (type===0x23 || type===0x24) break;
+      if (update) {
+        // 0x4d8220 can invoke a controller on the first child,
+        // or animate an actor or a reference with extra data 0x15.
+        const kind=get(obj+4)&255;
+        if (type===0x1a || kind===0x32 || kind===0x33 || (extra&32)) break;
+        if (root) {
+          if (!valid(root,0x20c)) break;
+          if (get(root+0x208)>>>16) {
+            const list=get(root+0x204);
+            if (!valid(list,4)) break;
+            const first=get(list);
+            if (first && (!valid(first,16) || get(first+12))) break;
+          }
+        }
+      } else {
+        // 0x4cd960 tests base type and extra data 0x12.
+        if (!root || type===0x17 || (extra&4)) break;
+      }
+      if (i) {
+        cpu[0]=update?vt:root;
+        cpu[1]=cpu[6]=obj;
+        cpu[7]=link;
+        scanned++;
+      }
+      if (!valid(link,8)) break;
+      obj=get(link);
+      link=get(link+4);
+    }
+  }
+  return {light,support,cull,material,actors,references,scanned:()=>scanned,temporary,stamped:()=>stamped,outside:()=>outside,
+    moved:()=>moved,temporaries:()=>temporaries,inserted:()=>inserted,skipped:()=>skipped};
 }

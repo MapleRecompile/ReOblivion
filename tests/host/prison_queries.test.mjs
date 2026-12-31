@@ -168,7 +168,7 @@ test('material lookup needs both base classes and a live property before skippin
 });
 
 test('actor scans stop before callbacks, overdue updates, invalid links and list mutation',()=>{
-  const {actors,skipped,mem,cpu,put,get,f}=fixture();
+  const {actors,skipped,stamped,mem,cpu,put,get,f}=fixture();
   const first=0x20000,second=0x21000,third=0x22000,clock=0x23000;
   const a=0xa2c51c,b=0xa2d9ac,marker=0x4001a4;
   for (const table of [a,b]) {
@@ -199,6 +199,28 @@ test('actor scans stop before callbacks, overdue updates, invalid links and list
   cpu.set(start);actors(cpu,marker);
   assert.deepEqual([...cpu],[a,third,8,3,sp,5,third,0,0x5d6850]);
   assert.equal(skipped(),4);
+
+  for (const [address,value] of [[0xad5064,433],[0xad5068,7],[0xad506c,27]]) {
+    put(address,address+256);
+    f[(address+292)/4]=value;
+  }
+  put(first+168,512);put(second+168,512);
+  cpu.set(start);
+  actors(cpu,marker);
+  assert.deepEqual([...cpu],start);
+  put(0xa2e9ac,0x6301a0);
+  f[(0xad506c+292)/4]=27.5;
+  actors(cpu,marker);
+  assert.deepEqual([...cpu],start);
+  assert.equal(stamped(),0);
+  f[(0xad506c+292)/4]=27;
+  actors(cpu,marker);
+  assert.equal(stamped(),1);
+  assert.equal(f[(first+276)/4],3);
+  assert.equal(get(first+280),(433<<13)|(7<<9)|27);
+  assert.equal(cpu[6],second);
+  assert.equal(get(second+280),0);
+  assert.equal(f[(second+276)/4],2.5);
 });
 
 test('a visible child enters the real callback with its reduced mask and saved parent frame',()=>{
@@ -296,7 +318,7 @@ test('visible geometry moves before the light cursor unless a callback or incons
 
 function getter(site,offset) {
   const ctx=fixture(),{cpu,mem,put}=ctx,frame=sp+24,out=frame+offset;
-  const property=site===0x85cbb1 || site===0x87c4f9;
+  const property=[0x85cbb1,0x87c4f9,0x86a8b1,0x85d3e3,0x900b97].includes(site);
   cpu.set([node+4,owner,0,0x12345678,sp,owner,out,owner,0xc00190]);
   mem.set([property?0x405084:0x405694,node+4,owner,0,site,out],sp/4);
   put(0x9eb078,0xc00190);put(0x9eb07c,0xc001a0);
@@ -342,5 +364,73 @@ test('the light getter tests the current position and leaves unknown light metho
     put(0x9fef58,0x400184);
     assert.ok(temporary(cpu));
     assert.deepEqual([cpu[8],cpu[3]&255,cpu[6],cpu[7],get(node+4)],[0x864b25,x===1?1:0,owner,node,3]);
+  }
+});
+
+test('renderer queries preserve shader pointers, color comparison and balanced references',()=>{
+  for (const [site,offset,end] of [[0x86a8b1,16,0x86a92d],[0x85d3e3,48,0x85d3ee],
+      [0x900b97,124,0x900c3b],[0x8ff436,16,0x8ff49f]]) {
+    const {temporary,cpu,get,put,frame,f}=getter(site,offset);
+    if (site===0x86a8b1) {
+      cpu[3]=0;put(frame+40,0x98edf8);put(frame+52,owner);put(node+24,obj);
+    } else if (site===0x85d3e3) {
+      cpu[5]=obj;put(obj,owner);
+    } else if (site===0x900b97) put(node+8,parent);
+    else {
+      put(frame+24,0x994037);
+      f[node/4+164]=f[0xb483f0/4]=1;
+    }
+    put(node+4,0);
+    assert.equal(temporary(cpu),false);
+    put(node+4,3);
+    assert.ok(temporary(cpu));
+    assert.deepEqual([get(node+4),cpu[0],cpu[4],cpu[8]],[3,3,frame,end]);
+    if (site===0x86a8b1) assert.deepEqual([cpu[3],get(frame+52)],[obj,node]);
+    if (site===0x85d3e3) assert.equal(cpu[1],frame+48);
+    if (site===0x900b97) assert.deepEqual([cpu[7],get(frame+128),get(frame+144)],[parent,node,0xffffffff]);
+    if (site===0x8ff436) assert.equal(cpu[3],0x12345601);
+  }
+});
+
+test('attenuation keeps tangent lights and rejects nonfinite coordinates before changing locals',()=>{
+  const {temporary,cpu,get,put,frame,f,temporaries}=getter(0x8675e7,172);
+  cpu[3]=0;cpu[5]=0xc001a0;
+  put(node,0x9fef54);put(frame+248,0xffffffff);
+  f[0x9eb4e0/4]=1;f[node/4+167]=3;f[frame/4+18]=1;
+  for (const x of [NaN,Infinity,3,4]) {
+    f[node/4+92]=x;
+    assert.equal(temporary(cpu),false);
+    assert.equal(get(frame+120),0);
+  }
+  f[node/4+92]=5;
+  assert.ok(temporary(cpu));
+  assert.deepEqual([cpu[4],cpu[8],get(node+4),temporaries()],[frame,0x867836,3,3]);
+  assert.deepEqual([get(frame+120),get(frame+168),f[frame/4+6]],[node,node,25]);
+});
+
+test('plain reference scans stop at actor methods, child controllers and relevant extra data',()=>{
+  const vt=0xa02bfc,marker=0x4001b4;
+  for (const update of [true,false]) {
+    const {cpu,put,get,references,scanned}=fixture();
+    put(sp,update?0x4c5533:0x4c3832);
+    put(vt+0x190,marker);put(vt+0x154,0x41fca0);
+    put(vt+0x160,0x4d8220);put(vt+0x164,0x4ce760);put(vt+0x170,0x7ff0e0);
+    for (const p of [obj,node,owner]) {
+      put(p,vt);put(p+28,p+128);put(p+60,p+256);
+    }
+    put(list,node);put(list+4,list+8);put(list+8,owner);
+    const initial=[update?vt:obj+256,obj,update?123:vt,0,sp,0,obj,list,0x6e2710];
+    put(node+256+0x208,1<<16);put(node+256+0x204,parent);put(parent,out);
+    for (const [addr,value] of [[node,0xa2c51c],[node+8,0x20],[node+132,0x23],
+        [node+132,update?0x1a:0x17],[node+76,(update?32:4)<<16],
+        ...(update?[[out+12,1],[node+4,0x32],[vt+0x164,0]]:[[node+60,0],[vt+0x170,0]])]) {
+      const old=get(addr);
+      put(addr,value);cpu.set(initial);references(cpu,marker);put(addr,old);
+      assert.deepEqual([...cpu],initial);
+    }
+    assert.equal(scanned(),0);
+    references(cpu,marker);
+    assert.equal(scanned(),2);
+    assert.deepEqual([...cpu],[update?vt:owner+256,owner,initial[2],0,sp,0,owner,0,0x6e2710]);
   }
 });

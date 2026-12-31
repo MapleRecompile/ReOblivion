@@ -11,7 +11,7 @@ function fixture() {
   const bounds=prisonBounds({mem,get:p=>mem[p>>>2],valid});
   put(obj,0xa3e100);put(obj+0x208,data);put(obj+0x100,0x8e);
   fill(obj+0x14c,[...identity,2,3,4,1]);
-  return {put,fill,update:()=>bounds.shape(obj),flags:()=>mem[obj/4+64],
+  return {put,fill,mem,f,bounds,update:()=>bounds.shape(obj),flags:()=>mem[obj/4+64],
     sphere:()=>Array.from(f.slice(obj/4+66,obj/4+70))};
 }
 
@@ -169,4 +169,28 @@ test('upward propagation reads live child spheres and commits only a complete fo
   put(obj+0x208,0);
   assert.ok(fold(obj));
   assert.deepEqual(sphere(),[5.5,2,3,0]);
+});
+
+test('a collision transform rotates only idle bodies and preserves the active callback frame',()=>{
+  const {put,fill,mem,f,bounds}=fixture();
+  const sp=0x20000,w=obj/4+83,rotation=[0,-1,0,1,0,0,0,0,1];
+  const cpu=new Uint32Array([0,obj,0,0,sp,0,0,obj,0x706ab0]);
+  put(sp,0x7008e0);put(obj,0xa3af90);put(obj+0x104,root);put(obj+0x190,data);
+  put(data,records);put(data+8,obj);
+  fill(root+0x14c,[...identity,10,20,30,2]);
+  fill(obj+0x118,[...identity,1,2,3,3]);
+  fill(data+40,rotation);
+  assert.equal(bounds.collision(cpu),false);
+  assert.deepEqual([...f.slice(w,w+13)],[...identity,2,3,4,1]);
+  put(records+80,0x710580);
+  assert.ok(bounds.collision(cpu));
+  assert.deepEqual([...f.slice(w,w+13)],[...rotation,12,24,36,6]);
+  assert.deepEqual([cpu[4],cpu[8]],[sp+4,0x7008e0]);
+  cpu[4]=sp;
+  put(data+12,65);put(data+16,skin);
+  assert.ok(bounds.collision(cpu));
+  assert.deepEqual([...cpu.slice(0,3)],[sp-52,data,mem[w+9]]);
+  assert.deepEqual([cpu[4],cpu[8]],[sp-52,0x706afd]);
+  assert.deepEqual([...f.slice(sp/4-13,sp/4)],[...identity,12,24,36,6]);
+  assert.deepEqual([bounds.callbacks(),bounds.rotations()],[1,1]);
 });

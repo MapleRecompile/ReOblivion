@@ -203,7 +203,8 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   // with multiple actors. Append verified copies in disjoint ranges.
   // Present submits every reader before the next frame can reuse offset 0.
   const vertexLimit=Math.min(1024*1024,device.limits.maxBufferSize);
-  let retained,staging,used=0,uploaded=0;
+  let retained,staging,stagedWords,used=0,mirrored=0;
+  const dirty=[];
   // Consecutive NOOVERWRITE locks on the same stream are disjoint.
   // Snapshot the guest bytes at Unlock. A wrap, a different buffer or
   // a submission must publish the old range before any new readers.
@@ -230,9 +231,33 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
   // submissions triggered internally by a full uniform arena.
   function uploadVertices() {
     uploadStream();
-    if (uploaded===used) return;
-    device.queue.writeBuffer(retained,uploaded,staging,uploaded,used-uploaded);
-    uploaded=used;
+    for (let i=0;i<dirty.length;i+=2) {
+      const start=dirty[i];
+      device.queue.writeBuffer(retained,start,staging,start,dirty[i+1]-start);
+    }
+    dirty.length=0;
+  }
+  // Only this display writes the retained buffer. Its staging memory
+  // mirrors the same byte offsets across frames, regardless of which
+  // meshes use them. Compare every word before keeping a previous range.
+  function stageVertices(offset,data) {
+    if (!staging) {
+      staging=new Uint8Array(vertexLimit);
+      stagedWords=new Uint32Array(staging.buffer,0,vertexLimit>>>2);
+    }
+    const end=offset+data.length;
+    if (end<=mirrored && !(data.byteOffset&3)) {
+      const src=new Uint32Array(data.buffer,data.byteOffset,data.length/4);
+      const start=offset>>>2;
+      let i=0;
+      while (i<src.length && src[i]===stagedWords[start+i]) i++;
+      if (i===src.length) return;
+    }
+    staging.set(data,offset);
+    if (offset<=mirrored) mirrored=Math.max(mirrored,end);
+    // Bridge short unchanged gaps to avoid a queue call per small mesh.
+    if (dirty.length && offset-dirty[dirty.length-1]<=8192) dirty[dirty.length-1]=end;
+    else dirty.push(offset,end);
   }
   function retainVertices(data) {
     if (!data.length || data.length%4 || used+data.length>vertexLimit) return;
@@ -248,12 +273,14 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     if (!retained) return;
     const offset=used;
     if (batch && programs && mergePasses) {
-      staging??=new Uint8Array(vertexLimit);
-      staging.set(data,offset);
+      stageVertices(offset,data);
     } else {
       uploadVertices();
       device.queue.writeBuffer(retained,offset,data);
-      uploaded+=data.length;
+      // A direct write bypassed staging. Never use a stale mirror
+      // when the next merged encoder starts partway through a frame.
+      if (staging) staging.set(data,offset);
+      else mirrored=0;
     }
     used+=data.length;
     return {buffer:retained,offset};
@@ -262,7 +289,12 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     flush();
     const encoder=device.createCommandEncoder();
     if (current.msaa) resolve(encoder,current.resolved);
-    uploaded=used=0;
+    // A failed draw can leave bytes staged without an encoder.
+    if (dirty.length) {
+      mirrored=0;
+      dirty.length=0;
+    }
+    used=0;
     const screen=context.getCurrentTexture();
     if (correct) gamma.draw(encoder,current,screen);
     else encoder.copyTextureToTexture({texture:current.color},{texture:screen},

@@ -1,3 +1,4 @@
+import {prisonAnimation,neutralMarker} from './prison_animation.mjs';
 import {prisonLists,listSlots,takeMarker,dropMarker} from './prison_lists.mjs';
 import {prisonStates} from './prison_states.mjs';
 import {prisonVertices} from './prison_vertices.mjs';
@@ -18,7 +19,16 @@ const cullMarker=0x400188,stateMarker=0x40018c;
 const sortMarker=0x400190,materialMarker=0x400198;
 const textureMarker=0x40019c,constantMarker=0x4001a0;
 const actorMarker=0x4001a4,foldMarker=0x4001a8;
+const denseMarker=0x4001ac,sparseMarker=0x4001b0;
+const referenceMarker=0x4001b4;
+const speechMarker=0x4001bc,expressionMarker=0x4001c0;
 const prisonSlots=[
+  [0xa20338,0x540090,speechMarker],
+  [0xa2034c,0x540120,expressionMarker],
+  [0xa02bfc+0x190,0x6e2710,referenceMarker],
+  [0xa2115c+0x54,0x7ff050,neutralMarker],
+  [0xa210bc,0x54f510,denseMarker],
+  [0xa210cc,0x54f830,sparseMarker],
   [0xa3af90+0x78,0x700b60,foldMarker],
   [0xa2c51c+0x1f0,0x5d6850,actorMarker],
   [0xa2d9ac+0x1f0,0x5d6850,actorMarker],
@@ -77,6 +87,7 @@ export function characterDraws(w,rt,target) {
   const bounds=prisonBounds({mem,get,valid});
   const vertices=prisonVertices({mem,get,valid});
   const states=prisonStates({mem,get,valid});
+  const animation=prisonAnimation({get,valid,mem});
   const queries=prisonQueries({mem,get,valid});
   const installed=new Set();
   function hookPrison(install) {
@@ -266,6 +277,8 @@ export function characterDraws(w,rt,target) {
         if (vt===0xa3af90 && (ret===0x7008e0 || ret===0x7009b5) && bounds.world(obj)) {
           cpu[8]=ret===0x7008e0 && cpu[7]===obj && bounds.children(obj,cpu[3]&255)?0x70096d:ret;
           cpu[4]=sp+4;
+        } else if (vt===0xa3af90) {
+          bounds.collision(cpu);
         } else if ((vt===0xa3e100 || vt===0xa3e830) && cpu[6]===obj &&
                    (ret===0x6fd3ae || ret===0x6fd3f5) && bounds.world(obj)) {
           // Both continuations immediately call UpdateWorldBound.
@@ -297,6 +310,18 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===actorMarker) {
         cpu[8]=0x5d6850;
         queries.actors(cpu,actorMarker);
+      } else if (stop.pc===referenceMarker) {
+        cpu[8]=0x6e2710;
+        queries.references(cpu,referenceMarker);
+      } else if (stop.pc===speechMarker || stop.pc===expressionMarker) {
+        const expression=stop.pc===expressionMarker;
+        cpu[8]=expression?0x540120:0x540090;
+        animation.weights(cpu,expression);
+      } else if (stop.pc===neutralMarker) {
+        if (!animation.neutral(cpu)) cpu[8]=0x7ff050;
+      } else if (stop.pc===denseMarker || stop.pc===sparseMarker) {
+        const sparse=stop.pc===sparseMarker;
+        if (!animation.morph(cpu,sparse)) cpu[8]=sparse?0x54f830:0x54f510;
       } else if (stop.pc===supportMarker) {
         if (!queries.support(cpu)) cpu[8]=0x808880;
       } else if (stop.pc===lightMarker) {
@@ -375,10 +400,15 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove') invalidate();
     return receive(event);
   };
+  function temporary(cpu) {
+    return get(cpu[4])===0x475880?animation.apply(cpu):queries.temporary(cpu);
+  }
   function stats() {
     return {...prison.stats(),...lists.stats(),...states.stats(),hud:hud.hits(),
-      actorScans:queries.skipped(),lightInserts:queries.inserted(),temporaries:queries.temporaries(),
-      moved:queries.moved(),folded:bounds.folded()};
+      actorScans:queries.skipped(),stamped:queries.stamped(),lightInserts:queries.inserted(),temporaries:queries.temporaries(),
+      references:queries.scanned(),copies:animation.copies(),boneUpdates:animation.updates(),
+      morphs:animation.morphed(),zeroWeights:animation.zeros(),darkLights:queries.outside(),
+      moved:queries.moved(),folded:bounds.folded(),callbacks:bounds.callbacks(),rotations:bounds.rotations()};
   }
-  return {present,resume,allocate:lists.allocate,temporary:queries.temporary,active:()=>owner===prison,stats};
+  return {present,resume,allocate:lists.allocate,temporary,active:()=>owner===prison,stats};
 }

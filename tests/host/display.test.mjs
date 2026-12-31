@@ -393,3 +393,40 @@ test('stream appends coalesce only adjacent snapshots and publish before reuse o
   assert.deepEqual(notices.map(([,at,n])=>[at,n]),[[32,1],[48,2],[80,3],[0,4],[0,5],[96,6]]);
   vb.destroy();other.destroy();target.close();
 });
+
+test('retained uploads compare every word and invalidate abandoned snapshots',async t=>{
+  const {target,device,program,draw}=await fixture(t);
+  await draw();
+  const a=new Uint8Array(48),b=new Uint8Array(12288),c=new Uint8Array(48);
+  assert.equal(target.retainVertices(a),undefined);
+  await new Promise(resolve=>setImmediate(resolve));
+  const writes=[];
+  device.queue.writeBuffer=(buffer,offset,data,start,length)=>{
+    if (buffer===program.vertices.buffer) writes.push([offset,length??data.length]);
+  };
+  async function frame() {
+    for (const bytes of [a,b,c]) {
+      program.vertices=target.retainVertices(bytes);
+      program.offset=program.vertices.offset;
+      await draw();
+    }
+    target.present();
+    return writes.splice(0);
+  }
+  assert.deepEqual(await frame(),[[0,12384]]);
+  assert.deepEqual(await frame(),[]);
+  a[47]=c[47]=1;
+  assert.deepEqual(await frame(),[[0,48],[12336,48]]);
+  b[1]=1;
+  target.retainVertices(a);
+  target.retainVertices(b);
+  target.present();
+  assert.deepEqual(await frame(),[[0,12384]]);
+  target.setMergePasses(false);
+  a[47]=2;
+  await frame();
+  target.setMergePasses(true);
+  a[47]=1;
+  assert.deepEqual(await frame(),[[0,48]]);
+  target.close();
+});
