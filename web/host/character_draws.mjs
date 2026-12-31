@@ -5,7 +5,7 @@ import {prisonVertices} from './prison_vertices.mjs';
 import {prisonQueries} from './prison_queries.mjs';
 import {prisonHud} from './prison_hud.mjs';
 import {prisonBounds} from './prison_bounds.mjs';
-import {prisonDraws} from './prison_draws.mjs';
+import {prisonDraws,isCityCell} from './prison_draws.mjs';
 
 // TES4 1.0.228 NiDX9Renderer::RenderTriShape / RenderTriStrips. Both
 // virtual slots enter the same void thiscall (ret 4). The header address
@@ -73,14 +73,87 @@ function snapshot(p) {
   return {...p,constants:{vs:bank(p.constants.vs,p.vs),ps:bank(p.constants.ps,p.ps)}};
 }
 
+// TES4 1.0.228, virtual slot 0xa5ba44. The district unload path calls
+// this scalar deleting destructor from 0x896333 and 0x8964c3. Keep both calls to
+// the guest allocator and the InterlockedDecrement import on the guest
+// stack so callbacks, thread switches and their return values stay live.
+function cityDestructor(cpu,mem,valid) {
+  const pc=cpu[8],sp=cpu[4],obj=cpu[6];
+  const get=p=>mem[p>>>2];
+  if (!valid(sp-20,48)) return false;
+  const caller=p=>get(p)===0x896333 || get(p)===0x8964c3;
+  function flags(value,add=false) {
+    const v=value>>>0;
+    cpu[9]=+(add && v<4);
+    cpu[10]=+(v===0);
+    cpu[11]=v>>>31;
+    cpu[12]=+(add && v>=0x80000000 && v<0x80000004);
+    cpu[13]=(0x9669>>>((v^(v>>>4))&15))&1;
+    if (add) cpu[14]=+((v&15)<4);
+  }
+  function call(top,arg,ret,to) {
+    mem[top/4-1]=arg;
+    mem[top/4-2]=ret;
+    cpu[4]=top-8;
+    cpu[8]=to;
+    return true;
+  }
+  function release(top,self) {
+    mem[self/4]=0x9fba10;
+    return call(top,0xb493c8,0x896141,get(0x9eb07c));
+  }
+  function finish(top) {
+    cpu[0]=obj;
+    cpu[6]=get(top);
+    cpu[8]=get(top+4);
+    cpu[4]=top+12;
+    return true;
+  }
+  switch (pc) {
+    case 0x8961b0: {
+      const self=cpu[1];
+      if (!valid(self,16) || get(self)!==0xa5ba44 || !caller(sp) ||
+          get(0x9eb07c)!==0xc001a0) return false;
+      mem[sp/4-1]=obj;
+      mem[sp/4-2]=0x8961b8;
+      mem[sp/4-3]=self;
+      cpu[6]=self;
+      const ptr=cpu[0]=get(self+8);
+      flags(ptr);
+      if (ptr) {
+        const size=get(self+12)&65535;
+        flags(size);
+        cpu[11]=size>>>15;
+        cpu[14]=0;
+        if (size) return call(sp-12,ptr,0x89612d,0x401ec0);
+      }
+      return release(sp-12,self);
+    }
+    case 0x89612d:
+      if (!valid(obj,16) || get(obj)!==0xa5ba44 || get(sp+8)!==0x8961b8 ||
+          !caller(sp+16) || get(0x9eb07c)!==0xc001a0) return false;
+      flags(sp+4,true);
+      return release(sp+4,obj);
+    case 0x896141:
+      if (get(sp)!==obj || get(sp+4)!==0x8961b8 || !caller(sp+12)) return false;
+      flags(get(sp+16)&1);
+      return get(sp+16)&1?call(sp+8,obj,0x8961c5,0x401ec0):finish(sp+8);
+    case 0x8961c5:
+      if (!caller(sp+8)) return false;
+      flags(sp+4,true);
+      return finish(sp+4);
+    default:return false;
+  }
+}
+
 export function characterDraws(w,rt,target) {
-  const cpu=new Uint32Array(w.memory.buffer,w.regs(),9);
+  const cpu=new Uint32Array(w.memory.buffer,w.regs(),16);
   const mem=new Uint32Array(rt.guest.buffer,rt.guest.byteOffset,rt.guest.length/4);
   const get=p=>mem[p>>>2];
   const valid=(p,n)=>p>=65536 && !(p&3) && p<=rt.guest.length-n;
   const original=target.drawProgrammable;
   const rows=[],groups=[],poses=new Map(),updated=new Set();
-  let owner=0,cell=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  let owner=0,cell=0,city=false,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
   const fixed=target.drawIndexed;
   const hud=prisonHud({get,valid,mem,draw:p=>fixed.call(target,p)});
   if (fixed) target.drawIndexed=function(p,query) {
@@ -98,7 +171,7 @@ export function characterDraws(w,rt,target) {
   function hookPrison(install) {
     vertices.hook(install);
     for (const [slot,method,pc] of prisonSlots) {
-      if (install && (pc===terrainMarker || pc===reflectionMarker) && cell!==0x1bd20) continue;
+      if (install && (pc===terrainMarker || pc===reflectionMarker) && !city) continue;
       if (install && get(slot)===method) {
         mem[slot/4]=pc;
         installed.add(slot);
@@ -173,10 +246,12 @@ export function characterDraws(w,rt,target) {
       }
       invalidate();
       owner=cell=0;
+      city=false;
       if (next && slots.every(p=>get(p)===method)) {
         for (const p of slots) mem[p/4]=marker;
         owner=next;
         cell=nextCell;
+        city=isCityCell(cell);
         if (next===prison) hookPrison(true);
         target.beforeMutation=beforeMutation;
       }
@@ -266,7 +341,9 @@ export function characterDraws(w,rt,target) {
     return original.call(target,p)===0;
   }
   function resume(stop) {
-    if (!owner || stop.reason!=='unmapped' || stop.pc!==cpu[8]) return false;
+    if (stop.reason!=='unmapped' || stop.pc!==cpu[8]) return false;
+    if (stop.pc>=0x89612d && stop.pc<=0x8961c5) return cityDestructor(cpu,mem,valid);
+    if (!owner) return false;
     if (owner===prison && stop.pc!==marker) {
       const sp=cpu[4];
       if (stop.pc===terrainMarker) {
@@ -326,7 +403,7 @@ export function characterDraws(w,rt,target) {
         const list=cpu[1];
         lists.resume(cpu,true);
         // Recycle the detached node before its successors, in guest order.
-        if (cell===0x1bd20 && cpu[8]!==0x494390) prison.extendTerrain(sp,list);
+        if (city && cpu[8]!==0x494390) prison.extendTerrain(sp,list);
       } else if (stop.pc===materialMarker) {
         cpu[8]=0x870df0;
         queries.material(cpu);
@@ -358,9 +435,9 @@ export function characterDraws(w,rt,target) {
       } else if (stop.pc===textureMarker) {
         if (!states.texture(cpu)) cpu[8]=0x6dfae0;
       } else if (stop.pc===constantMarker) {
-        if (!states.constants(cpu,cell===0x1bd20)) cpu[8]=0x933a00;
+        if (!states.constants(cpu,city)) cpu[8]=0x933a00;
       } else if (stop.pc===sortMarker) {
-        if (!states.sortConstants(cpu,cell===0x1bd20)) cpu[8]=0x9343f0;
+        if (!states.sortConstants(cpu,city)) cpu[8]=0x9343f0;
       } else return vertices.resume(cpu);
       return true;
     }
@@ -441,7 +518,7 @@ export function characterDraws(w,rt,target) {
     return receive(event);
   };
   function allocate(cpu) {
-    return cell===0x1bd20 && queries.lookup(cpu) || lists.allocate(cpu);
+    return city && queries.lookup(cpu) || lists.allocate(cpu);
   }
   function temporary(cpu) {
     return get(cpu[4])===0x475880?animation.apply(cpu):queries.temporary(cpu);

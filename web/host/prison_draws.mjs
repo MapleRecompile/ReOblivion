@@ -3,7 +3,26 @@ import {prisonCasters} from './prison_casters.mjs';
 import {prisonFaces} from './prison_faces.mjs';
 import {prisonSkin} from './prison_skin.mjs';
 
-// Opening cell, Merchants Inn and Market District, TES4 1.0.228. A mesh can appear
+// TES4 1.0.228 exterior CELL records with XCLC under WRLD 0x2c107..0x2c10f,
+// plus the seven named ICWaterfront cells in Tamriel. Exclude persistent
+// cells and the alternate quest worlds. Adjacent IDs can be unrelated.
+const cityCells=new Set([0x2c110,0x2c12c,0x2c6b6,0x2fa9b,0x34e5d,0x35423,0x47c81,0x70abe]);
+const cityRanges=[
+  0x5f4b,0x5f4e,0x5f6b,0x5f6d,0x14972,0x1497a,0x177f6,0x177fe,0x1bcf3,0x1bdef,
+  0x1bfe0,0x1c01f,0x1c299,0x1c2bd,0x2c112,0x2c114,0x2c11c,0x2c11d,0x2c120,0x2c122,
+  0x2c128,0x2c129,0x2c130,0x2c133,0x2c135,0x2c136,0x2c138,0x2c13a,0x2c13c,0x2c142,
+  0x2c144,0x2c14a,0x2c14c,0x2c15b,0x2c6b3,0x2c6b4,0x3004a,0x3004b,0x38f41,0x38f44,
+  0x53841,0x53843,0x5422e,0x5422f,0x67380,0x6738d,0x67391,0x67392,0x67394,0x67395,
+  0x673b2,0x673bc,0x673bf,0x673cd,0xca4f6,0xca4f9,0xca4fb,0xca504,0xca506,0xca50b,
+  0xca50d,0xca511,0xca514,0xca51b,0xca51d,0xca523,0xca525,0xca528,0xca52a,0xca52e,
+  0xca536,0xca546,0x165f2a,0x165f30
+];
+for (let i=0;i<cityRanges.length;i+=2)
+  for (let id=cityRanges[i];id<=cityRanges[i+1];id++) cityCells.add(id);
+
+export function isCityCell(id) { return cityCells.has(id); }
+
+// Opening cell, Merchants Inn and Imperial City, TES4 1.0.228. A mesh can appear
 // in multiple passes with a different list of lights in each one.
 // [light slots, vertex constant bytes, pixel constant bytes]. The
 // 4096-byte vertex bank contains a skinned mesh's bone palette.
@@ -14,6 +33,7 @@ const facePasses=new Set([260,263,266,294,374,375,399,401]);
 const directSkinPasses=new Set([101,105,125,127,152,154,178,204]);
 const splitPasses=new Set([8,101,105,125,127,139,141,152,154,165,167,178,204,236,263,266,287,294,375,401]);
 const outdoor=new Map([
+  [322,[1,432,288]],
   [139,[1,4096,128]], [141,[1,4096,128]], [165,[2,4096,128]], [167,[2,4096,128]], [287,[1,4096,128]],
   [73,[1,544,48]], [132,[1,544,128]], [134,[1,544,128]], [136,[1,544,128]],
   [159,[2,544,128]], [161,[2,544,128]], [185,[1,544,128]], [189,[1,544,128]],
@@ -150,16 +170,23 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         round(c*scale)*floats[at+2]-round(translation*scale);
     }
   }
-  function sunlight(w,out,at) {
+  function sunlight(w,out,at,dir) {
     // 0x871a60 transforms the negated world direction, stores the
     // single-precision result, then calls D3DXVec3Normalize.
-    const inv=round(1/w[12]),a=floats[0xb523a0/4],b=floats[0xb523a4/4],c=floats[0xb523a8/4];
+    const inv=round(1/w[12]),a=dir?dir[0]:floats[0xb523a0/4],b=dir?dir[1]:floats[0xb523a4/4],c=dir?dir[2]:floats[0xb523a8/4];
     const x=round(a*round(w[0]*inv)+b*round(w[3]*inv)+c*round(w[6]*inv));
     const y=round(a*round(w[1]*inv)+b*round(w[4]*inv)+c*round(w[7]*inv));
     const z=round(a*round(w[2]*inv)+b*round(w[5]*inv)+c*round(w[8]*inv));
     const scale=-1/Math.sqrt(x*x+y*y+z*z);
     if (!Number.isFinite(scale)) return false;
     out[at]=x*scale;out[at+1]=y*scale;out[at+2]=z*scale;
+    if (dir) {
+      // Pass 322 normalizes the stored float vector again. Folding this
+      // into the first normalization changes low bits in pixel c10.
+      const a=out[at],b=out[at+1],c=out[at+2],k=1/Math.sqrt(a*a+b*b+c*c);
+      if (!Number.isFinite(k)) return false;
+      out[at]=a*k;out[at+1]=b*k;out[at+2]=c*k;
+    }
     return true;
   }
   function sun(w,out,at) {
@@ -218,10 +245,11 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         (verify && !matches(row.values,32,16))) return false;
     return skin.light(model,point,out,verify?0:64) && (!verify || matches(row.values,64,3));
   }
-  let market=false;
+  let city=false;
+  const pointColors=new Map();
   const live=new Map(); // First uncached draw supplies the current pass constants.
   function activeCell(table) {
-    market=false;
+    city=false;
     const list=get(0xabee6c),player=get(0xad51d4);
     // HUD must be open, with no message, tutorial, loading or character menu.
     if (!valid(list,176) || rt.view.getUint16(0xabee72,true)<44 || !valid(player,68) ||
@@ -231,15 +259,15 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         get(get(0xae8000))!==table) return 0;
     const cell=get(player+64);
     const id=valid(cell,16)?get(cell+12):0;
-    market=id===0x1bd20;
+    city=isCityCell(id);
     if (id===0x1fbb9) return id;
     // COC sets the inn cell before the loading screen (1007) closes.
-    return (id===0x2c171 || market) && !get(list+24)?id:0;
+    return (id===0x2c171 || city) && !get(list+24)?id:0;
   }
   function clear() {
     meshes.clear();buckets.fill(0);worlds.length=0;poses.clear();created=frame=used=0;
     casters.reset();
-    live.clear();streams.clear();
+    live.clear();pointColors.clear();streams.clear();
     uploads.clear();
     skinLights.clear();skinMaps.clear();shadows.clear();colors.clear();color=undefined;
   }
@@ -267,7 +295,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (created>=meshLimit*3/4 && !(frame%16)) trim();
     frame++;
     casters.reset();
-    live.clear();streams.clear();
+    live.clear();pointColors.clear();streams.clear();
     uploads.clear();
     skinLights.clear();skinMaps.clear();shadows.clear();colors.clear();color=undefined;
     poses.clear();buckets.fill(0);used=0;
@@ -351,7 +379,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       if (!valid(ptr,16) || get(ptr)!==get(item) || ptr===item ||
           (get(link) && (!valid(get(link),12) || get(link)===link))) break;
       const pass=get(ptr+4)&65535;
-      if (pass<96 || pass>=399 || (!layouts.has(pass) && !(market && outdoor.has(pass)))) break;
+      if (pass<96 || pass>=399 || (!layouts.has(pass) && !(city && outdoor.has(pass)))) break;
       const next=enqueue(parent+248+16*pass,ptr);
       if (!next) break;
       mem[0xb4f500/4]+=16;
@@ -411,7 +439,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
   // immediately. In either case leave the final draw to the game.
   function extendTerrain(sp,list) {
     const ret=get(sp),land=ret===0x8b9f75;
-    if (!market || (!land && ret!==0x8bbced && ret!==0x8bba68) ||
+    if (!city || (!land && ret!==0x8bbced && ret!==0x8bba68) ||
         !valid(sp,60) || !valid(list,16) || get(list)!==0xa58594 ||
         get(0xad7f04)!==0xffffffff || get(0xad7f08) || get(0xad7f7c)) return;
     const pass=get(0xb4f174),cursor=sp+(land?56:40);
@@ -439,7 +467,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     }
   }
   function terrain(sp,obj,item,pass) {
-    if (!market || !valid(item,16)) return;
+    if (!city || !valid(item,16)) return;
     const actual=get(item+4)&65535;
     const caller=get(sp+16)===0x8b9916 && valid(sp,100)?get(sp+96):get(sp+16);
     if (caller===0x8b9cb8 || caller===0x8b9f48) {
@@ -448,7 +476,9 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     return visit(sp,obj,item,pass,false,true);
   }
   function visit(sp,obj,item,pass,probe,terrain=false) {
-    const layout=layouts.get(pass) ?? (market && outdoor.get(pass)),skinned=layout?.[1]===4096;
+    // Skinned point specular passes can use a different pose light.
+    if (city && pass===294) return;
+    const layout=layouts.get(pass) ?? (city && outdoor.get(pass)),skinned=layout?.[1]===4096;
     if (!layout || !valid(item,16) || !valid(obj,0x214) ||
         get(obj)!==(skinned?0xa3e100:0xa3e830) || get(item)!==obj ||
         !!get(obj+0x20c)!==skinned || (!(probe && terrain) && get(sp)!==(terrain?0x7316f8:skinned?0x72c138:0x7316b8))) return;
@@ -456,7 +486,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (!terrain && (get(item+4)&65535)!==pass) return;
     if (count!==layout[0] || (count && !valid(list,count*4))) return;
     const layer=terrain?rt.guest[item+9]:0;
-    const view=market?rt.guest[0xb4f535]:0;
+    const view=city?rt.guest[0xb4f535]:0;
     let entries=meshes.get(obj);
     if (!entries) {
       if (created>=meshLimit || probe) return;
@@ -626,7 +656,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     }
     if (row.draws!==1) row.multi=true;
     const bytes=p.vs.result.reflection.floatRegionBytes;
-    const reflection=market && [72,366,118,146,399].includes(pass) &&
+    const reflection=city && [72,366,118,146,399].includes(pass) &&
       p.color?.format===21 && p.color.width===256 && p.color.height===256;
     if (row.multi || bytes!==row.layout[1] || p.ps.result.reflection.floatRegionBytes!==row.layout[2] ||
         p.constants.vs.F.length<bytes || p.constants.ps.F.length<row.layout[2] ||
@@ -646,7 +676,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (pass>8) color=p.color;
     if (!row.packet) {
       untrack(row);
-      row.second=row.secondValues=row.specular=row.sunColor=undefined;
+      row.second=row.secondValues=row.specular=row.sunColor=row.pixel=undefined;
       row.packet=snapshot(p);
       row.first=frame;
       const bank=row.packet.constants.vs.F;
@@ -661,12 +691,26 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       casters.record(row,p,uploads);
       return;
     }
-    if (market && (pass===284 || pass===286 || pass===287)) {
+    if (city && pass===322) {
+      const w=g.transform,bank=row.packet.constants.ps.F;
+      row.pixel??=new Float32Array(bank.buffer,bank.byteOffset,72);
+      const sun=live.get(132);
+      row.project=sun?.direction && sun.lights[0]===row.lights[0] &&
+        p.primitives===83 && p.alphaTest?.func===5 && p.alphaTest.reference===100 &&
+        !p.blend && !p.streams && p.images.length===4 && w[12]>0 &&
+        project(w,scratch) && matches(row.values,0,16) &&
+        sunlight(w,scratch,0,sun.direction) && matches(row.pixel,40,3);
+      local(w,eye,scratch,0);
+      row.project=row.project && matches(row.values,56,3) && matches(row.pixel,4,3);
+      live.set(pass,row);
+      return;
+    }
+    if (city && (pass===284 || pass===286 || pass===287 || pass===291 || pass===293)) {
       const bank=row.packet.constants.ps.F;
       row.specular??=new Float32Array(bank.buffer,bank.byteOffset+32,4);
       row.attenuated=specular(row,true);
     }
-    if (market && !skinned && (reflection || outdoor.has(pass) || pass===118)) {
+    if (city && !skinned && (reflection || outdoor.has(pass) || pass===118)) {
       const w=g.transform;
       row.outdoor=true;row.reflection=reflection;
       // Distant meshes can inherit a direction from the preceding item.
@@ -680,15 +724,22 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       row.scale=w[12];
       row.project=w[12]>0 && project(w,scratch,false,reflection) && matches(row.values,0,16);
       if (pass!==399) row.project=row.project && sunlight(w,scratch,0) && matches(row.values,52,3);
-      if (pass===136 || pass===284 || pass===286 || pass===185 || pass===189) {
+      if (pass===136 || pass===161 || pass===284 || pass===286 || pass===185 || pass===189) {
         local(w,eye,scratch,0);
         row.project=row.project && matches(row.values,100,3);
       }
+      if (pass===132) {
+        row.direction??=new Float32Array(3);
+        for (let i=0;i<3;i++) row.direction[i]=floats[0xb523a0/4+i];
+      }
       live.set(pass,row);
-      if (row.lights.length===2) colors.set(row.lights[1],{row,i:1});
+      if (row.lights.length===2) {
+        colors.set(row.lights[1],{row,i:1});
+        if (pass===159 || pass===161) pointColors.set(row.lights[1],row);
+      }
       return;
     }
-    if (market && pass===399) live.set(pass,row);
+    if (city && pass===399) live.set(pass,row);
     if (stream) {
       row.packet.base=p.base;
       if (!row.stream) row.first=frame;
@@ -818,7 +869,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         !valid(row.skin,44) || src.pass!==pass || src===row || q.vs!==p.vs || q.ps!==p.ps) return false;
     for (let i=0;i<row.lights.length;i++) if (src.lights[i]!==row.lights[i]) return false;
     const v=p.constants.vs.F,live=q.constants.vs.F;
-    if (market) {
+    if (city) {
       v.set(live.subarray(448,544),448);
       v.set(live.subarray(368,400),368);
       p.constants.ps.F.set(q.constants.ps.F.subarray(16,32),16);
@@ -892,8 +943,11 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
   // current attenuation (0x87c8cd). The fourth word is copied unscaled.
   // Only accept a direct match on the first property in 0x6fd340's list.
   function specular(row,verify) {
-    const source=live.get(132);
-    if (!source?.packet || source.multi || source.lights[0]!==row.lights[0]) return false;
+    // Never derive one object's specular color from another object's
+    // attenuated result. Point-light diffuse RGB lives in c3, sun in c2.
+    const point=row.pass===291 || row.pass===293;
+    const source=point?pointColors.get(row.lights[0]):live.get(132);
+    if (!source?.packet || source.multi || source.lights[point?1:0]!==row.lights[0]) return false;
     const link=get(row.obj+0x184),state=get(row.obj+0x200);
     if (!valid(link,12) || !valid(state,28)) return false;
     const shader=get(link+8);
@@ -902,9 +956,9 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     const fade=floats[shader/4+160],out=row.specular;
     if (!(fade>=0 && fade<=1)) return false;
     const bank=source.packet.constants.ps.F;
-    const sun=source.sunColor??=new Float32Array(bank.buffer,bank.byteOffset+32,4);
+    const rgb=source.sunColor??=new Float32Array(bank.buffer,bank.byteOffset+(point?48:32),4);
     for (let i=0;i<4;i++) {
-      const value=i===3?sun[i]:round(sun[i]*fade);
+      const value=i===3?rgb[i]:round(rgb[i]*fade);
       if (!Number.isFinite(value) || (verify && !Object.is(value,out[i]))) return false;
       if (!verify) out[i]=value;
     }
@@ -930,7 +984,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         v[115+i*4]=w[9+i];
       }
       for (let i=128;i<136;i++) v[i]=src.values[i];
-      if (pass===136 || pass===284 || pass===286 || pass===185 || pass===189) local(w,eye,v,100);
+      if (pass===136 || pass===161 || pass===284 || pass===286 || pass===185 || pass===189) local(w,eye,v,100);
     }
     const ps=p.constants.ps.F;
     if ((pass===284 || pass===286) && (!row.attenuated || !specular(row,false))) return false;
@@ -944,7 +998,37 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     }
     return draw(p)===0;
   }
+  // The city foliage pass draws repeated instances of one alpha-tested
+  // mesh. Copy this frame's wind, light, fog and material constants from
+  // the matching live draw. Recompute the camera and sun in model space.
+  function leaves(row) {
+    const src=live.get(322),q=src?.packet,p=row.packet,w=row.group.transform,v=row.values;
+    if (!q || src===row || src.multi || src.dynamic || !src.project || !row.project ||
+        src.lights[0]!==row.lights[0] || q.vs!==p.vs || q.ps!==p.ps || q.color!==p.color ||
+        q.vertices.buffer!==p.vertices.buffer || q.indices.buffer!==p.indices.buffer ||
+        q.offset!==p.offset || q.base!==p.base || q.start!==p.start || !(w[12]>0)) return false;
+    if (q.images.length!==4 || p.images.length!==4) return false;
+    for (let i=0;i<4;i++) {
+      const x=q.images[i],y=p.images[i];
+      if (x.image!==y.image || x.mip!==y.mip || x.bias!==y.bias || x.u!==y.u || x.v!==y.v ||
+          x.mag!==y.mag || x.min!==y.min) return false;
+    }
+    const sun=live.get(132);
+    if (!sun?.direction || sun.lights[0]!==row.lights[0]) return false;
+    v.set(src.values);
+    row.pixel.set(src.pixel);
+    if (!project(w,v) || !sunlight(w,row.pixel,40,sun.direction)) return false;
+    local(w,eye,v,56);
+    for (let i=0;i<3;i++) {
+      row.pixel[4+i]=v[56+i];
+      for (let j=0;j<3;j++) v[84+i*4+j]=w[i*3+j];
+      v[87+i*4]=w[9+i];
+    }
+    v[99]=w[12];
+    return draw(p)===0;
+  }
   function replay(row) {
+    if (row.pass===322) return !row.dynamic && leaves(row);
     if (row.outdoor) return !row.dynamic && replayOutdoor(row);
     const {pass,group:g,packet:p,obj,skinned}=row;
     const v=p.constants.vs.F,ps=p.constants.ps.F;
@@ -982,13 +1066,13 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         second=pose.second.constants.vs.F;
       }
       const source=pose.packet.constants.vs.F;
-      if (market && pass===287) {
+      if (city && pass===287) {
         if (pose.lights[0]!==row.lights[0] || !row.attenuated || !specular(row,false)) return false;
         v.set(source.subarray(208,224),208);v.set(source.subarray(448,544),448);
       }
       v.set(source.subarray(16,80),16);
       v.set(source.subarray(672),672);
-      if (market && (pass===294 || pass===287)) {
+      if (city && pass===287) {
         if (!skin.transform(row,model) || !skin.prepare(model) || !skin.position(eye,row.values,100)) return false;
       } else v.set(source.subarray(400,416),400);
     } else {
@@ -1001,7 +1085,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         else return false;
       }
     }
-    if (market && pass===399) {
+    if (city && pass===399) {
       const src=live.get(pass);
       if (!src?.packet || src.multi || src.packet.color!==p.color || src.packet.vs!==p.vs) return false;
       v.set(src.packet.constants.vs.F.subarray(368,400),368);
@@ -1035,7 +1119,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         shadowPoint(g.transform,point,row.values,64);
         row.values[67]=src.values[67];
       }
-      if (market) v.set(src.packet.constants.vs.F.subarray(368,384),368);
+      if (city) v.set(src.packet.constants.vs.F.subarray(368,384),368);
       if (masked) p.images=[p.images[0],src.packet.images[0]];
       else p.images=src.packet.images;
       p.clipPlanes=src.packet.clipPlanes;
@@ -1065,7 +1149,9 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
           if (!row.project || !point || row.scale!==g.transform[12]) return false;
           local(g.transform,point,row.values,64+4*j);
         }
-        ps.set(bank.ps.F.subarray(32+16*i,48+16*i),32+16*j);
+        if (city && (pass===291 || pass===293)) {
+          if (!row.attenuated || !specular(row,false)) return false;
+        } else ps.set(bank.ps.F.subarray(32+16*i,48+16*i),32+16*j);
       }
     }
     if (lighting) return drawFace(row);

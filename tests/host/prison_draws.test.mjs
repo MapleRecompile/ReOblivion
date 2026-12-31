@@ -30,7 +30,7 @@ function fixture(retainVertices) {
   }
   function draw(obj,pass,lights=[],multi=false) {
     const item=setup(obj,pass,lights);
-    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,235:64,236:64,260:16,263:16,374:112,375:112,399:16})[pass]??128;
+    packet.ps.result.reflection.floatRegionBytes=({6:16,7:16,8:16,96:80,98:80,101:80,105:80,232:64,234:64,235:64,236:64,322:288,260:16,263:16,374:112,375:112,399:16})[pass]??128;
     write(0xb4f1a8,item);write(0xb4f174,pass);
     write(sp,get(obj+0x20c)?0x72c138:0x7316b8);write(sp+4,obj);write(sp+108,pass);
     cpu[1]=renderer;cpu[4]=sp;cpu[8]=marker;
@@ -482,10 +482,11 @@ test('reflection clips against the water plane and keeps terrain layers separate
   assert.equal(render(b,other),false);
 });
 
-test('the market, inn and opening cell warm independently and release hooks during loading',()=>{
+test('Imperial City cells, the inn and the opening cell warm independently and release hooks during loading',()=>{
   const {scene,draw,packet,write,get,target}=fixture();
   packet.vs.result.reflection.floatRegionBytes=64;
-  for (const id of [0x1fbb9,0x2c171,0x1bd20,0x2c171,0x1fbb9,0x1bd20]) {
+  for (const id of [0x1fbb9,0x2c171,0x1bd20,0x1bd1f,0x1bd20,0x1bdbb,0x1bd70,0x1c29b,
+      0x1bcf5,0x1bd93,0x1bd47,0x1bfe5,0x1bffc,0x5f4b,0x2c171,0x1fbb9,0x1bd20]) {
     write(cell+12,id);
     for (let i=0;i<4;i++) {
       scene.present();
@@ -504,6 +505,32 @@ test('the market, inn and opening cell warm independently and release hooks duri
   scene.present();
   assert.equal(scene.active(),false);
   assert.equal(scene.openingCell(),false);
+});
+
+test('city hooks stop at district boundaries and require the supported display and HUD',()=>{
+  const {scene,write,get,target}=fixture();
+  const landscape=0xa36bf0+0x16c;
+  write(landscape,0x6ce2a0);
+  write(0x9fb0bc,0x494220);
+  function check(id,enabled) {
+    write(cell+12,id);
+    scene.present();
+    assert.equal(scene.active(),enabled,id.toString(16));
+    assert.equal(get(landscape)!==0x6ce2a0,enabled);
+    assert.equal(get(0x9fb0bc)!==0x494220,enabled);
+    assert.equal(!!target.beforeMutation,enabled);
+  }
+  for (const outside of [0x1bcf2,0x1bdf0,0x5f4f,0x5f6a,0x2c12b,0x101bd1f]) {
+    check(0x1bd1f,true);
+    check(outside,false);
+  }
+  for (const [address,invalid,original] of [[0xab3104,1920,1024],[0xab3108,1080,768],
+      [0xad94e4,0,1],[list+24,1,0],[list+12,0,0x15000]]) {
+    check(0x1bd1f,true);
+    write(address,invalid);
+    check(0x1bd1f,false);
+    write(address,original);
+  }
 });
 
 test('switching out of the cell drops old bindings even if the same addresses return',()=>{
@@ -1324,4 +1351,112 @@ test('transform buckets still distinguish scales and find an earlier match after
     assert.equal(draw(b,293,[light]),i>=4);
     if (i>=4) assert.equal(packets.at(-1).constants.vs.F[0],i);
   }
+});
+
+test('city unload calls both original frees and the live reference import on their guest stacks',()=>{
+  for (const caller of [0x896333,0x8964c3]) for (const deleting of [0,1])
+    for (const [ptr,size] of [[0,3],[b,0],[b,3],[b,0x8000]]) {
+      const {scene,write,get,cpu}=fixture();
+      write(0x9eb07c,0xc001a0);
+      write(a,0xa5ba44);
+      write(a+8,ptr);write(a+12,size);
+      write(sp,caller);write(sp+4,deleting);
+      cpu[1]=a;cpu[6]=c;cpu[4]=sp;
+      function resume(pc) {
+        cpu[8]=pc;
+        assert.ok(scene.resume({reason:'unmapped',pc}));
+      }
+      function returned(target,arg,ret,pop) {
+        assert.equal(cpu[8],target);
+        assert.equal(cpu[6],a);
+        assert.equal(get(cpu[4]),ret);
+        assert.equal(get(cpu[4]+4),arg);
+        cpu[4]+=4+pop;
+        resume(ret);
+      }
+      resume(0x8961b0);
+      if (ptr && size) returned(0x401ec0,b,0x89612d,0);
+      assert.equal(get(a),0x9fba10);
+      returned(0xc001a0,0xb493c8,0x896141,4);
+      if (deleting) returned(0x401ec0,a,0x8961c5,0);
+      assert.equal(cpu[8],caller);
+      assert.equal(cpu[6],c);
+      assert.equal(cpu[0],a);
+      assert.equal(cpu[4],sp+8);
+    }
+});
+
+test('city foliage shares live wind and recomputes the twice-normalized pixel light for each mesh',()=>{
+  const {scene,draw,packet,packets,write,rt}=fixture();
+  write(cell+12,0x1bd1f);
+  const f=new Float32Array(rt.guest.buffer);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 1,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0],(renderer+0x980)/4);
+  const r=Math.fround(-0.8205587863922119),s=Math.fround(-0.5715621709823608),scale=Math.fround(1.1);
+  f.set([1,0,0,0,1,0,0,0,1,0,0,0,1],(a+0x14c)/4);
+  f.set([r,s,0,-s,r,0,0,0,1,0,0,0,scale],(b+0x14c)/4);
+  const v=new Float32Array(packet.constants.vs.F.buffer),p=new Float32Array(packet.constants.ps.F.buffer);
+  packet.primitives=83;
+  packet.alphaTest={func:5,reference:100};
+  packet.images=Array.from({length:4},()=>({image:{texture:{}}}));
+  function setupFrame(dir) {
+    scene.present();
+    f.set(dir,0xb523a0/4);
+    packet.vs.result.reflection.floatRegionBytes=544;
+    draw(c,132,[light]);
+    packet.vs.result.reflection.floatRegionBytes=432;
+    f.set([0.001,0,0],0xb523a0/4);
+    v.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0]);
+    let d=dir.map(x=>-x);
+    for (let i=0;i<2;i++) {
+      const inv=1/Math.sqrt(d[0]**2+d[1]**2+d[2]**2);
+      d=d.map(x=>Math.fround(x*inv));
+    }
+    p.set(d,40);
+    draw(a,322,[light]);
+  }
+  for (let i=0;i<3;i++) {
+    setupFrame([0,0,1]);
+    v.set([r*scale,s*scale,0,0,-s*scale,r*scale,0,0,0,0,scale,0,0,0,scale,0]);
+    assert.equal(draw(b,322,[light]),false);
+  }
+  v[104]=0.375;
+  const dir=[-0.9492724537849426,0.07626649737358093,-0.30506598949432373];
+  setupFrame(dir);
+  assert.equal(draw(b,322,[light]),true);
+  const {vs,ps}=packets.at(-1).constants;
+  assert.equal(new Float32Array(vs.F.buffer)[104],0.375);
+  assert.deepEqual([...new Float32Array(ps.F.buffer).slice(40,43)],
+    [-0.8225248456001282,-0.47998708486557007,0.30506595969200134]);
+  scene.present();
+  assert.equal(draw(b,322,[light]),false);
+});
+
+test('city point specular uses unattenuated c3 and the current object fade, never preceding c2',()=>{
+  const {scene,draw,packet,write,rt,packets}=fixture();
+  const link=0x1a000,state=0x1b000,shader=0x1c000,point=0x1d000;
+  write(cell+12,0x1bd1f);
+  write(b+0x184,link);write(link+8,shader);
+  write(b+0x200,state);write(state+24,shader);
+  write(shader,0xa5a3c0);write(0xa5a40c,0x8a6780);write(0xa5a414,0x7a3c10);
+  const f=new Float32Array(rt.guest.buffer),v=new Float32Array(packet.constants.vs.F.buffer);
+  const ps=new Float32Array(packet.constants.ps.F.buffer);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 1,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0],(renderer+0x980)/4);
+  for (const obj of [a,b]) f.set([1,0,0,0,1,0,0,0,1,0,0,0,1],(obj+0x14c)/4);
+  v.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0]);
+  function render(fade,source=true) {
+    scene.present();
+    f[(shader+0x280)/4]=fade;
+    packet.vs.result.reflection.floatRegionBytes=544;
+    ps.set([1,0.5,0.125,0.75],12);
+    if (source) draw(a,159,[light,point]);
+    packet.vs.result.reflection.floatRegionBytes=416;
+    ps.set([0.125,0.0625,0.015625,0.75],8);
+    draw(a,291,[point]);
+    ps.set([fade,fade*0.5,fade*0.125,0.75],8);
+    return draw(b,291,[point]);
+  }
+  for (let i=0;i<3;i++) assert.equal(render(1),false);
+  assert.equal(render(0.5),true);
+  assert.deepEqual([...new Float32Array(packets.at(-1).constants.ps.F.buffer,32,4)],[0.5,0.25,0.0625,0.75]);
+  assert.equal(render(0.5,false),false);
 });
