@@ -7,15 +7,19 @@ import {prisonSkin} from './prison_skin.mjs';
 // lighting passes, with a different list of lights in each one.
 // [light slots, vertex constant bytes, pixel constant bytes]. The
 // 4096-byte vertex bank contains a skinned mesh's bone palette.
+// The escort fight can draw nearly 3,000 packets per frame. Each
+// combination of mesh, pass and ordered lights needs its own record.
+const meshLimit=8192;
 const facePasses=new Set([260,263,266,294,374,375,399,401]);
-const splitPasses=new Set([8,101,105,125,154,236,263,266,294,375,401]);
+const directSkinPasses=new Set([101,105,125,127,152,154,178,204]);
+const splitPasses=new Set([8,101,105,125,127,152,154,178,204,236,263,266,294,375,401]);
 const layouts=new Map([
   [6,[1,272,16]], [7,[1,272,16]], [8,[1,4096,16]],
   [96,[3,304,80]], [98,[3,416,80]], [100,[3,416,80]],
   [101,[3,4096,80]], [103,[3,4096,112]], [105,[3,4096,80]], [118,[1,400,128]],
   [125,[1,4096,128]], [127,[1,4096,128]], [146,[2,400,128]], [152,[2,4096,128]],
   [154,[2,4096,128]], [172,[1,416,128]], [178,[1,4096,128]],
-  [198,[2,416,128]], [202,[2,416,128]], [232,[2,288,64]],
+  [198,[2,416,128]], [202,[2,416,128]], [204,[2,4096,128]], [232,[2,288,64]],
   [234,[2,416,64]], [235,[2,4096,64]], [236,[2,4096,64]],
   [260,[0,64,16]], [261,[0,64,16]], [263,[0,4096,16]],
   [264,[0,80,16]], [266,[0,4096,16]], [269,[0,416,128]],
@@ -213,7 +217,28 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     uploads.clear();
     skinLights.clear();skinMaps.clear();shadows.clear();colors.clear();color=undefined;
   }
+  // Long-lived textures also hold reverse links for invalidation. Drop
+  // both partitions' links on eviction or before learning a new packet.
+  function untrack(row) {
+    for (const set of row.bindings) set.delete(row);
+    row.bindings.length=0;
+  }
+  function trim() {
+    for (const [obj,entries] of meshes) {
+      let keep=0;
+      for (const row of entries) {
+        if (frame-row.frame<8) entries[keep++]=row;
+        else {
+          untrack(row);
+          created--;
+        }
+      }
+      entries.length=keep;
+      if (!keep) meshes.delete(obj);
+    }
+  }
   function present() {
+    if (created>=meshLimit*3/4 && !(frame%16)) trim();
     frame++;
     casters.reset();
     streams.clear();
@@ -365,7 +390,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (count!==layout[0] || (count && !valid(list,count*4))) return;
     let entries=meshes.get(obj);
     if (!entries) {
-      if (created>=2048 || probe) return;
+      if (created>=meshLimit || probe) return;
       meshes.set(obj,entries=[]);
     }
     let row;
@@ -376,9 +401,9 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
       row=r;break;
     }
     if (!row) {
-      if (created>=2048 || probe) return;
+      if (created>=meshLimit || probe) return;
       created++;
-      entries.push(row={obj,pass,skinned,layout,flags:get(item+4),lights:mem.slice(list/4,list/4+count),
+      entries.push(row={obj,pass,skinned,layout,bindings:[],flags:get(item+4),lights:mem.slice(list/4,list/4+count),
         data:get(obj+0x208),skin:get(obj+0x20c),material:get(obj+0x210)});
     }
     row.group=groupFor(obj,row.group);
@@ -549,6 +574,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     }
     if (pass>8) color=p.color;
     if (!row.packet) {
+      untrack(row);
       row.second=row.secondValues=undefined;
       row.packet=snapshot(p);
       row.first=frame;
@@ -663,7 +689,7 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
   // real uploads before computing them for a different skeleton pose.
   function skinLighting(row,verify) {
     const pass=row.pass;
-    if ((pass!==101 && pass!==105 && pass!==125 && pass!==152 && pass!==154 && pass!==178) ||
+    if (!directSkinPasses.has(pass) ||
         floats[0xb523a0/4]!==1 || floats[0xb523a4/4]!==0 || floats[0xb523a8/4]!==0 ||
         !skin.transform(row,model) || !project(model,scratch,true) ||
         (verify && !matches(row.values,4,16)) || !skin.prepare(model)) return false;

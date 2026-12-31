@@ -118,6 +118,7 @@ export function characterDraws(w,rt,target) {
       let entries=resources.get(resource);
       if (!entries) resources.set(resource,entries=new Set());
       entries.add(row);
+      row.bindings?.push(entries);
       if (entries.dynamic) row.dynamic=true;
     }
     use(p.color.texture);
@@ -395,6 +396,13 @@ export function characterDraws(w,rt,target) {
     }
     return true;
   }
+  // 0x56f700 consults the InterfaceManager stack. Inventory and map
+  // tiles can remain allocated while playing. Only retain combat clicks
+  // in HUD mode with an empty stack, never while editing equipment.
+  function hudOnly() {
+    const manager=get(0xae14f0);
+    return valid(manager,0xe4) && rt.guest[manager+8]===1 && !get(manager+0xe0);
+  }
   // Relearn material bindings after edits, even when a mesh was
   // regenerated at the same guest address.
   const receive=rt.receiveInput;
@@ -405,7 +413,9 @@ export function characterDraws(w,rt,target) {
     const repeat=event.type==='keydown' && event.repeat;
     const moving=owner===prison && (event.type==='keydown' || event.type==='keyup') &&
       movementKeys.has(event.code);
-    if (owner && event.type!=='mousemove' && !repeat && !moving) invalidate();
+    const combat=owner===prison && (event.type==='mousedown' || event.type==='mouseup') &&
+      (event.button===0 || event.button===2) && hudOnly();
+    if (owner && event.type!=='mousemove' && !repeat && !moving && !combat) invalidate();
     return receive(event);
   };
   function temporary(cpu) {

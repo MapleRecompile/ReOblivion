@@ -29,6 +29,17 @@ function fixture() {
   return {mem,f,put,packets,casters,skin,row};
 }
 
+test('skin light direction preserves signed zeros through the normal transform',()=>{
+  const {skin,f}=fixture(),out=new Float32Array(3);
+  assert.ok(skin.prepare(identity));
+  f.set([1,0,0],0xb523a0/4);
+  assert.ok(skin.sun(out,0));
+  assert.deepEqual([...out],[-1,-0,-0]);
+  f.set([1,-0,-0],0xb523a0/4);
+  assert.ok(skin.sun(out,0));
+  assert.deepEqual([...out],[-1,0,0]);
+});
+
 test('shadow strips read live positions, UVs, camera, target and fade, and reject changed indices',()=>{
   const {mem,f,put,packets,casters,row}=fixture();
   put(data,0xa3e8d8);put(data+8,4);put(data+28,pos);put(data+40,uv);put(data+44,0x80000001);

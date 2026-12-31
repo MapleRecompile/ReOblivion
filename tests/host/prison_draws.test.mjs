@@ -147,6 +147,53 @@ test('walking and auto-repeat keep warm meshes while material changes and edits 
   assert.equal(frame(),false);
 });
 
+test('attack and block keep warm draws only in HUD mode with no menu on the stack',()=>{
+  const {scene,draw,write,packet,rt}=fixture();
+  const manager=0x20000;
+  write(0xae14f0,manager);
+  write(manager+8,1);
+  packet.vs.result.reflection.floatRegionBytes=64;
+  function frame() {
+    scene.present();draw(a,260);
+    return draw(c,260);
+  }
+  for (let i=0;i<3;i++) assert.equal(frame(),false);
+  for (const button of [0,2]) for (const type of ['mousedown','mouseup']) {
+    rt.receiveInput({type,button});
+    assert.equal(frame(),true);
+  }
+  write(c+0x210,0x26000);
+  rt.receiveInput({type:'mousedown',button:0});
+  assert.equal(frame(),false);
+  for (const [mode,top,button] of [[2,0,0],[1,1002,0],[1,0,1]]) {
+    write(manager+8,mode);write(manager+0xe0,top);
+    for (let i=0;i<3;i++) frame();
+    assert.equal(frame(),true);
+    rt.receiveInput({type:'mouseup',button});
+    assert.equal(frame(),false);
+  }
+});
+
+test('a crowded fight keeps recent meshes and reclaims cold entries at frame boundaries',()=>{
+  const {scene,draw,packet,target}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=64;
+  scene.present();
+  for (let i=0;i<8200;i++) draw(0x30000+i*1024,260);
+  assert.equal(scene.stats().created,8192);
+  const first=0x30000,hot=first+3000*1024;
+  for (let i=2;i<=17;i++) {
+    scene.present();draw(first,260);
+    assert.equal(draw(hot,260),i>=4);
+  }
+  assert.equal(scene.stats().created,2);
+  assert.equal(draw(first+1024,260),false);
+  assert.equal(draw(first+8192*1024,260),false);
+  assert.equal(scene.stats().created,4);
+  target.beforeMutation(packet.indices.buffer,false);
+  scene.present();draw(first,260);
+  assert.equal(draw(hot,260),false);
+});
+
 test('only one-draw packets with live transforms survive an edit or reorder',()=>{
   const {scene,draw,write,packet,rt}=fixture();
   packet.vs.result.reflection.floatRegionBytes=64;
@@ -711,7 +758,8 @@ for (const scale of [1,0.5]) test(`rigid shadow receivers follow a moving light 
   assert.equal(draw(b,374,[light]),false);
 });
 
-test('unequal skin partitions keep their draw counts and current shadow bindings',()=>{
+for (const pass of [101,127,152,178,204]) test(`unequal skin partitions on pass ${pass} keep draw counts and current shadow bindings`,()=>{
+  const lights=pass===101?[1,light,2]:pass===127 || pass===178?[1]:[1,light];
   const {scene,write,draw,packet,packets}=fixture();
   write(a+0x20c,0x31000);write(b+0x20c,0x32000);
   packet.vs.result.reflection.floatRegionBytes=4096;
@@ -725,7 +773,7 @@ test('unequal skin partitions keep their draw counts and current shadow bindings
     packet.constants.vs.F[672]=i;
     second.constants.vs.F[672]=i+10;
     second.primitives=i===5?6:5;
-    draw(b,101,[1,light,2],second);
+    draw(b,pass,lights,second);
     second.primitives=5;
     assert.equal(draw(b,263,[],second),i===4);
     packet.images=second.images=[{image:{texture:{}}}];
@@ -864,7 +912,7 @@ test('shadow generation requires the depth pass call site and a live target for 
   }
 });
 
-test('independent skin roots recompute local camera, point lights and bones on the first pass',()=>{
+for (const pass of [101,204]) test(`independent skin roots recompute camera, point lights and bones on pass ${pass}`,()=>{
   const {scene,write,draw,packet,packets,rt}=fixture();
   const data=0x23000,info=0x24000,parts=0x25000,root=0x26000,bones=0x27000;
   const part=0x28000,order=0x29000,records=0x30000,bone=0x31000,other=0x32000;
@@ -887,26 +935,26 @@ test('independent skin roots recompute local camera, point lights and bones on t
   write(light+256,0x33000);write(light+260,0x34000);
   f[0x33000/4+92]=20;f[0x34000/4+92]=30;
   packet.vs.result.reflection.floatRegionBytes=4096;
-  const lights=[1,light,light+4];
+  const lights=pass===101?[1,light,light+4]:[1,light];
   for (let i=1;i<=6;i++) {
     scene.present();
     f[b/4+92]=i;f[bone/4+92]=i;
     values.fill(0);
     values[80]=i+10;
     packet.constants.ps.F[48]=i+20;
-    assert.equal(draw(a,101,lights),false);
+    assert.equal(draw(a,pass,lights),false);
     values.set([1,0,0,i,0,1,0,0,0,0,1,0,0,0,1,0],4);
-    values[52]=-1;values[68]=20-i;values[72]=30-i;values[100]=-i;
+    values[52]=-1;values[68]=20-i;values[72]=pass===101?30-i:0;values[100]=-i;
     values.set([1,0,0,i,0,1,0,0,0,0,1,0],168);
     if (i===5) f[0xb523a0/4]=0;
     if (i===6) {
       f[0xb523a0/4]=1;
       write(0x22000+16,0);
     }
-    assert.equal(draw(b,101,lights),i===4);
+    assert.equal(draw(b,pass,lights),i===4);
     if (i===4) {
       const {vs,ps}=packets.at(-1).constants,v=new Float32Array(vs.F.buffer);
-      assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,26,14,-4,4,24]);
+      assert.deepEqual([v[7],v[52],v[68],v[72],v[80],v[100],v[171],ps.F[48]],[4,-1,16,pass===101?26:0,14,-4,4,24]);
     }
   }
 });

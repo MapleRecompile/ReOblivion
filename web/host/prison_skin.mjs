@@ -80,10 +80,12 @@ export function prisonSkin({get,valid,mem}) {
   function light(w,at,out,k) {
     return prepare(w) && position(at,out,k);
   }
-  // Directional light in the opening cell points along +X. TES4
-  // transforms its negative normal and normalizes the stored float3.
+  // 0x871a60 negates the light before D3DXVec3TransformNormal.
+  // Keep both zero terms: their signs can affect the stored float3.
   function sun(out,k) {
-    const x=m[16],y=m[17],z=m[18],scale=-1/Math.sqrt(x*x+y*y+z*z);
+    const u=-f[0xb523a4/4],v=-f[0xb523a8/4];
+    const x=-m[16]+u*m[20]+v*m[24],y=-m[17]+u*m[21]+v*m[25],z=-m[18]+u*m[22]+v*m[26];
+    const scale=1/Math.sqrt(x*x+y*y+z*z);
     if (!Number.isFinite(scale)) return false;
     out[k]=x*scale;out[k+1]=y*scale;out[k+2]=z*scale;
     return true;
