@@ -77,7 +77,7 @@ export function characterDraws(w,rt,target) {
   const valid=(p,n)=>p>=65536 && !(p&3) && p<=rt.guest.length-n;
   const original=target.drawProgrammable;
   const rows=[],groups=[],poses=new Map(),updated=new Set();
-  let owner=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
+  let owner=0,cell=0,frame=0,index=0,created=0,current,activeColor,resources=new WeakMap();
   const fixed=target.drawIndexed;
   const hud=prisonHud({get,valid,mem,draw:p=>fixed.call(target,p)});
   if (fixed) target.drawIndexed=function(p,query) {
@@ -157,19 +157,23 @@ export function characterDraws(w,rt,target) {
       !rt.guest[0xae349c] && rt.guest[0xad94e4]===1 && get(get(0xae8000))===table ? m : 0;
   }
   function present() {
-    const next=menu() || (prison.active(table)?prison:0);
-    if (next!==owner) {
+    const dialog=menu(),nextCell=dialog?0:prison.activeCell(table);
+    const next=dialog || (nextCell?prison:0);
+    // A direct teleport can change interiors without a loading frame.
+    // Never carry packets or retained streams across cell boundaries.
+    if (next!==owner || nextCell!==cell) {
       if (owner) {
         for (const p of slots) if (get(p)===marker) mem[p/4]=method;
         if (owner===prison) hookPrison(false);
         target.beforeMutation=undefined;
       }
       invalidate();
-      owner=0;
+      owner=cell=0;
       if (next && slots.every(p=>get(p)===method)) {
         for (const p of slots) mem[p/4]=marker;
         if (next===prison) hookPrison(true);
         owner=next;
+        cell=nextCell;
         target.beforeMutation=beforeMutation;
       }
     }
@@ -428,5 +432,5 @@ export function characterDraws(w,rt,target) {
       morphs:animation.morphed(),zeroWeights:animation.zeros(),darkLights:queries.outside(),
       moved:queries.moved(),folded:bounds.folded(),callbacks:bounds.callbacks(),rotations:bounds.rotations()};
   }
-  return {present,resume,allocate:lists.allocate,temporary,active:()=>owner===prison,stats};
+  return {present,resume,allocate:lists.allocate,temporary,active:()=>owner===prison,openingCell:()=>cell===0x1fbb9,stats};
 }

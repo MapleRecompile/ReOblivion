@@ -1,0 +1,213 @@
+{
+  "engine": "bab38e7977dd02359eaa0b667680a01df09a5a37e39ea333f0b1ffd99892d112",
+  "host": "Apple M1 Pro, headless Chrome",
+  "mode": "#unlimited-engine-io3-packed",
+  "display": {
+    "width": 1024,
+    "height": 768,
+    "hdr": 1,
+    "bloom": 0,
+    "msaa": 0,
+    "textureMipSkip": 0,
+    "actorShadows": [
+      10,
+      10
+    ],
+    "selfShadow": 1,
+    "shadowFilter": 2,
+    "lodFadeMultipliers": [
+      15,
+      15,
+      15
+    ],
+    "treeLod": 2,
+    "grassFade": [
+      6000,
+      7000
+    ],
+    "highResolutionWater": true,
+    "waterReflections": true,
+    "waterDisplacements": true
+  },
+  "baseline": "6ceaeaf8",
+  "command": "coc ICMarketDistrictTheMerchantsInn",
+  "cell": "0x2c171",
+  "timing": "Worker Present intervals, 60 FPS budget, live HUD. Frame 1 is first accelerated prison frame. No loading frames in measured windows.",
+  "entryBefore": {
+    "start": 451,
+    "end": 1050,
+    "frames": 600,
+    "fps": 20.68,
+    "low1Fps": 12.43,
+    "p95Ms": 56.5,
+    "p99Ms": 69.8,
+    "maxMs": 95.4,
+    "overBudget": 600,
+    "drawsPerFrame": 1194.4,
+    "hitsPerFrame": 0
+  },
+  "runs": [
+    {
+      "entry": {
+        "start": 451,
+        "end": 1050,
+        "frames": 600,
+        "fps": 84.88,
+        "low1Fps": 18.65,
+        "p95Ms": 13,
+        "p99Ms": 20.9,
+        "maxMs": 194.2,
+        "overBudget": 13,
+        "drawsPerFrame": 1193.2,
+        "hitsPerFrame": 1145.2
+      },
+      "extendedEntry": {
+        "start": 451,
+        "end": 1650,
+        "frames": 1200,
+        "fps": 87.01,
+        "low1Fps": 26.79,
+        "p95Ms": 12.7,
+        "p99Ms": 17.7,
+        "maxMs": 194.2,
+        "overBudget": 20,
+        "drawsPerFrame": 1193.3,
+        "hitsPerFrame": 1145.3
+      },
+      "turn": {
+        "start": 1651,
+        "end": 2250,
+        "frames": 600,
+        "fps": 117.23,
+        "low1Fps": 54.64,
+        "p95Ms": 15.3,
+        "p99Ms": 17.9,
+        "maxMs": 18.9,
+        "overBudget": 13,
+        "drawsPerFrame": 498.46,
+        "hitsPerFrame": 464.64
+      },
+      "walk": {
+        "start": 2271,
+        "end": 2320,
+        "frames": 50,
+        "fps": 73.05,
+        "low1Fps": 64.94,
+        "p95Ms": 15,
+        "p99Ms": 15.4,
+        "maxMs": 15.4,
+        "overBudget": 0,
+        "drawsPerFrame": 1526.64,
+        "hitsPerFrame": 1461.22
+      }
+    },
+    {
+      "entry": {
+        "start": 451,
+        "end": 1050,
+        "frames": 600,
+        "fps": 82.52,
+        "low1Fps": 19.51,
+        "p95Ms": 15.7,
+        "p99Ms": 22.1,
+        "maxMs": 130.3,
+        "overBudget": 18,
+        "drawsPerFrame": 1193.12,
+        "hitsPerFrame": 1145.12
+      },
+      "extendedEntry": {
+        "start": 451,
+        "end": 1650,
+        "frames": 1200,
+        "fps": 85.45,
+        "low1Fps": 27.79,
+        "p95Ms": 14.1,
+        "p99Ms": 18.4,
+        "maxMs": 130.3,
+        "overBudget": 20,
+        "drawsPerFrame": 1193.16,
+        "hitsPerFrame": 1145.14
+      },
+      "turn": {
+        "start": 1651,
+        "end": 2250,
+        "frames": 600,
+        "fps": 118.06,
+        "low1Fps": 52.77,
+        "p95Ms": 15.4,
+        "p99Ms": 17.5,
+        "maxMs": 20.8,
+        "overBudget": 13,
+        "drawsPerFrame": 497.44,
+        "hitsPerFrame": 463.67
+      },
+      "walk": {
+        "start": 2271,
+        "end": 2320,
+        "frames": 50,
+        "fps": 71.91,
+        "low1Fps": 60.24,
+        "p95Ms": 14.9,
+        "p99Ms": 16.6,
+        "maxMs": 16.6,
+        "overBudget": 0,
+        "drawsPerFrame": 1527.8,
+        "hitsPerFrame": 1462.38
+      }
+    }
+  ],
+  "door": {
+    "sample": "128 x 16 A32B32G32R32F CreateTexture, then check control after crossing the door",
+    "route": [
+      "ICMarketDistrictTheBestDefense",
+      "ICMarketDistrictAFightingChance",
+      "ICMarketDistrictTheMainIngredient",
+      "ICMarketDistrictTheMerchantsInn"
+    ],
+    "before": {
+      "heapUsed": 19097280,
+      "virtualFree": 67117056,
+      "textureCPUBytes": 372940828,
+      "waterHresult": "0x0",
+      "extra32KiBReservations": 0,
+      "result": {
+        "cell": "0x1bd20",
+        "hudMode": 1,
+        "draws": 653
+      }
+    },
+    "after": {
+      "heapUsed": 19084928,
+      "virtualFree": 426270720,
+      "textureCPUBytes": 372842480,
+      "waterHresult": "0x0",
+      "extra32KiBReservations": 0,
+      "result": {
+        "cell": "0x1bd20",
+        "hudMode": 1,
+        "draws": 653
+      }
+    },
+    "pressure": "Prison to inn only. Attempt 1100 extra 32 KiB guest heap reservations after the L16 map. No HRESULT or guest state overrides.",
+    "pressureBefore": {
+      "heapUsed": 117372624,
+      "virtualFree": 67764224,
+      "textureCPUBytes": 442466960,
+      "waterHresult": "0x8876017c",
+      "extra32KiBReservations": 997,
+      "result": "invalid 0x0 881d5b"
+    },
+    "pressureAfter": {
+      "heapUsed": 54003936,
+      "virtualFree": 427618304,
+      "textureCPUBytes": 442499728,
+      "waterHresult": "0x0",
+      "extra32KiBReservations": 1100,
+      "result": {
+        "cell": "0x1bd20",
+        "hudMode": 1,
+        "draws": 663
+      }
+    }
+  }
+}

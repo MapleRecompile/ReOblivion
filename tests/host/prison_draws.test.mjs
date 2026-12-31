@@ -309,6 +309,30 @@ test('a different shader layout or number of lights stays on the guest path',()=
   }
 });
 
+test('The Merchants Inn warms independently of the opening cell and releases hooks at the door',()=>{
+  const {scene,draw,packet,write,get,target}=fixture();
+  packet.vs.result.reflection.floatRegionBytes=64;
+  for (const id of [0x1fbb9,0x2c171,0x1fbb9,0x2c171]) {
+    write(cell+12,id);
+    for (let i=0;i<4;i++) {
+      scene.present();
+      assert.equal(scene.active(),true);
+      assert.equal(scene.openingCell(),id===0x1fbb9);
+      draw(a,260);
+      assert.equal(draw(b,260),i===3);
+    }
+  }
+  write(list+24,1); // Loading menu (1007)
+  scene.present();
+  assert.equal(scene.active(),false);
+  assert.equal(get(slot),method);
+  assert.equal(target.beforeMutation,undefined);
+  write(list+24,0);write(cell+12,0x5e1f);
+  scene.present();
+  assert.equal(scene.active(),false);
+  assert.equal(scene.openingCell(),false);
+});
+
 test('switching out of the cell drops old bindings even if the same addresses return',()=>{
   const {scene,draw,packet,write,get,target}=fixture();
   packet.vs.result.reflection.floatRegionBytes=64;

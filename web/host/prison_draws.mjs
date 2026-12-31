@@ -3,8 +3,8 @@ import {prisonCasters} from './prison_casters.mjs';
 import {prisonFaces} from './prison_faces.mjs';
 import {prisonSkin} from './prison_skin.mjs';
 
-// Opening cell, TES4 1.0.228. The same mesh may appear in several
-// lighting passes, with a different list of lights in each one.
+// Opening cell and The Merchants Inn, TES4 1.0.228. A mesh can appear
+// in multiple passes with a different list of lights in each one.
 // [light slots, vertex constant bytes, pixel constant bytes]. The
 // 4096-byte vertex bank contains a skinned mesh's bone palette.
 // The escort fight can draw nearly 3,000 packets per frame. Each
@@ -199,16 +199,19 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
         (verify && !matches(row.values,32,16))) return false;
     return skin.light(model,point,out,verify?0:64) && (!verify || matches(row.values,64,3));
   }
-  function active(table) {
+  function activeCell(table) {
     const list=get(0xabee6c),player=get(0xad51d4);
     // HUD must be open, with no message, tutorial, loading or character menu.
     if (!valid(list,176) || rt.view.getUint16(0xabee72,true)<44 || !valid(player,68) ||
         !get(list+12) || get(list) || get(list+140) || get(list+40) ||
         get(list+64) || get(list+68) || get(list+172) ||
         get(0xab3104)!==1024 || get(0xab3108)!==768 || rt.guest[0xad94e4]!==1 ||
-        get(get(0xae8000))!==table) return false;
+        get(get(0xae8000))!==table) return 0;
     const cell=get(player+64);
-    return valid(cell,16) && get(cell+12)===0x1fbb9;
+    const id=valid(cell,16)?get(cell+12):0;
+    if (id===0x1fbb9) return id;
+    // COC sets the inn cell before the loading screen (1007) closes.
+    return id===0x2c171 && !get(list+24)?id:0;
   }
   function clear() {
     meshes.clear();buckets.fill(0);worlds.length=0;poses.clear();created=frame=used=0;
@@ -933,5 +936,5 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
     if (row.dynamic) streamHits++;
     return true;
   }
-  return {recycle,mutate,append,skipEmpty,prepare,record,active,present,clear,stats:()=>({hits,created,batched,streamHits,faceLights,recycled,partitions,extraLights,skinHits,skinShadows,maskedShadows,...casters.stats()})};
+  return {recycle,mutate,append,skipEmpty,prepare,record,activeCell,present,clear,stats:()=>({hits,created,batched,streamHits,faceLights,recycled,partitions,extraLights,skinHits,skinShadows,maskedShadows,...casters.stats()})};
 }

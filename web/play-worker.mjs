@@ -177,7 +177,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     return code;
   };
   const batcher=batchPoll===true || scene?(await import('./play-poll.mjs')).batchPoll(rt):null;
-  let polls=batchPoll===true?batcher:null,openingCell=false;
+  let polls=batchPoll===true?batcher:null,accelerated=false,openingCell=false;
   if (!panel.advance) status('Starting the game…');
   for (let i=0;;i++) {
     const stop=polls?polls.next(i):rt.poll(65536);
@@ -210,18 +210,20 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     }
     if (swapped) {
       rt.saves?.endFrame();
-      // Present has drained the encoder and counted the final poll.
-      // Switch both policies only between frames and restore the
-      // launch configuration when leaving the opening cell.
-      if (scene && openingCell!==scene.active()) {
-        openingCell=scene.active();
+      // Change renderer and polling policy only after Present has
+      // drained the encoder. Voice read-ahead is specific to the prison.
+      if (scene && accelerated!==scene.active()) {
+        accelerated=scene.active();
+        if (mergePasses!==true) target.setMergePasses(accelerated);
+        if (batchPoll!==true) polls=accelerated?batcher:null;
+      }
+      if (scene && openingCell!==scene.openingCell()) {
+        openingCell=scene.openingCell();
         voiceCache=openingCell && profile.cachedReads?guardVoices(source):undefined;
         if (openingCell && profile.cachedReads) prisonAssets??=warmPrisonAssets(source);
         void voiceCache?.warm('taunt');
         // A restored game can start mid-conversation without a prior line.
         if (panel.selection) void voiceCache?.warm('arrival');
-        if (mergePasses!==true) target.setMergePasses(openingCell);
-        if (batchPoll!==true) polls=openingCell?batcher:null;
       }
       if (panel.advance) {
         const result=panel.advance(rt);
