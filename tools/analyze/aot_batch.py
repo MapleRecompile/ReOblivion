@@ -19,6 +19,14 @@ def candidates(report):
 
     for row in report['observations']:
         add(row['target'],'observed',status=row['status'])
+    coverage=report.get('indirectCoverage',{})
+    for edge in coverage.get('edges',[]):
+        add(edge['target'],'observed-indirect',edge['site'],edge['status'])
+    for hint in coverage.get('hints',[]):
+        add(hint['target'],hint['kind']+'-hint',hint['source'],hint['status'])
+    for kind,group in report.get('totals',{}).get('commands',{}).items():
+        for target in group['missing']:
+            add(target,'command-'+kind)
     for row in report['direct']:
         add(row['target'],'direct',row['block'],row['status'])
     for row in report['switches']:
@@ -52,11 +60,11 @@ def candidates(report):
     for pc,row in groups.items():
         kinds=row['kinds']
         check=checks.get(pc,'')
-        if 'observed' in kinds:
+        if kinds & {'observed','observed-indirect'}:
             priority='0-observed'
         elif row['status']!='missing' or check in ('conflict','review-code','inside-instruction','split-required'):
             priority='5-boundary-or-code'
-        elif kinds & {'direct','switch'}:
+        elif kinds & {'direct','switch','command-console','command-parser'}:
             priority='1-control-flow'
         elif check in ('review-rtti','review-destructor','review-havok-release') or kinds-{'trace-table','table'}:
             priority='2-structural'
@@ -79,6 +87,17 @@ def write_batch(report,directory):
             writer=csv.DictWriter(output,fieldnames=columns.split())
             writer.writeheader()
             writer.writerows(rows)
+    edges=report.get('indirectCoverage',{}).get('edges',[])
+    columns='block site op operand target status hits'
+    write('aot-indirect.csv',columns,edges)
+    write('aot-synthetic.csv',columns,report.get('syntheticCoverage',{}).get('edges',[]))
+    hits=Counter()
+    targets=Counter()
+    for edge in edges:
+        hits[edge['site']]+=edge['hits']
+        targets[edge['site']]+=1
+    write('aot-indirect-sites.csv','block site op operand targets hits',
+          (dict(site,targets=targets[site['site']],hits=hits[site['site']]) for site in report.get('indirect',[])))
     rows=candidates(report)
     columns='priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots reports'
     write('aot-unmapped.csv',columns,rows)

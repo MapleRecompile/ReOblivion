@@ -18,7 +18,7 @@ import {registry} from './registry.mjs';
 import {desktop} from './desktop.mjs';
 import {profileServices} from '../vfs/profile.mjs';
 import {semaphores} from './semaphore.mjs';
-import {resumeQuery} from './cpu.mjs';
+import {resumeQuery,timestamp} from './cpu.mjs';
 import {processClock} from './time.mjs';
 import {englishLocale} from './locale.mjs';
 import {processInfo} from './process.mjs';
@@ -195,5 +195,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,poll,pollBatch,run,stats,saves,timestamp:()=>timestamp(time),serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }

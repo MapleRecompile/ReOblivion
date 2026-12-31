@@ -230,6 +230,47 @@ class GapScan(unittest.TestCase):
         raw[0x1005]=0xb8 # mov eax, imm32 instead of push
         self.assertFalse(pairs())
 
+    def test_indirect_edges_are_distinct_from_return_and_table_hints(self):
+        from tools.analyze.aot_batch import candidates
+        raw=bytearray(0x600000)
+        raw[0x1000:0x1008]=bytes.fromhex('c701 00b09e00 ffd0')
+        raw[0x1100:0x1102]=bytes.fromhex('ff20')
+        raw[0x5eb000:0x5eb008]=bytes.fromhex('00114000 00124000')
+        image=SimpleNamespace(data=raw,md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x1008,'indirect-call',()),0x1100:(0x1102,'indirect-jump',())}
+        host=dict(unbound=[],wasmSha256='a',supplementSha256='b')
+        edge=dict(block='0x401000',site='0x401006',target='0x401100',hits='0x10000')
+        jump=dict(block=0x401100,site=0x401100,target=0x401210,hits=1)
+        build=dict(wasmSha256='a',indirectEdges=dict(edges=[edge,jump,jump,edge|dict(site=0x401005)]))
+        event=dict(reason='unmapped',pc=0x401200,returnPC=0x401008,
+                   candidates=[dict(base=0x9eb000,offset=4),dict(base=0x9eb004,offset=0),
+                               dict(base=0x9eb000,offset=0)])
+        traces=[dict(build=build,stop=event),build|dict(wasmSha256='c'),
+                build|dict(supplementSha256='c'),build|dict(synthetic=True),
+                dict(wasmSha256='a',stop=event|dict(returnPC=0x401102))]
+        report=audit(image,rows,{},host,traces)
+        cov=report['indirectCoverage']
+        self.assertEqual([(e['op'],e['hits'],e['status']) for e in cov['edges']],
+                         [('call',65536,'mapped'),('jmp',2,'missing')])
+        self.assertEqual([h['source'] for h in cov['hints']],['0x00401006','0x009EB000[1]'])
+        self.assertEqual(report['totals']['syntheticCoverage']['hits'],65538)
+        self.assertEqual(report['totals']['indirectCoverage']['missingTargets'],1)
+        self.assertEqual(len(report['vtables']),1)
+        self.assertEqual(report['vtables'][0]['slots'],2)
+        self.assertIn(('0x00401210','0-observed','observed-indirect'),
+                      [(r['targetVA'],r['priority'],r['evidence']) for r in candidates(report)])
+
+    def test_table_end_checks_location_and_content(self):
+        from tools.analyze.aot_gaps import TABLE_ENDS, table_runs
+        raw=bytearray(0x650000)
+        img=SimpleNamespace(data=raw)
+        for slot,tag in TABLE_ENDS.items():
+            raw[slot-4:slot]=(0x401010).to_bytes(4,'little')
+            raw[slot:slot+len(tag)]=tag
+            self.assertEqual(list(table_runs(img,{slot-4})),[(slot-4,[0x1010])])
+            raw[slot:slot+4]=(0x401020).to_bytes(4,'little')
+            self.assertEqual(next(table_runs(img,{slot-4}))[1][:2],[0x1010,0x1020])
+
     def test_character_proxy_names_are_not_slots(self):
         from tools.analyze.aot_gaps import table_runs
         raw=bytearray(0x641d00)

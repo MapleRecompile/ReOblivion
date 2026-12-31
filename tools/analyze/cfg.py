@@ -148,14 +148,14 @@ class Graph:
                     self.add(r,'vtable',slot+i*4)
         self.discover_switches(self.switch_sites)
 
-    def discover_switches(self, sites):
+    def discover_switches(self, sites, *, guarded=None):
         """Resolve selected dispatches without also promoting newly observed vtables."""
         for pc in sorted(sites):
             pe.require(pc in self.switch_sites,'unseen switch site')
             if pc in self.switches:
                 continue
             start = pc
-            for _ in range(3):
+            for _ in range(4 if guarded else 3):
                 prev = start-1
                 while prev >= self.text[0] and self.sizes[prev]==INTERIOR:
                     prev-=1
@@ -168,6 +168,8 @@ class Graph:
                 if r>=pc:
                     break
             row = switch(self.image.data,trace,self.direct.__contains__)
+            if not row and guarded and not any(r in self.direct for r,_,_ in trace[1:]):
+                row = guarded(self.image,trace)
             if not row:
                 continue
             ranges = [(row['table'],4*len(row['targets']))]

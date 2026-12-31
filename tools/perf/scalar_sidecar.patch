@@ -92,8 +92,8 @@
      if (threads?!threads.tasks.has(thread):thread!==1) return false;
      return gui.post(thread,msg);
    }
--  return {step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
-+  return {sidecarActive:!!candidate,idleTurns:()=>idleTurns,step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+-  return {step,poll,pollBatch,run,stats,saves,timestamp:()=>timestamp(time),serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
++  return {sidecarActive:!!candidate,idleTurns:()=>idleTurns,step,poll,pollBatch,run,stats,saves,timestamp:()=>timestamp(time),serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
  }
 --- a/web/host/startup.mjs
 +++ b/web/host/startup.mjs

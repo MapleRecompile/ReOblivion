@@ -2,13 +2,66 @@
 
 当前适用 1.0.228 英文版。在项目根目录下运行。无需启动游戏或下载资源。
 
+### 离线检查实际播放器
+
+```sh
+.venv/bin/python -m tools.analyze.aot_gaps --player --history-only
+.venv/bin/python -m tools.analyze.aot_gaps --player --batch --report
+node tests/host/console.mjs
+```
+
+有本机停点时可追加 `--trace build/play-stops`。第一条只需要已导出的源码映射和停点记录，无需启动游戏。第二条还需要锁定的英文版分析输入和本机发布构建。它核对主引擎和补充模块的映射、实际分派入口和构建摘要，实例化宿主以检查导入，不进入游戏。CSV 和完整 JSON 位于 `analysis/tes4-1.0.228-cb6aa2fb/player/`，与默认的 post 扫描分开。第三条直接用 Wasm 和合成内存测试命令，无需存档或游戏窗口。
+
+[本机结果](../reports/tes4-1.0.228-cb6aa2fb/aot-player.json)包括 418,733 个主引擎块与 13,980 个补充块。合并历史和本地记录后，134 份报告中 131 个不同的停点均有入口。直接后继、已识别的有界跳转表、控制台执行函数、命令参数解析器和虚表候选的静态缺口均为零。58 个有调用点的未绑定宿主导入单列。静态扫描无法证明所有动态目标都已覆盖。
+
+### 虚表候选复核
+
+[逐地址记录](../reports/tes4-1.0.228-cb6aa2fb/aot-virtual-closure.csv)列出原始表和从零开始的槽号。首轮 533 个候选中，523 个函数入口展开为 8,567 块。另有 9 个字符串片段和 1 个浮点常量区的数值。扫描在锁定映像的对应槽位核对数据签名并截止，保留其他表中相同数值的独立判断。原先标为 review-code 的 0x0078CE90 含有真实 INT3 路径，执行到 0x0078CF0B 时仍会停止。
+
+第二轮从新增代码的写表指令再找到 54 个入口，展开为 807 块。第三次扫描没有新增候选。导出器根据原始映像及已验证源码映射重建两批入口，校验排序后的 RVA 摘要，检查指令边界、交叠和后继。补充模块共有 24 处有界分派和 12 处保留运行时取址的虚函数尾跳转。53 处 RDTSC 另拆出续执行块，使用与主引擎一致的时钟。虚表相关共增加 9,427 块。
+
+### 间接调用覆盖
+
+离线回归使用上面生成的播放器审计结果。下面的测试执行分派块后停在目标入口，使用合成寄存器和对象，独立于实际游玩数据。
+
+```sh
+node tests/host/indirect.mjs build/release build/indirect-fixture.json
+.venv/bin/python -m tools.analyze.aot_gaps --player --batch --trace build/play-stops \
+  --trace build/indirect-fixture.json --report
+```
+
+131 次控制台调用和 24 次虚函数尾跳转覆盖 13 个分派点、147 个不同的调用点和目标组合。结果在 `syntheticCoverage` 和 `aot-synthetic.csv` 中。另检查计时指令的续执行、寄存器和 INT3。合成测试不会计入实际运行的命中数。
+
+可选的运行时诊断需要单独运行跟踪路线。为 `tools/trace.mjs` 的 post 路线加 `--trace-indirect`。使用发布版时，先运行上方的播放器审计，然后使用以下形式，可在末尾添加原有路线选项。
+
+```sh
+node tools/trace.mjs build/release generated/release/engine/initializers/initializers.json \
+  --trace-indirect --player-blocks > build/indirect-route.json
+.venv/bin/python -m tools.analyze.aot_gaps --player --batch --trace build/indirect-route.json \
+  --trace build/play-stops --trace build/indirect-fixture.json --report
+```
+
+本次未挂载玩家资源，启动诊断在 CopyFileA 请求模板时按预期结束。21 个分派点产生 12,862 个不同组合，其中 12,828 个集中在 0x00960403，全部已有映射。该结果只覆盖早期初始化。
+
+诊断模式逐块执行，速度较慢，不用于 FPS 测量。只在一个块成功结束后记录实际后继，不跨宿主调用或线程切换配对。每次最多保留 65,536 个不同组合，超出后置 `overflow`。分析器核对构建、块和指令地址，合并相同组合的命中次数。`aot-indirect.csv` 记录已观测目标，`aot-indirect-sites.csv` 列出所有分派点，包括尚未命中的位置。缺失的观测目标列为 0 级。正常播放器仅在未映射停点采集有限线索，详见[试玩页面的未映射地址](#试玩页面的未映射地址)。
+
+### 控制台执行与参数解析
+
+原版在 `0x4f2ad0` 按编号查找命令。控制台使用 `0x100..0x182`，常规脚本使用 `0x1000..0x116a`。控制台按 `0x50cbc2` 间接调用表项的 +24 执行函数。以 `tgm` 为例，入口是 `0x4f77a0`，返回到 `0x50cbc4`，实际读写无敌标志 `0xae475f`。有参数的命令还可能先进入 +28 的解析函数 `0x4f3d90`。
+
+[表校验](../tools/export/console.py)核对上下界、步长、表摘要、名称、参数布局与执行调用点。131 条命令共有 129 个不同的执行函数。另核对脚本表的三种解析器。[批量补译](../tools/export/supplement.py)沿直接后继和有界跳转表反复展开至队列为空，已有块保留原路径，遇到重叠、未识别的间接跳转或不支持的翻译即中止。五处跳转表包括在比较和 JA 之间保存 ESI 的情形。命令执行新增 3,102 块，解析新增 371 块。另从 21 组动画关键帧注册、控制台输出与访问器、Havok 释放方法核对 78 个缺失入口，新增 706 块。合计新增 4,179 块。
+
+维护者可以按[发布说明](ci-release.md)重新导出。补充模块和 `blocks.jsonl` 从同一份块集合生成。新候选须核对注册来源、指令边界和实际分派，不能把 CSV 整表作为翻译种子。未收录的地址仍会记录停点，不能跳过未知调用继续运行。
+
+[离线回归](../tests/host/console.mjs)核对 131 个查找结果，检查 `tgm` 和 `ToggleGodMode` 的状态及输出文本，以及 `tai`、`tcai`、`tcl` 的双向切换。参数测试覆盖可选参数、整数、必填参数缺失和字符串，包括 `fov 85`、`tmm 1` 和 `coc ICMarketDistrict`。参数测试未执行传送或修改地图，也未逐条运行全部命令。
+
 ### 一次列出未映射地址
 
 ```sh
 .venv/bin/python -m tools.analyze.aot_gaps --batch
 ```
 
-这会开启 `--history --closure --virtual`，再对候选入口做一次联合试走。在 `analysis/tes4-1.0.228-cb6aa2fb/` 下查看三份 CSV。当前地址清单在 `aot-unmapped.csv`，假设补译后的下一批线索在 `aot-lookahead.csv`，系统导入在 `aot-unbound-imports.csv`。可以重复传入 `--trace 文件名` 合并未入库的停点。完整证据在同目录的 `aot-gaps.json`。
+这会开启 `--history --closure --virtual`，再对候选入口做一次联合试走。在 `analysis/tes4-1.0.228-cb6aa2fb/` 下查看 CSV。当前地址清单在 `aot-unmapped.csv`，假设补译后的下一批线索在 `aot-lookahead.csv`，系统导入在 `aot-unbound-imports.csv`。可以重复传入 `--trace 文件名` 合并未入库的停点。完整证据在同目录的 `aot-gaps.json`。
 
 按客体 VA 去重。优先处理 0 级实际未映射、1 级直接边与跳转表。2 级包括 RTTI、已辨认的析构和回调候选。3 级来自跟踪涉及的表，4 级是其余表。5 级须先核查指令或块边界及冲突。来自同一虚表的地址可以按 `sitesOrSlots` 中的表地址分组，方括号内为从零开始的槽号。引用次数是来源数，不是运行频次。单独的系统导入表只列有调用点的未绑定符号。
 
@@ -16,7 +69,7 @@
 
 ### 抓取物体时的 0x7dc610
 
-发布版在 `hkMouseSpringAction` 虚表 `0xa41b88` 的槽 3 停止。该方法向实体数组追加动作所引用的刚体，容量不足时先调用游戏的 `0x749690` 扩容，再从 `0x7dc62f` 继续。[补译器](../tools/export/mouse_spring.py)核对构造函数和整张虚表，从缺失的槽 2、3、5、6 追踪直接后继，加入 42 个基本块。播放器通过原有的校验模块按地址分派，保留未知地址的错误报告。
+发布版在 `hkMouseSpringAction` 虚表 `0xa41b88` 的槽 3 停止。该方法向实体数组追加动作所引用的刚体，容量不足时先调用游戏的 `0x749690` 扩容，再从 `0x7dc62f` 继续。[补译器](../tools/export/supplement.py)核对构造函数和整张虚表，从缺失的槽 2、3、5、6 追踪直接后继，加入 42 个基本块。播放器通过原有的校验模块按地址分派，保留未知地址的错误报告。
 
 构建发布版后运行 `node tests/host/mouse_spring.mjs`。测试使用发布版调度器和实际补充模块，分别从 0、1、3 个元素开始，覆盖原地追加和扩容，检查返回值、栈平衡、保留寄存器、已有元素与边界。该测试未覆盖整段拖动物体的物理模拟。
 
@@ -428,7 +481,9 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 
 ### 试玩页面的未映射地址
 
-本机 `node tools/play.mjs` 启动时核对构建清单与实际 Wasm 的 SHA-256。浏览器从 Wasm 响应取得该摘要。遇到 `unmapped` 时，Worker 在停止前向同一服务报告 PC 和最后执行的位置。服务只接受同源请求、已核验的摘要和两个 32 位地址。按构建与 PC 留下首次记录，每个在内存中跟踪的构建最多接收 256 个不同目标，文件位于 Git 忽略的 `build/play-stops/`。
+本机 `node tools/play.mjs` 启动时核对构建清单与实际 Wasm 的 SHA-256。浏览器从 Wasm 响应取得该摘要。遇到 `unmapped` 时，Worker 在停止前向同一服务报告 PC 和引擎停点地址。仅附带位于代码段的候选返回地址和最多 4 个只读表地址与槽偏移，不发送寄存器、对象指针或栈内容。服务校验同源请求、构建摘要、地址范围和偏移对齐，按目标与线索组合去重。每个构建最多接收 256 组，文件位于 Git 忽略的 `build/play-stops/`。更改采集代码后重启本机服务。
+
+离线审计只将返回地址与恰好结束于该地址的间接 CALL 关联，并在有静态证据的表内核对槽值和边界。尾跳转可能保留上层返回地址。上述线索只进入 `indirectCoverage.hints`，不会增加实际调用命中数或改变表边界。
 
 本机替换构建时，先在单独目录完成编译和测试，再用目录重命名更新 `build/post` 和 `generated/post`。勿原地改写正在发送的文件。刷新页面时，服务会从新打开的文件句柄核对摘要并用同一文件句柄发送。原有标签页继续执行各自已加载的版本。服务在同一次运行中最多跟踪四个已核验的构建，接收旧标签页上报的地址。清单与文件不匹配时返回 409，切换完成后可以重试。若更改内存布局、资源清单或导入配置，需要重启服务。刷新会中断当前游戏，请先保存。
 

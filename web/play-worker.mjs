@@ -1,3 +1,4 @@
+import {indirectHints} from './host/indirect.mjs';
 import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
 import {guardVoices,prisonVoice,scanVoice,warmPrisonAssets} from './host/prison_voice.mjs';
@@ -194,19 +195,14 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
       metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
       if (scene?.resume(stop)) continue;
-      // The pinned engine also omits hkMouseSpringAction. Load on the
-      // first virtual call, then let the module dispatch its exact PCs.
-      // This includes the continuation after the game grows the array.
-      if (stop.reason==='unmapped' && !menuBlock &&
-          (stop.pc===0x7dc610 || stop.pc===0x76e320 || stop.pc===0x76e250 || stop.pc===0x76e2a0 ||
-           stop.pc===0x84ce9d || stop.pc===0x84ce96 || stop.pc===0x58e560 || (stop.pc>=0x5d0d6f && stop.pc<=0x5d1bb0))) {
-        menuBlock=await legacyMenu(w);
-      }
+      // The verified supplement has its own exact PC switch. Probe it
+      // on the first miss, including shared parsers and indirect callbacks.
+      if (stop.reason==='unmapped' && !menuBlock) menuBlock=await legacyMenu(w,rt.timestamp);
       if (stop.reason==='unmapped' && menuBlock && w.pc()===stop.pc && menuBlock(w.regs(),w.guest())) continue;
       let saved;
       if (stop.reason==='unmapped' && wasmSha256) {
         const {pc,site,reason}=stop;
-        const ok=await fetch('/unmapped',{method:'POST',body:JSON.stringify({pc,site,reason,wasmSha256}),
+        const ok=await fetch('/unmapped',{method:'POST',body:JSON.stringify({pc,site,reason,wasmSha256,...indirectHints(rt,stop)}),
           signal:AbortSignal.timeout(2000)}).then(r=>r.ok,()=>false);
         saved=ok?'Stop location recorded':'Could not record the stop location';
       }

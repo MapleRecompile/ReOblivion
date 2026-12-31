@@ -78,3 +78,63 @@ class Batch(unittest.TestCase):
                 row=candidates(report)[0]
                 self.assertEqual(row['afterCheckpoint'],stage if new else '')
                 self.assertEqual(row['priority'],'3-trace-table' if new else '4-table')
+
+
+class PlayerCoverage(unittest.TestCase):
+    def test_command_callbacks_are_direct_evidence(self):
+        from tools.analyze.aot_batch import candidates
+        report = dict(observations=[], direct=[], switches=[], callbacks=[], resourceCallbacks=[],
+                      globalCallbacks=[], vtables=[], totals=dict(commands={
+                          'console': {'missing': ['0x004F77A0']},
+                          'parser': {'missing': ['0x004F3D90']}}))
+        rows = candidates(report)
+        self.assertEqual([(r['priority'],r['evidence']) for r in rows],
+                         [('1-control-flow','command-parser'),('1-control-flow','command-console')])
+
+    def test_verified_supplement_covers_command_entries_and_all_direct_successors(self):
+        import json
+        from tools.analyze.aot_gaps import player_blocks
+        from tools.analyze.pe import ROOT
+        base = ROOT/'generated/release/engine'
+        extra = player_blocks(base,json.loads((base/'manifest.json').read_bytes()))
+        self.assertTrue({0xf77a0,0xf3d90,0xf6590,0xf65b0,0x3dc610} <= extra.keys())
+        self.assertNotIn(0xf77a1,extra)
+        self.assertEqual(len(extra),13980)
+        self.assertTrue({0x38ce90,0x457830,0x2d9e90,0x40a000} <= extra.keys())
+        self.assertEqual(extra[0x38cf0b][1],'trap')
+        self.assertEqual(sum(kind=='switch' for _,kind,_ in extra.values()),24)
+        self.assertEqual(sum(kind=='indirect-jump' for _,kind,_ in extra.values()),12)
+        queries=[(e,edges) for e,kind,edges in extra.values() if kind=='cpu-query']
+        self.assertEqual(len(queries),53)
+        self.assertTrue(all(edges==(e,) and e in extra for e,edges in queries))
+        with (base/'source-map.json').open() as stream:
+            mapped = {int(line[1:11],16) for line in stream if line.startswith('"')}
+        self.assertTrue(mapped.isdisjoint(extra))
+        mapped.update(extra)
+        self.assertFalse({t for _,_,targets in extra.values() for t in targets} - mapped)
+
+    def test_reviewed_virtual_cohorts_and_rejected_data(self):
+        import json
+        from collections import Counter
+        from tools.analyze import pe
+        from tools.analyze.aot_gaps import TABLE_ENDS, player_blocks
+        from tools.analyze.evidence import word
+        root=pe.ROOT/'generated/release/engine'
+        extra=player_blocks(root,json.loads((root/'manifest.json').read_bytes()))
+        with (pe.REPORT/'aot-virtual-closure.csv').open() as stream:
+            rows=list(csv.DictReader(stream))
+        self.assertEqual(Counter((r['round'],r['decision']) for r in rows),
+                         {('1','mapped'):523,('1','text'):9,('1','numeric'):1,('2','mapped'):54})
+        self.assertEqual(len({r['targetVA'] for r in rows}),len(rows))
+        image=pe.load()[0] if pe.EXE.exists() else None
+        for row in rows:
+            target=int(row['targetVA'],16)
+            mapped=row['decision']=='mapped'
+            self.assertEqual(target-pe.BASE in extra,mapped,row)
+            for ref in row['tableAndSlot'].split():
+                table,slot=ref[:-1].split('[')
+                addr=int(table,16)-pe.BASE+4*int(slot)
+                if not mapped:
+                    self.assertTrue(addr in TABLE_ENDS or addr==0x63888c,row)
+                if image:
+                    self.assertEqual(word(image.data,addr),target,row)

@@ -19,7 +19,8 @@ const binary=await readFile(join(process.argv[2]??'build/refined','oblivion.wasm
 const stamps=[];
 const start=performance.now();
 function mark(stage) { stamps.push({stage,ms:Math.round((performance.now()-start)*100)/100}); }
-const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
+const {instance}=await WebAssembly.instantiate(binary,{});
+let w=instance.exports;
 mark('instantiate');
 const readStats={};
 const pitVoiceReads=process.argv.includes('--follow-ambush')?[]:null;
@@ -82,6 +83,22 @@ const sha=value=>createHash('sha256').update(value).digest('hex');
 const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
   layoutSha256:sha(JSON.stringify(layout)),importsSha256:sha(JSON.stringify(imports)),
   cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
+if (process.argv.includes('--trace-indirect')) {
+  const {traceIndirect}=await import('./analyze/indirect.mjs');
+  const playerBlocks=process.argv.includes('--player-blocks');
+  const path=playerBlocks?'player/aot-gaps.json':'aot-gaps.json';
+  const audit=JSON.parse(await readFile(new URL('../analysis/'+build.profile+'/'+path,import.meta.url)));
+  let supplement;
+  if (playerBlocks) {
+    const {verifiedMenu}=await import('../web/host/menu_settings.mjs');
+    const text=await readFile(join(process.argv[2],'menu_blocks_local.mjs'),'utf8');
+    supplement=await verifiedMenu(w,text,()=>runtime.timestamp());
+    build.supplementSha256=audit.supplementSha256;
+  }
+  const probe=traceIndirect(w,audit,build.wasmSha256,{supplement});
+  w=probe.driver;
+  build.indirectEdges=probe.sample;
+}
 mark('profile');
 const services=[];
 if (process.argv.includes('--unregistered-graph')) {

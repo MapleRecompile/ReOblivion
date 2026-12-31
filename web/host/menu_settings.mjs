@@ -119,18 +119,36 @@ export function menuSettings({view,saveOptions,display}) {
   };
 }
 
-// Some player engines omit the Options menu and Havok mouse spring methods.
+// Some player engines omit Options, mouse spring, virtual and console handlers.
 // The static player also serves older, hash-pinned experimental engines.
-export async function legacyMenu(w) {
+export async function legacyMenu(w,timestamp) {
   const response=await fetch(new URL('./menu_blocks_local.mjs',import.meta.url));
   if (!response.ok) return;
-  const encoded=/^export default '([A-Za-z0-9+/=]+)';\n$/.exec(await response.text())?.[1];
+  return verifiedMenu(w,await response.text(),timestamp);
+}
+
+export async function verifiedMenu(w,text,timestamp) {
+  const encoded=/^export default '([A-Za-z0-9+/=]+)';\n$/.exec(text)?.[1];
   if (!encoded) throw Error('invalid menu blocks');
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==
-      '6398e53699a950dcbd6d98e973ddfd7cbfd3cf12aa2998a9346ffd600e6b3318')
+      '7f3ee06c33c2e77897cef015e53fdaf4e7ebe0c9bb197d8561bd52267bbee564')
     throw Error('unverified menu blocks');
   const {instance}=await WebAssembly.instantiate(bytes,{env:{memory:w.memory}});
-  return instance.exports.menu;
+  const dispatch=instance.exports.menu;
+  return (regs,guest)=>{
+    const result=dispatch(regs,guest);
+    if (result===-6 && timestamp) {
+      // The verified block already advanced EIP past the two-byte RDTSC.
+      const cpu=new Uint32Array(w.memory.buffer,regs,3);
+      [cpu[0],cpu[2]]=timestamp();
+      return 1;
+    }
+    if (result<0) {
+      const reason=({5:'int3',6:'rdtsc',9:'div-error'})[-result]??'supplement fault';
+      throw Error(reason+' · 0x'+(w.pc()>>>0).toString(16));
+    }
+    return result;
+  };
 }

@@ -233,6 +233,17 @@ def resource_callbacks(data,ops):
             yield (int(ops[-1][2],16),len(args),match[1].lower().decode()),(pc,target,path)
 
 
+# The locked image places labels and constants directly after some tables.
+# Compare at the slot address, never blacklist the VA formed by those bytes.
+TABLE_ENDS={
+    0x5f238c: b'..\\\0', 0x5fb750: b'MAL\0', 0x6288b0: b'+%i\0levelup_template\0',
+    0x638858: b'vsh\0', 0x638888: b'pso\0vso\0Attempting to Retrieve',
+    0x63d1ac: bytes.fromhex('000080000ad723bc0000000085eb51b8'),
+    0x63f7a4: b'FRN\0', 0x6407b4: b'BBX\0',
+    0x641cd8: b'Vel\0Pos\0bhkCharacterProxy\0', 0x644a2c: b'Tau\0DAMPING\0',
+}
+
+
 def table_runs(image,sites):
     """Split contiguous code pointers even when a neighbor has no lifted store."""
     from tools.analyze.renderer import verify_destructor
@@ -244,9 +255,7 @@ def table_runs(image,sites):
             addr=start+4*i
             if (i and addr in sites) or not inside(RDATA,addr,4):
                 break
-            # character_proxy() verifies four slots followed by two
-            # debug labels whose bytes also look like executable VAs.
-            if addr==0x641cd8 and data.startswith(b'Vel\0Pos\0bhkCharacterProxy\0',addr):
+            if addr in TABLE_ENDS and data.startswith(TABLE_ENDS[addr],addr):
                 break
             target=word(data,addr)-BASE
             if not inside(TEXT,target):
@@ -308,22 +317,67 @@ def key_callbacks(image,rows,ops,status):
         for pc,base,target in stores if inside(TEXT,target)])
 
 
+def indirect_coverage(rows,indirect,traces,host,status,slots,*,synthetic=False):
+    """Join exact single-step edges separately from ambiguous stop hints."""
+    digest=host.get('wasmSha256')
+    by_block={number(r['block']):r for r in indirect}
+    calls={rows[b-BASE][0]+BASE:r for b,r in by_block.items() if r['op']=='call'}
+    pairs=Counter()
+    hints=set()
+    overflow=False
+    for trace in traces:
+        source=trace.get('build',trace)
+        if (not digest or source.get('wasmSha256')!=digest or
+                bool(source.get('synthetic'))!=synthetic or
+                source.get('supplementSha256',host.get('supplementSha256'))!=host.get('supplementSha256')):
+            continue
+        sample=source.get('indirectEdges',{})
+        overflow |= bool(sample.get('overflow'))
+        for edge in sample.get('edges',[]):
+            # trace.mjs prints large integers, including counts, as hex.
+            block,site,pc,hits=(number(edge.get(k)) for k in ('block','site','target','hits'))
+            row=by_block.get(block)
+            if (row and number(row['site'])==site and type(pc) is int and
+                    inside(TEXT,pc-BASE) and type(hits) is int and hits>0):
+                pairs[block,pc]+=hits
+        stop=trace.get('stop',trace)
+        if stop.get('reason')!='unmapped':
+            continue
+        target=number(stop['pc'])
+        stack=trace.get('stack') or [None]
+        ret=number(stop.get('returnPC',stack[0]))
+        if ret in calls:
+            hints.add((target,'return',calls[ret]['site']))
+        for c in stop.get('candidates',trace.get('indirect',[])) or []:
+            base,offset=number(c.get('base')),number(c.get('offset'))
+            if (type(offset) is int and not offset%4 and
+                    slots.get((base,offset))==target):
+                hints.add((target,'table',f'{pe.hx(base)}[{offset//4}]'))
+    edges=[dict(**by_block[b],target=pe.hx(pc),hits=n,status=status(pc-BASE))
+           for (b,pc),n in sorted(pairs.items())]
+    return dict(edges=edges,overflow=overflow,sites=len({b for b,_ in pairs}),
+                hints=[dict(target=pe.hx(t),kind=k,source=s,status=status(t-BASE))
+                       for t,k,s in sorted(hints)])
+
+
 def audit(image,rows,stops,host,traces=(),focus=()):
     keys=sorted(rows)
     observed=set()
     returns=set()
-    tables=set()
+    tables=defaultdict(set)
+    slots_seen={}
     context=set()
     for trace in traces:
         event=trace.get('stop',trace)
         if event.get('reason')=='unmapped':
             observed.add(number(event['pc'])-BASE)
-        for c in event.get('candidates',trace.get('indirect',[])) or []:
-            if 'base' in c:
-                tables.add(number(c['base'])-BASE)
+            for c in event.get('candidates',trace.get('indirect',[])) or []:
+                if 'base' in c and 'offset' in c:
+                    tables[number(c['base'])-BASE].add((number(c['offset']),number(event['pc'])))
         stack=trace.get('stack') or []
-        if stack:
-            returns.add(number(stack[0])-BASE)
+        ret=event.get('returnPC',stack[0] if stack else None)
+        if ret is not None:
+            returns.add(number(ret)-BASE)
     def owner(p):
         i=bisect_right(keys,p)-1
         if i>=0 and p<rows[keys[i]][0]:
@@ -476,9 +530,6 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     # MSVC RTTI and constructor stores are independent evidence. Without
     # RTTI a contiguous run may include another adjacent table, so stop
     # at every known table start and report the provenance.
-    for t in tables:
-        if inside(RDATA,t,4) and t%4==0:
-            sites[t]
     from tools.analyze.aot_virtuals import deleting_destructor, member_release_offset
     virtual=[]
     fences=[]
@@ -491,11 +542,24 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         # member release wrapper restores the base vptr, not its own.
         destructor=bool(refs) and (member_release_offset(image,t) is not None or
                                    (len(slots)==1 and deleting_destructor(image,t)==slots[0]))
-        if not rtti and len(slots)<2 and t in sites and t not in tables and not destructor:
+        # This one-slot deleting wrapper calls the member cleanup at
+        # 857850 without reinstalling its own vptr. Check the constructor,
+        # flag test, conditional free, return value and stack adjustment.
+        if t==0x658458 and slots==[0x457830] and 0x457572 in refs:
+            destructor=image.data.startswith(bytes.fromhex(
+                '568bf1e818000000f644240801740956e87ba6baff83c4048bc65ec20400'),slots[0])
+        if not rtti and len(slots)<2 and t in sites and not destructor:
             continue
+        # A sampled vptr must never split a table or admit an extra slot.
+        matched=False
+        if t in tables:
+            for i,p in enumerate(slots):
+                if (i*4,p+BASE) in tables[t]:
+                    matched=True
+                    slots_seen[t+BASE,i*4]=p+BASE
         gaps=[dict(slot=i,target=va(p),status=status(p)) for i,p in enumerate(slots) if p not in rows]
         if gaps:
-            virtual.append(dict(table=va(t),traceCandidate=t in tables,msvcRTTI=bool(rtti),deletingDestructor=destructor,
+            virtual.append(dict(table=va(t),traceCandidate=matched,msvcRTTI=bool(rtti),deletingDestructor=destructor,
                 destructorBoundary=t not in sites,stores=[va(p) for p in sorted(refs)],slots=len(slots),missing=gaps))
     virtual.sort(key=lambda r:(not r['traceCandidate'],not r['msvcRTTI'],-len(r['stores']),r['table']))
     for row in host['unbound']:
@@ -514,7 +578,16 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         missingCallbackCandidates=len({e['target'] for g in callback_rows if g['dispatch'] for e in g['entries']}),
         destructorBoundaries=len(fences),tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
         unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
-    return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
+    coverage=indirect_coverage(rows,indirect,traces,host,status,slots_seen)
+    totals['indirectCoverage']=dict(sites=coverage['sites'],pairs=len(coverage['edges']),
+        hints=len(coverage['hints']),overflow=coverage['overflow'],
+        missingTargets=len({e['target'] for e in coverage['edges'] if e['status']!='mapped'}))
+    fixtures=indirect_coverage(rows,indirect,traces,host,status,slots_seen,synthetic=True)
+    if fixtures['edges']:
+        totals['syntheticCoverage']=dict(sites=fixtures['sites'],pairs=len(fixtures['edges']),
+            hits=sum(e['hits'] for e in fixtures['edges']),overflow=fixtures['overflow'],
+            missingTargets=len({e['target'] for e in fixtures['edges'] if e['status']!='mapped'}))
+    return dict(totals=totals,indirectCoverage=coverage,syntheticCoverage=fixtures,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
                 keyCallbacks=key_groups,resourceCallbacks=resource_groups,
                 direct=missing_direct,switches=switches,globalCallbacks=globals_found,callbacks=callback_rows,vtables=virtual,
                 destructorBoundaries=fences,imports=host,stops=known_stops,indirect=indirect)
@@ -879,17 +952,42 @@ def read_traces(paths,history,executable):
             pc=number(event.get('pc'))
             pe.require(type(pc) is int and 0<=pc<=0xffffffff,f'invalid guest PC in {path}')
             sources[pe.hx(pc)].append(label)
-        elif not explicit:
+        elif not explicit and 'indirectEdges' not in build and 'indirectEdges' not in trace:
             continue
         traces.append(trace)
     return traces,sources
 
 
-def history_check(source,manifest,sources):
+def player_blocks(source, manifest):
+    """Read the verified supplemental dispatch without launching the guest."""
+    from tools.export.menu_blocks import OLD, BLOCKS
+    pe.require(manifest['files']['source-map.json']==OLD, 'wrong player base map')
+    menu=source.parent/'menu'
+    data=(menu/'blocks.jsonl').read_bytes()
+    pe.require(hashlib.sha256(data).hexdigest()==BLOCKS,'stale supplemental map')
+    extra={}
+    for line in data.splitlines():
+        start,end,kind,edges=json.loads(line)
+        pe.require(start not in extra and end>start and inside(TEXT,start,end-start),'invalid supplemental block')
+        extra[start]=(end,kind,tuple(edges))
+    cases=re.findall(r'^case (\d+): fn_([0-9a-f]{8})\(c\); break;', (menu/'menu.cpp').read_text(),re.M)
+    pe.require(len(cases)==len(extra) and {int(a)-BASE for a,b in cases if int(a)==int(b,16)}==extra.keys(),
+               'supplement does not match dispatch')
+    return extra
+
+
+def command_coverage(image,rows):
+    from tools.export.console import console_commands, command_parsers
+    groups={'console':console_commands(image), 'parser':command_parsers(image)}
+    return {name:dict(entries=len(entries),missing=[va(pc) for pc in entries if pc not in rows])
+            for name,entries in groups.items()}
+
+
+def history_check(source,manifest,sources,extra=()):
     """Check exported entry points without needing the PE or a compiled Wasm."""
     mapping=checked(source,manifest,'source-map.json')
     pe.require(len(mapping)==manifest['blocks'],'wrong block count')
-    return {pc:names for pc,names in sources.items() if pe.hx(number(pc)-BASE) not in mapping}
+    return {pc:names for pc,names in sources.items() if number(pc)-BASE not in extra and pe.hx(number(pc)-BASE) not in mapping}
 
 
 def main():
@@ -899,18 +997,22 @@ def main():
     ap.add_argument('--history',action='store_true',help='include unmapped stops from this profile reports')
     ap.add_argument('--history-only',action='store_true',help='fail if any historical unmapped PC lacks an exported entry')
     ap.add_argument('--focus',type=lambda s:int(s,0)-BASE,action='append',default=[],help='guest VA in dispatcher')
-    ap.add_argument('--source',type=Path,default=pe.ROOT/'generated/post')
-    ap.add_argument('--build',type=Path,default=pe.ROOT/'build/post')
+    ap.add_argument('--player',action='store_true',help='include the release player and verified supplemental dispatch')
+    ap.add_argument('--source',type=Path)
+    ap.add_argument('--build',type=Path)
     ap.add_argument('--report',action='store_true')
     ap.add_argument('--preflight',action='store_true',help='walk direct successors of each switch candidate')
     ap.add_argument('--closure',action='store_true',help='dry-run grouped switches and rescan newly reached blocks')
     ap.add_argument('--virtual',action='store_true',help='check virtual targets independently')
     ap.add_argument('--batch',action='store_true',help='include history, closure and virtual checks and write prioritized CSV files')
     args=ap.parse_args()
+    args.source=args.source or pe.ROOT/('generated/release/engine' if args.player else 'generated/post')
+    args.build=args.build or pe.ROOT/('build/release' if args.player else 'build/post')
     if args.batch:
         args.history=args.closure=args.virtual=True
     begin=time.perf_counter()
     manifest=json.loads((args.source/'manifest.json').read_bytes())
+    extra=player_blocks(args.source,manifest) if args.player else {}
     if args.history_only:
         if args.focus or args.preflight or args.closure or args.virtual or args.report:
             ap.error('--history-only checks the source map alone. Use --history for a full audit.')
@@ -918,7 +1020,7 @@ def main():
         pe.require(manifest['executable']==expected,'wrong executable')
         _,sources=read_traces(args.trace,pe.REPORT,expected)
         pe.require(sources,'no historical unmapped stops')
-        missing=history_check(args.source,manifest,sources)
+        missing=history_check(args.source,manifest,sources,extra)
         for pc,names in sorted(missing.items()):
             print(pc,'not an entry',*names)
         print(f'{sum(map(len,sources.values()))} reports, {len(sources)-len(missing)}/{len(sources)} exported entries in {time.perf_counter()-begin:.2f}s')
@@ -929,13 +1031,34 @@ def main():
     pe.require(manifest['executable']==image.core_module.digest,'wrong executable')
     rows=blocks(checked(args.source,manifest,'source-map.json'))
     pe.require(len(rows)==manifest['blocks'],'wrong block count')
+    if args.player:
+        from base64 import b64decode
+        from tools.export.menu_blocks import MODULE
+        helper=(args.build/'menu_blocks_local.mjs').read_bytes()
+        match=re.fullmatch(rb"export default '([A-Za-z0-9+/=]+)';\n",helper)
+        pe.require(match and hashlib.sha256(b64decode(match[1],validate=True)).hexdigest()==MODULE,
+                   'stale player supplement')
+    pe.require(rows.keys().isdisjoint(extra),'duplicate supplemental entry')
+    rows.update(extra)
     stops=checked(args.source,manifest,'stops.json')
     host=json.loads(subprocess.check_output(['node',Path(__file__).with_name('import_gaps.mjs'),
                                              args.source,args.build,pe.CONFIG]))
     objects=json.loads((args.build/'objects.json').read_bytes())
     pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
     traces,sources=read_traces(args.trace,pe.REPORT if args.history else None,manifest['executable'])
+    if args.player:
+        host['supplementSha256']=MODULE
+    for start,(end,kind,_) in extra.items():
+        if kind in ('trap','cpu-query'):
+            size,reason=(1,5) if kind=='trap' else (2,6)
+            stops[pe.hx(end-size)]=reason
     report=audit(image,rows,stops,host,traces,args.focus)
+    report['totals']['commands']=command_coverage(image,rows)
+    if args.player:
+        from tools.export.menu_blocks import BLOCKS
+        report['supplementMapSha256']=BLOCKS
+        report['supplementSha256']=MODULE
+        report['totals']['supplementalBlocks']=len(extra)
     if args.history:
         for row in report['observations']:
             if row['target'] in sources:
@@ -960,7 +1083,7 @@ def main():
             additionalCandidates=len(trial['candidates']),blocked='blocked' in trial)
     report['sourceMapSha256']=manifest['files']['source-map.json']
     report['executable']=manifest['executable']
-    path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'
+    path=pe.ROOT/'analysis'/pe.PROFILE/('player' if args.player else '')/'aot-gaps.json'
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(report,indent=2)+'\n')
     if args.batch:
@@ -985,7 +1108,10 @@ def main():
             print(row['table'],'samples',row['samples'],'at allocation start',row['headSamples'],
                   'missing slots',len(row['missing']))
     if args.report:
-        (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
+        if args.player:
+            brief['supplementMapSha256']=report['supplementMapSha256']
+            brief['supplementSha256']=report['supplementSha256']
+        (pe.REPORT/('aot-player.json' if args.player else 'aot-gaps.json')).write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))
     for row in brief['observations']:
         if row['status']!='mapped':
