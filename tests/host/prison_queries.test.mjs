@@ -434,3 +434,37 @@ test('plain reference scans stop at actor methods, child controllers and relevan
     assert.deepEqual([...cpu],[update?vt:owner+256,owner,initial[2],0,sp,0,owner,0,0x6e2710]);
   }
 });
+
+test('market extra data lookup leaves contended locks and invalid names to the guest',()=>{
+  const {cpu,mem,put,lookup}=fixture(),bytes=new Uint8Array(mem.buffer);
+  const lock=owner+128;
+  put(0x9eb06c,0xc00160);put(0x9eb074,0xc00180);put(0x9eb0d0,0xc002f0);
+  cpu[6]=owner;cpu[7]=lock;
+  put(sp,0x6f1a3f);put(sp+4,lock);put(sp+24,lock);put(sp+28,owner);put(sp+36,out);
+  put(owner+16,list);put(owner+20,2);
+  put(list,node);put(list+4,obj);
+  put(node+8,vertices);put(obj+8,vertices+4);
+  bytes.set([65,0,0,0,128,0],vertices);
+  bytes[out]=128;
+  const saved=cpu.slice();
+  assert.equal(lookup(cpu),false);
+  put(lock+4,0xffffffff);
+  put(sp+36,bytes.length);
+  assert.equal(lookup(cpu),false);
+  assert.deepEqual(cpu,saved);
+  put(sp+36,out);
+  assert.equal(lookup(cpu),true);
+  assert.equal(cpu[8],0x6f1afc);
+  assert.equal(cpu[7],1);
+  assert.equal(cpu[4],sp+8);
+  cpu.set(saved);
+  bytes[out]=99;
+  assert.equal(lookup(cpu),true);
+  assert.equal(cpu[8],0x6f1a6f);
+  assert.equal(cpu[2]&255,99);
+  cpu.set(saved);
+  put(owner+20,0);
+  assert.equal(lookup(cpu),true);
+  assert.equal(cpu[8],0x6f1a6f);
+  assert.equal(cpu[2],1);
+});

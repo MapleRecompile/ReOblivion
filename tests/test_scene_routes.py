@@ -2,7 +2,7 @@ import json
 import unittest
 
 from tools.perf.opening_routes import dialogue_groups
-from tools.scene_routes import PLAN, groups, slot, validate
+from tools.scene_routes import PLAN, groups, release_plan, slot, validate
 
 
 class SceneRoutesTest(unittest.TestCase):
@@ -10,6 +10,15 @@ class SceneRoutesTest(unittest.TestCase):
         plan = json.loads(PLAN.read_bytes())
         self.assertEqual(len(validate(plan)), 10681)
         self.assertEqual(sum(len(entries) for entries, _ in plan), 2699)
+
+    def test_market_entries_preserve_opening_routes(self):
+        base = json.loads(PLAN.read_bytes())
+        plan = release_plan()
+        self.assertEqual(len(validate(plan)), 19027)
+        self.assertEqual(sum(len(heads) for heads, _ in plan), 4686)
+        for (heads, rows), (expanded, same) in zip(base, plan):
+            self.assertEqual(heads, expanded[:len(heads)])
+            self.assertEqual(rows, same)
 
     def test_dialogue_edges_preserve_existing_slots_and_only_predict_local_pcs(self):
         a = 0x69a283
@@ -32,7 +41,7 @@ class SceneRoutesTest(unittest.TestCase):
 
     def test_rejects_aliases_and_foreign_edges(self):
         a = 0x401000
-        b = next(p for p in range(a+1, a+100000) if slot(p) == slot(a))
+        b = next(p for p in range(a+1, a+500000) if slot(p) == slot(a))
         for plan in ([], [[[a], [[a, b]]]], [[[a, b], [[a], [b]]]],
                      [[[a], [[a]]], [[a+1], [[a+1], [a]]]],
                      [[[0xc00190], [[0xc00190]]]], [[[a], [[a], [a]]]]):

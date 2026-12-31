@@ -275,6 +275,42 @@ export function prisonQueries({mem,get,valid}) {
     temporaries+=3;
     return true;
   }
+  // 0x6f1a10 looks up a name in a sorted array under a recursive lock.
+  // Only fold an uncontended section with no callbacks. Re-enter at the
+  // original success/failure epilogue to restore the nonvolatile registers.
+  const bytes=new Uint8Array(mem.buffer,mem.byteOffset,mem.byteLength);
+  function lookup(cpu) {
+    const sp=cpu[4],owner=cpu[6],lock=owner+128;
+    if (!valid(sp,40) || get(sp)!==0x6f1a3f || !valid(owner,256) ||
+        cpu[7]!==lock || get(sp+4)!==lock || get(sp+24)!==lock || get(sp+28)!==owner ||
+        get(0x9eb06c)!==0xc00160 || get(0x9eb074)!==0xc00180 || get(0x9eb0d0)!==0xc002f0 ||
+        get(lock) || get(lock+4)!==0xffffffff || get(lock+8) || get(lock+12) || get(lock+16) ||
+        get(lock+120) || get(lock+124)) return false;
+    const name=get(sp+36),list=get(owner+16),count=get(owner+20)&65535;
+    if (name<65536 || name>=bytes.length || count>32767 || (count && !valid(list,4*count))) return false;
+    let lo=0,hi=count-1,ecx=cpu[1],edx=1,found=-1;
+    while (lo<=hi) {
+      const i=(lo+hi)>>1,obj=get(list+4*i);
+      if (!valid(obj,12)) return false;
+      const key=get(obj+8);
+      if (key<65536) return false;
+      let j=0;
+      while (j<256 && bytes[name+j] && bytes[name+j]===bytes[key+j]) j++;
+      if (j===256 || name+j>=bytes.length || key+j>=bytes.length) return false;
+      if (bytes[name+j]===bytes[key+j]) {found=i;break;}
+      ecx=name+(j&~1);
+      edx=(list&~255)|bytes[name+j];
+      if (bytes[name+j]>bytes[key+j]) lo=i+1;
+      else hi=i-1;
+    }
+    cpu[0]=0;
+    cpu[1]=ecx;
+    cpu[2]=edx;
+    cpu[4]=sp+8;
+    if (found>=0) cpu[7]=found;
+    cpu[8]=found<0?0x6f1a6f:0x6f1afc;
+    return true;
+  }
   // 0x405060 / 0x405670 return a temporary smart pointer. Only
   // consume a pair if the caller releases it without any callback.
   // These sites have already stored the pointer in a caller local.
@@ -605,6 +641,6 @@ export function prisonQueries({mem,get,valid}) {
       link=get(link+4);
     }
   }
-  return {light,support,cull,material,actors,references,scanned:()=>scanned,temporary,stamped:()=>stamped,outside:()=>outside,
+  return {lookup,light,support,cull,material,actors,references,scanned:()=>scanned,temporary,stamped:()=>stamped,outside:()=>outside,
     moved:()=>moved,temporaries:()=>temporaries,inserted:()=>inserted,skipped:()=>skipped};
 }

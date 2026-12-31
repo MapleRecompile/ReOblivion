@@ -22,7 +22,9 @@ const actorMarker=0x4001a4,foldMarker=0x4001a8;
 const denseMarker=0x4001ac,sparseMarker=0x4001b0;
 const referenceMarker=0x4001b4;
 const speechMarker=0x4001bc,expressionMarker=0x4001c0;
+const terrainMarker=0x4001c4;
 const prisonSlots=[
+  [table+0x16c,0x6ce2a0,terrainMarker],
   [0xa20338,0x540090,speechMarker],
   [0xa2034c,0x540120,expressionMarker],
   [0xa02bfc+0x190,0x6e2710,referenceMarker],
@@ -95,6 +97,7 @@ export function characterDraws(w,rt,target) {
   function hookPrison(install) {
     vertices.hook(install);
     for (const [slot,method,pc] of prisonSlots) {
+      if (install && pc===terrainMarker && cell!==0x1bd20) continue;
       if (install && get(slot)===method) {
         mem[slot/4]=pc;
         installed.add(slot);
@@ -159,7 +162,7 @@ export function characterDraws(w,rt,target) {
   function present() {
     const dialog=menu(),nextCell=dialog?0:prison.activeCell(table);
     const next=dialog || (nextCell?prison:0);
-    // A direct teleport can change interiors without a loading frame.
+    // A direct teleport can change cells without a loading frame.
     // Never carry packets or retained streams across cell boundaries.
     if (next!==owner || nextCell!==cell) {
       if (owner) {
@@ -171,9 +174,9 @@ export function characterDraws(w,rt,target) {
       owner=cell=0;
       if (next && slots.every(p=>get(p)===method)) {
         for (const p of slots) mem[p/4]=marker;
-        if (next===prison) hookPrison(true);
         owner=next;
         cell=nextCell;
+        if (next===prison) hookPrison(true);
         target.beforeMutation=beforeMutation;
       }
     }
@@ -265,7 +268,16 @@ export function characterDraws(w,rt,target) {
     if (!owner || stop.reason!=='unmapped' || stop.pc!==cpu[8]) return false;
     if (owner===prison && stop.pc!==marker) {
       const sp=cpu[4];
-      if (stop.pc===boundMarker) {
+      if (stop.pc===terrainMarker) {
+        cpu[8]=0x6ce2a0;
+        current=undefined;
+        if (!valid(sp,20) || get(sp)!==0x7316f8 || cpu[1]!==get(0xae8000) || rt.guest[cpu[1]+0x6f0]) return true;
+        const row=prison.terrain(sp,get(sp+4),get(0xb4f1a8),get(0xb4f174));
+        if (row===true) {
+          cpu[8]=get(sp);
+          cpu[4]=sp+8;
+        } else current=row;
+      } else if (stop.pc===boundMarker) {
         cpu[8]=0x741880;
         if (valid(sp,4) && (get(sp)===0x6fd3b5 || get(sp)===0x6fd3fc) && bounds.shape(cpu[1])) {
           cpu[8]=get(sp);
@@ -310,7 +322,10 @@ export function characterDraws(w,rt,target) {
         if (cpu[8]===0x4f1fe0) lists.resume(cpu,false);
       } else if (stop.pc===dropMarker) {
         cpu[8]=0x494390;
+        const list=cpu[1];
         lists.resume(cpu,true);
+        // Recycle the detached node before its successors, in guest order.
+        if (cell===0x1bd20 && cpu[8]!==0x494390) prison.extendTerrain(sp,list);
       } else if (stop.pc===materialMarker) {
         cpu[8]=0x870df0;
         queries.material(cpu);
@@ -422,6 +437,9 @@ export function characterDraws(w,rt,target) {
     if (owner && event.type!=='mousemove' && !repeat && !moving && !combat) invalidate();
     return receive(event);
   };
+  function allocate(cpu) {
+    return cell===0x1bd20 && queries.lookup(cpu) || lists.allocate(cpu);
+  }
   function temporary(cpu) {
     return get(cpu[4])===0x475880?animation.apply(cpu):queries.temporary(cpu);
   }
@@ -432,5 +450,5 @@ export function characterDraws(w,rt,target) {
       morphs:animation.morphed(),zeroWeights:animation.zeros(),darkLights:queries.outside(),
       moved:queries.moved(),folded:bounds.folded(),callbacks:bounds.callbacks(),rotations:bounds.rotations()};
   }
-  return {present,resume,allocate:lists.allocate,temporary,active:()=>owner===prison,openingCell:()=>cell===0x1fbb9,stats};
+  return {present,resume,allocate,temporary,active:()=>owner===prison,openingCell:()=>cell===0x1fbb9,stats};
 }

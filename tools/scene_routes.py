@@ -8,7 +8,18 @@ from tools.build_client import sha, snapshot
 
 PLAN = Path(__file__).with_name('perf') / 'opening_routes.json'
 MULTIPLIER = 2654435769
-SHIFT = 17
+SHIFT = 15
+
+
+def release_plan():
+    plan = json.loads(PLAN.read_bytes())
+    market = json.loads(PLAN.with_name('market_routes.json').read_bytes())
+    # Some market paths enter the middle of existing groups. Identify
+    # each by its lowest block PC so plan reordering cannot misroute it.
+    groups = {rows[0][0]: heads for heads, rows in plan}
+    for first, *entries in market['entries']:
+        groups[first].extend(entries)
+    return plan + market['groups']
 
 
 def slot(pc):
@@ -122,7 +133,7 @@ def prepare(source, destination):
     manifest = snapshot(source)
     shutil.copytree(source, destination, copy_function=shutil.copyfile)
     driver = destination / 'driver.cpp'
-    driver.write_text(extend(destination, driver.read_text(), json.loads(PLAN.read_bytes())))
+    driver.write_text(extend(destination, driver.read_text(), release_plan()))
     manifest['files']['driver.cpp'] = sha(driver)
     manifest['exports'].append('run_scene')
     (destination / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')

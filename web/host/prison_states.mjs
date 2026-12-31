@@ -120,7 +120,7 @@ export function prisonStates({get,valid,mem}) {
   // each one with the first unflagged slot. It does not preserve the
   // order of the displaced entries. Both sides are held by the array
   // throughout, and the temporary references cancel within the call.
-  const callers=new Set([0x859bc4,0x859bcc,0x859bd8,0x859c03,0x859c0b,
+  const callers=new Set([0x8b9351,0x8b93b5,0x8594c5,0x8594cf,0x859bc4,0x859bcc,0x859bd8,0x859c03,0x859c0b,
     0x87a1e4,0x85a058,0x85a424,0x85a42c,0x89ed4e,0x89ed56,0x89f4d9,0x89f4e1]);
   function sortConstants(cpu) {
     const sp=cpu[4],map=cpu[1];

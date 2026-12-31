@@ -156,7 +156,8 @@ export function prisonLists({mem,get,valid}) {
     if (drop) {
       // 0x494390 tail calls 0x444d40 after unlinking the node.
       if (ret!==0x8881ef && ret!==0x888252 && ret!==0x85a278 && ret!==0x8583c5 &&
-          ret!==0x6d2912 && ret!==0x6d2957) return;
+          ret!==0x6d2912 && ret!==0x6d2957 && ret!==0x8b9f75 && ret!==0x8bbced &&
+          ret!==0x8bba68 && ret!==0x8594ff) return;
       const node=get(sp+4);
       if (!valid(node,12) || node===head || !get(list+12) ||
           node===get(list+4) || node===get(list+8)) return;

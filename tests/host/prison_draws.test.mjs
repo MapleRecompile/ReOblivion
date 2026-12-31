@@ -309,10 +309,139 @@ test('a different shader layout or number of lights stays on the guest path',()=
   }
 });
 
-test('The Merchants Inn warms independently of the opening cell and releases hooks at the door',()=>{
+test('market specular packets must relearn attenuation after motion',()=>{
+  const {scene,draw,packet,write,rt}=fixture();
+  write(cell+12,0x1bd20);
+  const f=new Float32Array(rt.guest.buffer);
+  f.set([1,2,3],0xb52450/4);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
+  f.set([1,0,0,0,1,0,0,0,1,10,20,30,1],(b+0x14c)/4);
+  f.set([1,0,0],0xb523a0/4);
+  packet.vs.result.reflection.floatRegionBytes=544;
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,18,0,3,0,54,0,0,4,103,0,0,1,27]);
+  v.set([-1,0,0],52);
+  v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],112);
+  v.set([-9,-18,-27],100);
+  function render() {
+    scene.present();
+    draw(a,132,[light]);
+    draw(a,284,[light]);
+    return draw(b,284,[light]);
+  }
+  for (let i=0;i<3;i++) assert.equal(render(),false);
+  assert.equal(render(),true);
+  f[0xb52450/4]++;
+  assert.equal(render(),false);
+});
+
+test('market canopy draws follow the current sun, camera, fog and shadow offsets',()=>{
+  const {scene,draw,packet,packets,write,rt}=fixture();
+  write(cell+12,0x1bd20);
+  const f=new Float32Array(rt.guest.buffer);
+  f.set([1,2,3],0xb52450/4);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,0,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
+  f.set([1,0,0,0,1,0,0,0,1,10,20,30,1],(b+0x14c)/4);
+  f.set([1,0,0],0xb523a0/4);
+  packet.vs.result.reflection.floatRegionBytes=544;
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,18,0,3,0,54,0,0,4,103,0,0,1,27]);
+  v.set([-1,0,0],52);
+  v.set([1,0,0,10,0,1,0,20,0,0,1,30,0,0,0,1],112);
+  for (let i=0;i<3;i++) {
+    scene.present();draw(a,132,[light]);
+    assert.equal(draw(b,132,[light]),false);
+  }
+  f.set([0,-3,-4],0xb523a0/4);
+  f.set([4,5,6],0xb52450/4);
+  v[92]=900;v[132]=7;packet.constants.ps.F[32]=55;
+  scene.present();draw(a,132,[light]);
+  assert.equal(draw(b,132,[light]),true);
+  const {vs,ps}=packets.at(-1).constants;
+  const out=new Float32Array(vs.F.buffer);
+  assert.deepEqual([out[3],out[7],out[53],out[54],out[92],out[132],ps.F[32]],
+    [12,45,Math.fround(0.6),Math.fround(0.8),900,7,55]);
+  scene.present();
+  assert.equal(draw(b,132,[light]),false); // No current pass to supply fog and colors.
+});
+
+test('the market restores the landscape renderer and rejects unrelated callers',()=>{
+  const {scene,write,get,cpu}=fixture();
+  const landscape=0xa36bf0+0x16c,original=0x6ce2a0;
+  write(landscape,original);
+  scene.present();
+  assert.equal(get(landscape),original);
+  write(cell+12,0x1bd20);
+  scene.present();
+  const hook=get(landscape);
+  assert.notEqual(hook,original);
+  cpu[8]=hook;cpu[4]=sp;cpu[1]=renderer;
+  write(sp,0x7316f8);write(sp+16,0x8bab86);
+  assert.equal(scene.resume({reason:'unmapped',pc:hook}),true);
+  assert.equal(cpu[8],original);
+  assert.equal(cpu[4],sp);
+  write(list+24,1);
+  scene.present();
+  assert.equal(get(landscape),original);
+});
+
+test('reflection clips against the water plane and keeps terrain layers separate',()=>{
+  const {scene,setup,write,get,cpu,rt,packet,target,packets}=fixture();
+  write(cell+12,0x1bd20);
+  write(0xa36bf0+0x16c,0x6ce2a0);
+  const f=new Float32Array(rt.guest.buffer);
+  f.set([1,2,3],0xb52450/4);
+  f.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 2,0,0,0,0,3,2,0,0,0,4,1,0,0,-5,0],(renderer+0x980)/4);
+  f.set([1,0,0],0xb523a0/4);
+  f.set([1,0,0,0,1,0,0,0,1,10,20,30,1],(b+0x14c)/4);
+  packet.color={texture:{},width:256,height:256,format:21};
+  packet.vs.result.reflection.floatRegionBytes=224;
+  packet.ps.result.reflection.floatRegionBytes=48;
+  const v=new Float32Array(packet.constants.vs.F.buffer);
+  v.set([2,0,0,20,0,3,0,60,0,2,4,155,0,0,1,30]);
+  v.set([-1,0,0],52);
+  write(0xa5859c,0x494390);write(b+0x208,0x28000);
+  const first=setup(a,73,[light]),layer=setup(b,73,[light]);
+  write(sp,0x7316f8);write(sp+16,0x8b9cb8);write(0xb4f174,72);
+  function render(obj,item) {
+    write(sp+4,obj);write(0xb4f1a8,item);
+    cpu[1]=renderer;cpu[4]=sp;cpu[8]=get(0xa36bf0+0x16c);
+    assert.ok(scene.resume({reason:'unmapped',pc:cpu[8]}));
+    if (cpu[8]===0x6ce2a0) {target.drawProgrammable(packet);return false;}
+    return true;
+  }
+  for (let i=0;i<3;i++) {
+    scene.present();render(a,first);
+    assert.equal(render(b,layer),false);
+  }
+  f[(renderer+0x980)/4+22]=3;
+  scene.present();render(a,first);
+  // The list still contains the last rendered tile. On a hit, advance
+  // the saved iterator and recycle its predecessor exactly once.
+  const queue=0x30000,head=0x31000,node=head+12,tail=node+12;
+  write(0xad7f04,0xffffffff);
+  write(queue,0xa58594);write(queue+4,head);write(queue+8,tail);write(queue+12,4);
+  write(head,node);write(head+8,first);
+  write(node,tail);write(node+4,head);write(node+8,layer);write(tail+4,node);
+  write(0x9eb06c,0xc00160);write(0x9eb074,0xc00180);write(0x9eb0d0,0xc002f0);
+  const detached=head-12;
+  write(sp,0x8b9f75);write(sp+4,detached);write(sp+56,node);
+  cpu[1]=queue;cpu[4]=sp;cpu[8]=get(0xa5859c);
+  assert.ok(scene.resume({reason:'unmapped',pc:cpu[8]}));
+  assert.deepEqual([get(queue+4),get(queue+12),get(sp+56),get(node+4),get(0xad7ef0)],[node,3,tail,0,head]);
+  assert.equal(get(head),detached);
+  assert.equal(new Float32Array(packets.at(-1).constants.vs.F.buffer)[11],175);
+  write(sp,0x7316f8);
+  const other=layer+64;
+  rt.guest.copyWithin(other,layer,layer+16);
+  rt.guest[other+9]=1;
+  assert.equal(render(b,other),false);
+});
+
+test('the market, inn and opening cell warm independently and release hooks during loading',()=>{
   const {scene,draw,packet,write,get,target}=fixture();
   packet.vs.result.reflection.floatRegionBytes=64;
-  for (const id of [0x1fbb9,0x2c171,0x1fbb9,0x2c171]) {
+  for (const id of [0x1fbb9,0x2c171,0x1bd20,0x2c171,0x1fbb9,0x1bd20]) {
     write(cell+12,id);
     for (let i=0;i<4;i++) {
       scene.present();

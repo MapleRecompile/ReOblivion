@@ -12,6 +12,10 @@ const {w:a}=await load(dir),{w:b}=await load(dir);
 assert.equal(typeof b.run_scene,'function');
 const source='generated/release/engine/';
 const plan=JSON.parse(readFileSync('tools/perf/opening_routes.json'));
+const market=JSON.parse(readFileSync('tools/perf/market_routes.json'));
+const groups=new Map(plan.map(([heads,rows])=>[rows[0][0],heads]));
+for (const [first,...entries] of market.entries) groups.get(first).push(...entries);
+plan.push(...market.groups);
 const map=JSON.parse(readFileSync(source+'source-map.json'));
 const bounded=new Set();
 let file,lines;
@@ -39,7 +43,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?2679:901);
+  assert.equal(pcs.length,n===1?4655:1689);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
