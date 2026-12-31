@@ -4,6 +4,20 @@ const blendOps=[null,'add','subtract','reverse-subtract','min','max'];
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
+// D3DRS_DEPTHBIAS and SLOPESCALEDEPTHBIAS are floats stored as DWORDs.
+// Convert normalized D3D depth units to the nominal D24 integer grid.
+// The underlying depth24plus implementation may have higher precision.
+const biasBits=new Uint32Array(2),biasValues=new Float32Array(biasBits.buffer);
+function rasterBias(render) {
+  if (!(render[175] || render[195])) return;
+  biasBits[0]=render[195];
+  biasBits[1]=render[175];
+  const constant=biasValues[0],slope=biasValues[1];
+  if (!Number.isFinite(constant) || !Number.isFinite(slope)) return false;
+  const units=Math.max(-2147483648,Math.min(2147483647,Math.round(constant*0xffffff)));
+  if (units || slope) return {depthBias:units,depthBiasSlopeScale:slope};
+}
+
 // D3D's linear world rows become WGSL columns. The cofactor matrix
 // divided by the determinant transforms normals, including non-uniform scale.
 // WGSL mat3x3f columns each occupy 16 bytes in the uniform buffer.
@@ -142,8 +156,10 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         reference:render[57]&255,readMask:render[58]&255,writeMask:render[59]&255};
     }
     if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
-        render[28] || (render[152]&~63) || render[175] || render[194] || render[195] || render[206])
+        render[28] || (render[152]&~63) || render[194] || render[206])
       return unsupported('programmable render state');
+    const bias=rasterBias(render);
+    if (bias===false) return unsupported('programmable render state: depth bias');
     const samplers=program.ps.result.reflection.samplers,images=new Array(samplers.length);
     let lodBias=false,cubeMask=0;
     for (let i=0;i<samplers.length;i++) {
@@ -195,7 +211,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     return target.drawProgrammable({vs,ps,elements,constants,images,lodBias,cubeMask,alphaTest,blend,strip,streams,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport,clipPlanes:render[152]?state.drawClipPlanes():undefined,
       scissor:state.drawScissor(),cull:render[22],compare:!zEnable && stencil?8:render[23],
-      stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render[14],
+      stencil,rasterBias:zEnable?bias:undefined,depth:!!zEnable || !!stencil,write:!!zEnable && !!render[14],
       mask:render[168]&(color?.opaque?7:15)});
   }
   // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.
@@ -229,10 +245,12 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (render[8]!==3 || render[9]!==2 || render[26] ||
       render[28] || render[52] || render[136]!==1 || render[151] ||
       render[152] || render[156] || render[167] ||
-      render[175] || render[194] || render[195] || render[206] || (render[7]!==0 && render[7]!==1))
+      render[194] || render[206] || (render[7]!==0 && render[7]!==1))
     return unsupported('render state');
   // A bound surface does not imply depth testing. ZENABLE also gates writes.
   depth=depth && render[7]===1;
+  const bias=rasterBias(render);
+  if (bias===false) return unsupported('render state: depth bias');
   const cull=render[22],compare=render[23],mask=render[168];
   if (cull<1 || cull>3 || compare<1 || compare>8 || mask>15) return invalid;
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);
@@ -289,7 +307,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const error=vb.ensure() || ib.ensure();
   if (error) return error;
   const viewport=state.drawViewport();
-  return target.drawIndexed({color,depth,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
+  return target.drawIndexed({color,depth,rasterBias:depth?bias:undefined,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport,world,view:state.transform(2),
     projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,alphaTest,blend,cull,compare,mask,write:depth && !!render[14]});
 }

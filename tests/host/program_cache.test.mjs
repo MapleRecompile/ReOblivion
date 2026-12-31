@@ -1418,3 +1418,19 @@ test('dynamic scissor and stencil follow the pass across pipelines, mutations an
   assert.deepEqual(references,[17,0,17,17]);
   assert.deepEqual(scissors,[[2,3,50,60],[2,3,0,60],[0,0,640,480],[2,3,0,60],[0,0,320,240]]);
 });
+
+test('depth bias changes select distinct pipelines and resetting restores the original',async t=>{
+  const {packet,draw,renderer,pipelines}=setup(t,{batch:true});
+  await draw();
+  packet.rasterBias={depthBias:8389,depthBiasSlopeScale:1};
+  await draw();
+  packet.rasterBias={depthBias:8389,depthBiasSlopeScale:2};
+  await draw();
+  packet.rasterBias={depthBias:-8389,depthBiasSlopeScale:2};
+  await draw();
+  delete packet.rasterBias;
+  await draw();
+  renderer.flush();
+  assert.deepEqual(pipelines.map(p=>[p.depthBias,p.depthBiasSlopeScale]),
+    [[undefined,undefined],[8389,1],[8389,2],[-8389,2]]);
+});

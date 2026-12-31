@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {guarded,measure} from '../tools/perf/arena_entries.mjs';
 import {probe} from '../tools/perf/spike_entries.mjs';
 import {load} from '../tools/perf/trial_wasm.mjs';
+import {prisonQueries} from '../web/host/prison_queries.mjs';
 import {scanVoice} from '../web/host/prison_voice.mjs';
 
 const dir=process.argv[2]??'build/release';
@@ -46,7 +47,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?9143:3754);
+  assert.equal(pcs.length,n===1?9145:3755);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -152,12 +153,41 @@ function exercise(w,run,pc,n,k) {
   w.enter(pc);
   const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
   const r=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
-  const bytes=new Uint8Array(cpu.buffer,w.guest()+base,4096);
-  const u=new Uint32Array(cpu.buffer,bytes.byteOffset,1024);
-  const f=new Float32Array(cpu.buffer,bytes.byteOffset,1024);
+  const bytes=new Uint8Array(cpu.buffer,w.guest()+base,8192);
+  const u=new Uint32Array(cpu.buffer,bytes.byteOffset,2048);
+  const f=new Float32Array(cpu.buffer,bytes.byteOffset,2048);
   bytes.fill(0);
   r[4]=base;
   switch (pc) {
+    case 0x564c40:
+      r[2]=0;
+      r[6]=src+8;
+      f[3]=1;
+      if (k) f[128+11*7]=k===1?1:NaN;
+      break;
+    case 0x712680:
+      r[1]=7;
+      r[5]=0;
+      r[7]=src;
+      u[131]=3;
+      u[133]=base+1024;
+      f[8]=1.25;
+      for (let i=0;i<3;i++) {
+        u[258+4*i]=base+1536+i*64;
+        bytes[1036+16*i]=i;
+        bytes[1550+64*i]=7;
+        bytes[1551+64*i]=i;
+      }
+      if (k) {
+        bytes[1550]=0;
+        u[389]=base+2048;
+      }
+      break;
+    case 0x648430:
+      r[1]=src;
+      r[4]=base+3072;
+      u[769]=k;
+      break;
     case 0x666ec0: {
       // One actor with a process object and two virtual calls. Exercise
       // a full traversal and the early non-default state return.
@@ -288,6 +318,7 @@ function exercise(w,run,pc,n,k) {
   return {status,pc:w.pc(),last:w.last(),cpu,bytes};
 }
 for (const [pc,limits] of [
+  [0x564c40,[400,23,23]], [0x712680,[27,7]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
   [0x666ec0,[27,19]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
   [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],
   [0x7a59e0,[1,1]], [0x716f30,[1,1]], [0x749d40,[1,1]],
@@ -304,3 +335,30 @@ for (const [pc,limits] of [
     assert.deepEqual(exercise(b,b.run_scene,pc,n,k),expected,`${pc.toString(16)} seed ${k} budget ${n}`);
   }
 }
+
+// Compare the active-scene SIMD hook with the JS query. Rejections must
+// not commit a partial winner, even if only the final lane is nonfinite.
+function support(w,fast,count,k) {
+  const base=0x9000000,shape=base+64,dir=base+128,out=base+160,vertices=base+256;
+  w.enter(0x400180);
+  const cpu=new Uint32Array(w.memory.buffer,w.regs(),9);
+  const mem=new Uint32Array(cpu.buffer,w.guest(),(base+8192)/4);
+  const f=new Float32Array(cpu.buffer,w.guest(),mem.length);
+  const get=p=>mem[p/4],valid=(p,n)=>p>=65536 && !(p&3) && p+n<=mem.byteLength;
+  const data=mem.subarray(base/4);
+  data.fill(0);
+  cpu[1]=shape;
+  cpu[4]=base;
+  mem.set([0x831efd,dir,out],base/4);
+  mem[shape/4]=k%2?0xa4850c:0xa4f134;
+  mem.set([vertices,count],shape/4+12);
+  f.set([1,1,1],dir/4);
+  for (let i=0;i<count*12;i++) f[vertices/4+i]=k===0?1:((17*i+11*k)%89-44)/7;
+  if (k===1) f[vertices/4+count*12-1]=NaN;
+  if (k===2) f[vertices/4]=Infinity;
+  if (k===3) f.set([1,16777216,1,3,1,1,1,0,1,-16777216,1,0],vertices/4);
+  const ok=fast?!!w.scene_support():prisonQueries({mem,get,valid}).support(cpu);
+  return {ok,cpu,data};
+}
+for (const n of [1,2,7,128,129]) for (let k=0;k<8;k++)
+  assert.deepEqual(support(b,true,n,k),support(a,false,n,k));

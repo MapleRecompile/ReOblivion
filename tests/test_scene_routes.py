@@ -23,7 +23,7 @@ class SceneRoutesTest(unittest.TestCase):
     def test_actor_routes_preserve_existing_groups(self):
         plan = release_plan()
         self.assertEqual(len(validate(plan)), 32045)
-        self.assertEqual(sum(len(heads) for heads, _ in plan), 9199)
+        self.assertEqual(sum(len(heads) for heads, _ in plan), 9201)
         for (heads, rows), (expanded, same) in zip(release_plan(actors=False), plan):
             self.assertEqual(heads, expanded[:len(heads)])
             self.assertEqual(rows, same)

@@ -167,3 +167,86 @@ static inline bool transform_vector(X86 *c) {
     c->eip = Translate ? (count ? 0x7eb7a0 : 0x7eb7dd) : (count ? 0x759831 : 0x75986b);
     return true;
 }
+
+// Skip pairs of FUCOMPP / next-record blocks only for ordered misses.
+// The next guest comparison overwrites the x87 slots and condition codes.
+// TEST preserves AF from the preceding CMP EDX,200.
+static inline void scan_positions(X86 *c, unsigned &left) {
+    const auto i = c->r[2], p = c->r[6]-8, key = c->r[4]+12;
+    if (left < 8 || i >= 199 || !span(key,4)) return;
+    unsigned n = 199-i;
+    if (n > left/2) n = left/2;
+    if (!span(p,28*n+4)) return;
+    const float value = rdf32(key);
+    unsigned j = 0;
+    while (j < n) {
+        const float x = rdf32(p+28*j);
+        if (!(x < value || x > value)) break;
+        ++j;
+    }
+    if (!j) return;
+    c->r[2] += j;
+    c->r[6] += 28*j;
+    c->eflags_af = (c->r[2] & 15) < 8;
+    left -= 2*j;
+}
+
+// 712680..712734 checks the same two animation channel bytes three
+// times. A match has no intervening store or callback. Leave the final
+// index update to 71274e, including both of its loads after the write.
+static inline bool update_channel(X86 *c, unsigned left) {
+    if (left < 8 || !span(c->r[7],24) || !span(c->r[4],36) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return false;
+    const auto row = rd32(c->r[7]+20) + c->r[5];
+    if (!span(row,13)) return false;
+    const auto obj = rd32(row+8);
+    if (!span(obj,36)) return false;
+    const auto index = rd8(row+12);
+    if (rd8(obj+14) != uint8_t(c->r[1]) || rd8(obj+15) != index) return false;
+    c->r[3] = (c->r[3] & ~255u) | index;
+    wr32(obj+32,rd32(c->r[4]+32));
+    return true;
+}
+
+// The host installs this marker for hkConvexVerticesShape only during
+// active gameplay. Match prisonQueries.support, including first group /
+// last lane tie breaking and a separate binary32 rounding at every step.
+extern "C" uint32_t scene_support() {
+    const auto sp = cpu.r[4], shape = cpu.r[1];
+    if (cpu.eip != 0x400180 || ((sp | shape) & 3) || !span(sp,12) || !span(shape,56) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return 0;
+    const auto vt = rd32(shape);
+    if (vt != 0xa4850c && vt != 0xa4f134) return 0;
+    const auto p = rd32(shape+48), count = rd32(shape+52);
+    const auto dir = rd32(sp+4), out = rd32(sp+8);
+    if (!count || count > 128 || (p & 15) || ((dir | out) & 3) ||
+        !span(p,count*48) || !span(dir,12) || !span(out,16)) return 0;
+    const auto x = wasm_f32x4_splat(rdf32(dir)), y = wasm_f32x4_splat(rdf32(dir+4));
+    const auto z = wasm_f32x4_splat(rdf32(dir+8));
+    float best = -__FLT_MAX__;
+    unsigned winner = ~0u;
+    for (unsigned i = 0; i < count; ++i) {
+        const auto v = RECOMP_GUEST_BASE+p+48*i;
+        const auto xy = wasm_f32x4_add(wasm_f32x4_mul(x,wasm_v128_load(v)),
+                                      wasm_f32x4_mul(y,wasm_v128_load(v+16)));
+        const auto d = wasm_f32x4_add(xy,wasm_f32x4_mul(z,wasm_v128_load(v+32)));
+        if (!wasm_i32x4_all_true(wasm_f32x4_le(wasm_f32x4_abs(d),wasm_f32x4_splat(__FLT_MAX__))))
+            return 0;
+        const auto pair = wasm_f32x4_pmax(d,wasm_i32x4_shuffle(d,d,2,3,0,1));
+        const auto top = wasm_f32x4_pmax(pair,wasm_i32x4_shuffle(pair,pair,1,0,3,2));
+        const float value = wasm_f32x4_extract_lane(top,0);
+        if (value > best) {
+            best = value;
+            const auto mask = wasm_i32x4_bitmask(wasm_f32x4_eq(d,top));
+            winner = i*4+31-__builtin_clz(mask);
+        }
+    }
+    if (winner == ~0u) return 0;
+    const unsigned at = p+48*(winner/4)+4*(winner%4);
+    for (unsigned j = 0; j < 3; ++j) wr32(out+4*j,rd32(at+16*j));
+    cpu.r[0] = 0x3f000000u | winner;
+    wr32(out+12,cpu.r[0]);
+    cpu.eip = rd32(sp);
+    cpu.r[4] = sp+12;
+    return 1;
+}

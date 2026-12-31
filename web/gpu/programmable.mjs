@@ -258,6 +258,7 @@ const operations=[null,'keep','zero','replace','increment-clamp','decrement-clam
 export function programDepth(state) {
   if (state.depth===false) return;
   const result={format:'depth24plus-stencil8',depthWriteEnabled:state.write,depthCompare:comparisons[state.compare]};
+  if (state.rasterBias) Object.assign(result,state.rasterBias);
   const s=state.stencil;
   if (s) {
     const face={compare:comparisons[s.compare],failOp:operations[s.fail],
@@ -362,6 +363,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     return a.vertex===vertex && a.pixel===pixel && a.decl===decl && a.stride===stride &&
       a.streamKey===streamKey && a.format===format && a.sampleCount===sampleCount && a.indexSize===packet.indexSize &&
       a.cull===packet.cull && a.mask===packet.mask && a.compare===packet.compare &&
+      a.depthBias===packet.rasterBias?.depthBias && a.slope===packet.rasterBias?.depthBiasSlopeScale &&
       a.write===packet.write && a.clip===!!packet.clipPlanes && a.depth===depth && a.strip===strip &&
       a.alpha===!!packet.alphaTest && a.bias===!!packet.lodBias && a.cube===(packet.cubeMask??0) &&
       a.src===blend?.src && a.dst===blend?.dst && a.operation===blend?.operation && a.stencil===!!s &&
@@ -649,6 +651,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       // on insertion, excluding the dynamic stencil reference.
       const fields={vertex,pixel,decl,stride,streamKey,
         format,sampleCount,indexSize,cull,mask,
+        depthBias:packet.rasterBias?.depthBias,slope:packet.rasterBias?.depthBiasSlopeScale,
         compare,write,depth,strip,clip:!!packet.clipPlanes,
         alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
         dst:blend?.dst,operation:blend?.operation,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
@@ -656,7 +659,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask,fields.clip)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       finishLink(row,linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
-        {format,sampleCount,indexSize,cull,mask,compare,write,depth,strip,blend,batch,clip:fields.clip,stencil:s,exactStreams:!!streams},links));
+        {format,sampleCount,indexSize,cull,mask,compare,write,depth,strip,blend,batch,rasterBias:packet.rasterBias,clip:fields.clip,stencil:s,exactStreams:!!streams},links));
       bucket.push(row);
       pipelines.add(row);
       if (pipelines.size>256) {

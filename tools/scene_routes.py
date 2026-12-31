@@ -12,6 +12,7 @@ MULTIPLIER = 2654435769
 SHIFT = 15
 BATCH = {
     0x691e70: 'copy_bytes', 0x4024a0: 'scan_words', 0x626601: 'find_object',
+    0x564c40: 'scan_positions',
     0x713c37: 'find_pointer', 0x7c98f0: 'shift_suffix',
 }
 
@@ -31,6 +32,17 @@ CONTINUATIONS = {
 
 # Batches depend on the exact translated instructions, including side exits.
 LOOP_HASHES = {
+    0x564c40: '90e3aa17725513ac51925f03a3b1735a8ed601aaff63f0022b6c0032d4460c14',
+    0x564c64: '1d156e8b66a318eeeb191c95dfcb0e713e080fc7f70d1487e549b0788a108d80',
+    0x712680: '8c8a5a30788e50023ba05710b4129bb29bbc61ad9dcb5f40d338dc812e95a953',
+    0x712691: '86889c518eebebf692fd6ef34463ec6836cb9974a3f1d7c37e6ab92d57f41ea8',
+    0x712699: '696942402b3c91ff09268566ca82ab618974b08e6eccd3fca1f5c7eb946c623a',
+    0x7126d9: '5d3cfc90377f0eb4c3a3cf5550aafdb0b4eaf3acf40a984a07558fca128c1403',
+    0x7126e4: 'eaf02f72d68025e071cfc9c8b6713b7fd2ebf86177f63409668e7b6f7e5ca5c8',
+    0x712724: '6e4a169ebd48528541082a8380ba2cf2c8d8186e0776a05fe3b922c0eeda69aa',
+    0x71272f: 'b6d6e42470c7b086c0f80877ad3260da0feaa73e7381a8c88b17a51438df0685',
+    0x712734: '916ac75bb68ceb5343b8302f726b6c8c0c007913a0d5131e06e9c2565132ea70',
+    0x71274e: '7af7c95557f640eca66f3006ed11d6921faa5cc6dd062bf29cb8606ba9c68dc3',
     0x759831: 'd8b4bec35a4b2e60f973c94fe1f81fe70306b8e01f967e5b7ea59af3e6933653',
     0x7eb7a0: '3f68b9a90bbc2b6ac7491b383d8abf8d2cb1dcd4b71742e91314ad3588f00940',
     0x4024a0: '3b20f8dec7889be680bc91afc82e69610a8abb768237475f6829db138f18fba6',
@@ -133,6 +145,8 @@ def groups(plan):
         yield '    }'
         for pc, *targets in rows:
             yield f'L_{pc:x}:'
+            if pc == 0x712680:
+                yield '    if (update_channel(c,left)) { left -= 8; goto L_71274e; }'
             if pc in BATCH:
                 yield f'    {BATCH[pc]}(c, left);'
             prefix = 'if (!weighted_rows(c)) ' if pc == 0x744c16 else ''
@@ -144,6 +158,17 @@ def groups(plan):
             else:
                 yield f'    {prefix}{step}_{pc:08x}(c);'
             yield f'    previous = {pc:#x}u;'
+            if pc == 0x647933:
+                # Common actor attribute lookups share the null exit. Use
+                # the actual jump-table target, including after mod changes.
+                yield '    if (left && !reob_fault) switch (c->eip) {'
+                for target in (0x647941, 0x647988, 0x64799a, 0x6479ac, 0x6479d0, 0x6479e2,
+                               0x6479f0, 0x6479fe, 0x647a0c, 0x647a1a, 0x647a28, 0x647a44):
+                    yield f'    case {target:#x}u:'
+                    yield f'        --left; step_{target:08x}(c); previous = {target:#x}u;'
+                    yield '        if (left && !reob_fault && c->eip == 0x647a60u) { --left; goto L_647a60; }'
+                    yield '        return left;'
+                yield '    }'
             if pc in CONTINUATIONS:
                 *steps, resume = CONTINUATIONS[pc]
                 if resume not in {row[0] for row in rows}:
@@ -207,5 +232,5 @@ def prepare(source, destination):
     driver = destination / 'driver.cpp'
     driver.write_text(extend(destination, driver.read_text(), release_plan()))
     manifest['files']['driver.cpp'] = sha(driver)
-    manifest['exports'].append('run_scene')
+    manifest['exports'].extend(['run_scene', 'scene_support'])
     (destination / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')

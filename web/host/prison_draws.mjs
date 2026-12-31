@@ -628,6 +628,8 @@ export function prisonDraws({get,valid,mem,rt,snapshot,track,retain,draw}) {
   }
   function record(row,p) {
     const {pass,group:g,obj,skinned}=row;
+    // A biased effect must not seed or reuse an ordinary geometry packet.
+    if (p.rasterBias) {row.packet=undefined;row.multi=true;return;}
     if (++row.draws===2 && partition(row,p)) {
       if (pass<232) {
         const bank=row.second.constants.vs.F;

@@ -85,3 +85,17 @@ test('a temporary reference can resume at increment only, with ordinary releases
   assert.equal(run(65536),2);
   assert.deepEqual(runs,[65536,1024]);
 });
+
+test('only active convex markers can use Wasm support, with JS fallback on rejection',()=>{
+  for (const active of [true,false]) {
+    const memory=new WebAssembly.Memory({initial:1});
+    const cpu=new Uint32Array(memory.buffer,0,9);
+    let hits=0,resumes=0;
+    const driver=sceneDriver({memory,regs:()=>0,
+      run(){cpu[8]=0x400180;return 3;},
+      scene_support:()=>++hits===1
+    },()=>({active:()=>active,resume(){resumes++;return false;}}));
+    assert.equal(driver.run(65536),3);
+    assert.deepEqual([hits,resumes],active?[2,1]:[0,0]);
+  }
+});

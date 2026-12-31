@@ -108,7 +108,7 @@ export function fixedRenderer(device,{batch=false}={}) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({depth=true,alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting},sampleCount) {
+  function prepare({depth=true,rasterBias,alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting},sampleCount) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
@@ -121,7 +121,7 @@ export function fixedRenderer(device,{batch=false}={}) {
     let pipelines=byFormat.get(format);
     if (!pipelines) byFormat.set(format,pipelines=new Map());
     const src=blend?.src,dst=blend?.dst,stripSize=strip?indexSize:0;
-    const packed=typeof depth==='boolean' && typeof write==='boolean' &&
+    const packed=!rasterBias && typeof depth==='boolean' && typeof write==='boolean' &&
       Number.isInteger(cull) && cull>=1 && cull<=3 && Number.isInteger(compare) && compare>=1 && compare<=8 &&
       Number.isInteger(mask) && mask>=0 && mask<=15 && (!strip || indexSize===2 || indexSize===4) &&
       (!blend || (Number.isInteger(src) && src>=1 && src<=10 && Number.isInteger(dst) && dst>=1 && dst<=10));
@@ -129,7 +129,7 @@ export function fixedRenderer(device,{batch=false}={}) {
     // is one of 20,24,32,36. Bit 28 selects packed vertex color.
     const key=packed?(src | dst<<4 | mask<<8 | compare<<12 | cull<<16 | stripSize<<18 |
       (stride/4)<<21 | depth<<25 | write<<26 | !!alphaTest<<27 | !!useColor<<28 | !!image<<29 | (sampleCount===4)<<30):
-      [depth,src,dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,stripSize,sampleCount].join('/');
+      [depth,src,dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,stripSize,sampleCount,rasterBias?.depthBias,rasterBias?.depthBiasSlopeScale].join('/');
     const existing=pipelines.get(key);
     if (existing) return existing;
     const component=blendComponent(blend);
@@ -146,7 +146,7 @@ export function fixedRenderer(device,{batch=false}={}) {
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',
         stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
-      depthStencil:depth?{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare]}:undefined
+      depthStencil:depth?{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare],...rasterBias}:undefined
     }).then(pipeline=>{
       row.bind=[binding(pipeline,0)];
       row.pipeline=pipeline;

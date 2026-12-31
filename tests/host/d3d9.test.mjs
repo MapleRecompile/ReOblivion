@@ -1943,7 +1943,25 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(69,4,8,0),0);
   assert.equal(dev(39,depthSurface),0);
   call(depthSurface,2,[]);
-  for (const key of [7,28,152,175,194,195,206]) {
+  // Captured at 0x6cbf07. Both values are IEEE-754 bits, not integers.
+  assert.equal(dev(57,7,1),0);
+  assert.equal(dev(57,175,0x3f800000),0);
+  assert.equal(dev(57,195,973279855),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(actual.rasterBias,{depthBias:8389,depthBiasSlopeScale:1});
+  assert.equal(dev(57,195,973279855+0x80000000),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(actual.rasterBias,{depthBias:-8389,depthBiasSlopeScale:1});
+  assert.equal(dev(57,7,0),0);
+  assert.equal(draw(),0);
+  assert.equal(actual.rasterBias,undefined);
+  for (const key of [175,195]) {
+    assert.equal(dev(57,key,0x7fc00000),0);
+    assert.match(draw().pending,/depth bias/);
+    assert.equal(dev(57,key,0x80000000),0);
+    assert.equal(draw(),0);
+  }
+  for (const key of [7,28,152,194,206]) {
     const previous=actual;
     assert.equal(dev(57,key,key===7?2:0x80000000),0);
     assert.match(draw().pending,/programmable render state/);

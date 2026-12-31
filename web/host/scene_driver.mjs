@@ -18,7 +18,9 @@ export function sceneDriver(w,scene) {
     for (let i=0;i<32;i++) {
       if (status===unmapped) {
         stop.pc=cpu[8];
-        if (!handler.resume(stop)) break;
+        // Only active character hooks install the convex support marker.
+        // Older engines and rejected inputs use the existing JS handler.
+        if (!(stop.pc===0x400180 && w.scene_support?.()) && !handler.resume(stop)) break;
       } else if (status===2 && cpu[8]===0xc00160) {
         if (!handler.allocate?.(cpu)) break;
       } else if (status===2 && cpu[8]===0xc00190) {

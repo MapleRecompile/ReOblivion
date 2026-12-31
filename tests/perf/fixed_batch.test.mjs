@@ -230,3 +230,18 @@ test('flush retains all earlier buffers and sampled textures even when wrappers 
   }
   renderer.close();
 });
+
+test('fixed draws separate both depth bias components and reuse the unbiased pipeline',async t=>{
+  const {packet,draw,pipelines}=setup(t);
+  await draw();
+  packet.rasterBias={depthBias:8389,depthBiasSlopeScale:1};
+  await draw();
+  packet.rasterBias={depthBias:8389,depthBiasSlopeScale:-1};
+  await draw();
+  packet.rasterBias={depthBias:0,depthBiasSlopeScale:-1};
+  await draw();
+  delete packet.rasterBias;
+  await draw();
+  assert.deepEqual(pipelines.map(({depthStencil:s})=>[s.depthBias,s.depthBiasSlopeScale]),
+    [[undefined,undefined],[8389,1],[8389,-1],[0,-1]]);
+});
