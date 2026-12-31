@@ -1,11 +1,22 @@
 import json
 import unittest
 
+from tools.perf.actor_blocks import census
 from tools.perf.opening_routes import dialogue_groups
-from tools.scene_routes import CONTINUATIONS, PLAN, groups, release_plan, slot, triangle_ops, validate
+from tools.scene_routes import CONTINUATIONS, LOOP_HASHES, PLAN, groups, release_plan, slot, triangle_ops, validate
 
 
 class SceneRoutesTest(unittest.TestCase):
+    def test_actor_trace_counts_nested_work_only_once(self):
+        trace = [0x666fe3, 0x666ea0, 0x667256, 0x666fd7, 0x666ea0, 0x666fdd,
+                 0x667256, 0x666ea0, 0x691e70]
+        calls, rows, rest = census(trace)
+        self.assertEqual((calls, rows['predicate']), (2, 5))
+        self.assertEqual((rows['reference'], rows['stream'], rows['other']), (1, 1, 2))
+        self.assertEqual(rest[0x666ea0], 1)
+        with self.assertRaises(ValueError):
+            census([0x666ea0, 0x666ea0])
+
     def test_release_plan(self):
         plan = json.loads(PLAN.read_bytes())
         self.assertEqual(len(validate(plan)), 10681)
@@ -33,6 +44,8 @@ class SceneRoutesTest(unittest.TestCase):
     def test_continuations_use_translated_blocks_and_local_exits(self):
         plan = release_plan()
         owners = {pc: i for i, (_, rows) in enumerate(plan) for pc, *_ in rows}
+        self.assertLessEqual(LOOP_HASHES.keys(), owners.keys())
+        self.assertEqual(owners[0x666ea0], owners[0x666fe3])
         for pc, path in CONTINUATIONS.items():
             self.assertTrue(set(path) <= owners.keys())
             self.assertEqual(owners[pc], owners[path[-1]])

@@ -236,6 +236,41 @@ function exercise(w,run,pc,n,k) {
       if (k) u[131]=0;
       if (k===2) u[7]=0;
       break;
+    case 0x66720c: {
+      // Call the group predicate from its real caller. Different first
+      // and final actors expose stale register and stack snapshots.
+      const count=k===2?1:k===3?27:2;
+      r.set([0,0x1234,0x5678,0xabcdef01,base+4096,base+16,base+24,base+16]);
+      u[4]=base+32;
+      u[8]=src;
+      for (let i=0;i<count;i++) {
+        u.set([base+256+4*i,i+1===count?0:src+8*i+8],128+2*i);
+        u[64+i]=i?base+1024:base+768;
+      }
+      if (k===4) u[131]=src; // cycle
+      if (k===5) u[130]=0;   // empty tail
+      for (const i of [192,256]) {
+        u[i]=base+1536;
+        u[i+2]=i===192?0:0x12005004;
+        u[i+22]=base+1280;
+      }
+      u[320]=base+1536;
+      u[322]=base+2560;
+      u[648]=k===1?13:k===6?9:12;
+      u[384+0x180/4]=0x638c60;
+      u[384+0x198/4]=0x5d8470;
+      u[384+0x334/4]=0x5d43d0;
+      u[384+0x380/4]=0x818730;
+      if (k===7) u[320+48]=base+2560;
+      if (k===9 || k===11) u[131]=src+16; // end sentinel
+      if (k===10 || k===11) {
+        u[256+22]=base+3200;
+        u[800]=base+1536;
+        u[800+48]=base+2560;
+      }
+      if (k===8) { u[322]=base+4048; u[1020]=12; } // stack alias
+      break;
+    }
     case 0x666ec0: {
       // One actor with a process object and two virtual calls. Exercise
       // a full traversal and the early non-default state return.
@@ -391,6 +426,7 @@ for (const [pc,limits] of [
   [0x8065b4,[12,12]], [0x4c1220,[3,2]], [0x614080,[3,2]],
   [0x564c40,[400,23,23]], [0x712680,[27,7]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
   [0x7ce0a0,[47,5,5]], [0x666fc5,[48,47]], [0x667256,[8,4,4]],
+  [0x66720c,[78,79,48,828,200,48,78,78,78,81,77,80]],
   [0x666ec0,[27,19,189,83,120,27,108]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
   [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],
   [0x7a59e0,[1,1]], [0x716f30,[1,1]], [0x749d40,[1,1]],
@@ -400,6 +436,7 @@ for (const [pc,limits] of [
   for (const [k,end] of limits.entries()) for (let n=0;n<=end;n++) {
     const expected=exercise(a,a.run,pc,n,k);
     if (n===end) {
+      if (pc===0x66720c && [0,1,3,9,10,11].includes(k)) assert.equal(expected.last,0x666fe3);
       const exits=new Map([[0x666ec0,k?0x5d8488:0x666fa9],[0x7cb1a0,0x7cb254],
         [0x7584a0,0x7584b5],[0x7ac310,0x7ac463],[0x759831,0x759831],[0x7eb7a0,0x7eb7a0]]);
       if (exits.has(pc) && !(pc===0x666ec0 && k>=2)) assert.equal(expected.last,exits.get(pc),pc.toString(16));

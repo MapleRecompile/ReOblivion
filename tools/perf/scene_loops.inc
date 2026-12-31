@@ -437,3 +437,71 @@ static inline void sweep_endpoints(X86 *c, unsigned &left) {
     }
     c->r[0] = p;
 }
+
+// 666ea0, common success path of the actor group predicate. Fuse the
+// validation and length passes. Nothing is committed until the whole list
+// is known to survive, including the initial package test and both calls
+// on each actor. A short budget or a cycle falls back at the prologue.
+static inline bool actor_group(X86 *c, unsigned &left) {
+    const auto sp = c->r[4], group = c->r[1];
+    if (left < 74 || !span(sp-40,44) || g_watch_len || g_dirty_count || recomp_frame_watch)
+        return false;
+    const auto safe = [sp](unsigned p, unsigned n) {
+        return span(p,n) && (p+n <= sp-40 || p >= sp);
+    };
+    if (!safe(group,4) || !safe(0xad51d4,4)) return false;
+    const auto player = rd32(0xad51d4);
+    unsigned count = 0, actor = 0, flags = 0;
+    unsigned budget = left-16; // prologue, first virtual query and epilogue through 666fd2
+    for (auto link = rd32(group); link; link = rd32(link+4)) {
+        if (!safe(link,8)) return false;
+        const auto entry = rd32(link);
+        if (!entry && !rd32(link+4)) {
+            // An empty sentinel ends validation but is visited by the count pass.
+            if (budget < 3) return false;
+            budget -= 3;
+            break;
+        }
+        if (budget < 29 || !safe(entry,4)) return false;
+        actor = rd32(entry);
+        if (!safe(actor,180) || actor == player) return false;
+        flags = rd32(actor+8);
+        const auto state = rd32(actor+176);
+        if ((flags & 0x820) || state == 1 || state == 2 || state == 6) return false;
+        const auto process = rd32(actor+88), vt = rd32(actor);
+        if (!safe(process,196) || !safe(vt,412) || rd32(vt+408) != 0x5d8470) return false;
+        const auto methods = rd32(process), current = rd32(process+192);
+        const auto package = current ? current : rd32(process+8);
+        if (!safe(methods,388) || rd32(methods+384) != 0x638c60 ||
+            !safe(package,33)) return false;
+        const auto type = rd8(package+32);
+        if (type == 16) return false;
+        unsigned cost = current ? 29 : 30; // +0xc0 bypasses 638c6a
+        if (!count) {
+            if (current || !safe(vt,900) || rd32(vt+820) != 0x5d43d0 || rd32(vt+896) != 0x818730 ||
+                (type != 12 && type != 13)) return false;
+            if (type == 13) ++cost; // extra comparison at 5d440e
+        }
+        if (budget < cost) return false;
+        ++count;
+        budget -= cost;
+    }
+    if (count < 2) return false;
+    // Include the saved registers and the last nested call's stack image.
+    wr32(sp-4,group);
+    wr8(sp-5,0);
+    wr32(sp-12,c->r[3]);
+    wr32(sp-16,c->r[5]);
+    wr32(sp-20,c->r[6]);
+    wr32(sp-24,c->r[7]);
+    wr32(sp-28,0);
+    wr32(sp-32,0x666f41);
+    wr32(sp-36,actor);
+    wr32(sp-40,0x5d4c24);
+    c->r[0] = 0;
+    c->r[1] = count;
+    c->r[2] = flags >> 11;
+    c->r[4] = sp-8;
+    left = budget;
+    return true; // 666fe3 sets AL, arithmetic flags and the actual return PC
+}

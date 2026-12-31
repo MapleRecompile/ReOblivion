@@ -47,6 +47,23 @@ CONTINUATIONS = {
 
 # Batches depend on the exact translated instructions, including side exits.
 LOOP_HASHES = {
+    0x5d43d0: '8076a45b5cdf76b29a00da7e6a0e7c5e27b21947fda23b334319459354100aa2',
+    0x5d43da: 'd77ef8eeb2ef0f41b369d91f8c8a8334072e923123f9c9d46c6805a73ad4e4e9',
+    0x5d43e2: '93ea4820e3c0d22fb3855ff7d1e7e50f6607900512a5d7caee0d84c868eb40ae',
+    0x5d43e6: 'a5f929ecb01a050d293d314e2fed40a5f487d9c9ff59b957bd24334856d6d7ee',
+    0x5d43fd: '97df58358ce60069740fa6c806ca613173eb4721dea21233078fe76d8a74fcd6',
+    0x5d4407: '19c04885e4f87c4b9bad82b726894493f8bb03810aa3d2545e1f180785a45be5',
+    0x5d440e: 'c8fd4a477c39c661f2cd418b9a1addaf7e4627d32a53475d281cfc5126961f81',
+    0x5d4412: '4c2edf0022ba16f5d265a970dd0a2825d3412366b4625263b77c1cd8443acf29',
+    0x666ea0: '02fa9ed3a54b80a753909b18dfa2d7126d349eed1c43a442a5fc733e0c54048a',
+    0x666eb5: '82bbec46a3459dd54bf18c7d5ebd80fde7bd7d70baa4158fe129b0c44c1454c2',
+    0x666ed1: '1abbb5269b990e2a520eac94656b51071562bc40367e7e3da8bb5695f703da9c',
+    0x666edd: '54e1a794596f4f65a72c394e25eb028861551154adfba4c15586508af7a46ce9',
+    0x666fb1: 'bac8ba030fe45bfcf9e8929b71419836df79c01d03e6627c9f6116c6729b8919',
+    0x666fb9: '7180efc84fdf9ffb4d813cc0814746b9cba8f108a2107c1bec7c918aba056a4d',
+    0x666fc3: '2669be6144690a36bce154d0d5519a40fd9816663fc79fa442033d38afcc58fa',
+    0x666fd2: 'c00709f9b648ddf40052643f56adf794b39413f6843e7c7cc80127574af4291e',
+    0x818730: 'ecfbcc8d89bc6cd1a55f09ab725c1eb7985f98a0ea0c5afe3f8ce2f1144a0ff5',
     0x5d4c10: '4204f45a31f651f3054f7aa0c9f2e8b1965f1099283613a17ffa655bc7206192',
     0x5d4c1a: '0cab0b836865a9f5e1b2d7c282b640194af9ce18090760acc993280a25f7b028',
     0x5d4c24: '1f1723740671c7a81bd29352bf8aab05e49c0217afafc0529b782611e80479fe',
@@ -237,6 +254,8 @@ def groups(plan):
             yield f'L_{pc:x}:'
             if pc == 0x712680:
                 yield '    if (update_channel(c,left)) { left -= 8; goto L_71274e; }'
+            if pc == 0x666ea0:
+                yield '    if (actor_group(c,left)) goto L_666fe3;'
             if pc in BATCH:
                 yield f'    {BATCH[pc]}(c, left);'
             prefix = 'if (!weighted_rows(c)) ' if pc == 0x744c16 else ''
