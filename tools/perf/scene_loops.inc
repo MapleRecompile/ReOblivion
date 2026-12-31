@@ -293,3 +293,147 @@ static inline bool triangle_inputs(X86 *c) {
     return wasm_i32x4_all_true(wasm_v128_and(wasm_v128_and(bounded(tri),bounded(tri+16)),
                                             wasm_v128_and(bounded(tri+32),bounded(arg))));
 }
+
+// 744c16 accumulates a contiguous strip of skinned vertices. A final
+// ordinary iteration restores the spill, flags and all three x87 slots.
+// Keep the original order for overlapping input/output and directed RC.
+static inline void skin_strip(X86 *c, unsigned &left) {
+    if (!left || c->r[2] < 2 || (c->fpu_cw & 0xc00) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    const auto sp = c->r[4], src = c->r[1]-32, dst = c->r[0]-20;
+    unsigned n = c->r[2];
+    if (n-1 > left) n = left+1;
+    if (n > GUEST_SIZE/48 || c->r[6]+dst != src ||
+        !span(sp,40) || !span(src,n*48) || !span(dst,n*48) ||
+        (src < dst+n*48 && dst < src+n*48) ||
+        (sp < dst+n*48 && dst < sp+40) || (sp < src+n*48 && src < sp+40)) return;
+    const float w = rdf32(sp+36);
+    if (!(fabsf(w) <= 1.f)) return;
+    const bool single = !(c->fpu_cw & 0x300);
+    const auto bound = wasm_f32x4_splat(0x1p60f);
+    const auto weight = wasm_f32x4_splat(w);
+    for (unsigned i = 0; i < (n-1)*48; i += 48) {
+        const auto a = RECOMP_GUEST_BASE+src+i, b = RECOMP_GUEST_BASE+dst+i;
+        v128_t values[3], sums[3];
+        auto ok = wasm_i32x4_splat(-1);
+        for (unsigned j = 0; j < 3; ++j) {
+            values[j] = wasm_v128_load(a+j*16);
+            sums[j] = wasm_v128_load(b+j*16);
+            ok = wasm_v128_and(ok,wasm_f32x4_le(wasm_f32x4_abs(values[j]),bound));
+            ok = wasm_v128_and(ok,wasm_f32x4_le(wasm_f32x4_abs(sums[j]),bound));
+        }
+        if (!wasm_i32x4_all_true(ok)) break;
+        if (single) {
+            for (unsigned j = 0; j < 3; ++j)
+                wasm_v128_store(b+j*16,wasm_f32x4_add(wasm_f32x4_mul(weight,values[j]),sums[j]));
+        } else {
+            // Only component Z is spilled to binary32 before adding.
+            for (unsigned j = 0; j < 48; j += 12) {
+                const auto x = src+i+j, y = dst+i+j;
+                wrf32(y,float(double(w)*rdf32(x)+rdf32(y)));
+                wrf32(y+4,float(double(w)*rdf32(x+4)+rdf32(y+4)));
+                wrf32(y+8,float(w*rdf32(x+8))+rdf32(y+8));
+            }
+        }
+        c->r[0] += 48;
+        c->r[1] += 48;
+        --c->r[2];
+        --left;
+    }
+}
+
+// Scan the common, unchanged actor-list entry. Both virtual methods and
+// the package branch must still match, including the fallback package
+// load. A player, a removal or a null link always takes the full path.
+static inline void scan_actors(X86 *c, unsigned &left) {
+    const auto sp = c->r[4];
+    if (left < 27 || (c->r[3]&255) || !span(sp-16,36) ||
+        g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    const auto safe = [sp](unsigned p, unsigned bytes) {
+        return span(p,bytes) && (p+bytes <= sp-16 || p >= sp+20);
+    };
+    if (!safe(0xad51d4,4)) return;
+    auto link = c->r[7];
+    while (left >= 27 && safe(link,8)) {
+        const auto entry = rd32(link), next = rd32(link+4);
+        if (!span(next,8) || !safe(entry,4)) break;
+        const auto actor = rd32(entry);
+        if (!safe(actor,180) || actor == rd32(0xad51d4)) break;
+        const auto flags = rd32(actor+8), state = rd32(actor+176);
+        if ((flags & 0x820) || state == 1 || state == 2 || state == 6) break;
+        const auto process = rd32(actor+88), vt = rd32(actor);
+        if (!safe(process,196) || !safe(vt,412) || rd32(vt+408) != 0x5d8470) break;
+        const auto methods = rd32(process), package = rd32(process+8);
+        if (!safe(methods,388) || rd32(methods+384) != 0x638c60 || rd32(process+192) ||
+            !safe(package,33) || rd8(package+32) == 16) break;
+        // The second call overwrites the first call's argument/return pair.
+        wr32(sp-16,0x5d4c24);
+        wr32(sp-12,actor);
+        wr32(sp-8,0x666f41);
+        wr32(sp-4,0);
+        wr8(sp+19,0);
+        c->r[0] = state & ~255u;
+        c->r[1] = flags >> 5;
+        c->r[2] = flags >> 11;
+        c->r[5] = entry;
+        c->r[6] = flags;
+        link = next;
+        left -= 27;
+        // TEST EDI preserves AF from CMP EAX,6.
+        c->eflags_af = (state & 15) < 6;
+    }
+    if (link != c->r[7]) {
+        c->r[7] = link;
+        c->eflags_cf = c->eflags_of = c->eflags_zf = 0;
+        c->eflags_sf = link >> 31;
+        c->eflags_pf = parity8(link);
+    }
+}
+
+// Count populated links and search for a reference. Leave the last
+// comparison and every possible match to the translated instructions.
+static inline void count_actors(X86 *c, unsigned &left) {
+    auto p = c->r[0];
+    while (left >= 3 && span(p,8) && rd32(p)) {
+        const auto next = rd32(p+4);
+        if (!span(next,8)) break;
+        ++c->r[1];
+        p = next;
+        left -= 3;
+    }
+    c->r[0] = p;
+}
+
+static inline void find_actor(X86 *c, unsigned &left) {
+    if (left < 3 || !span(c->r[4],32)) return;
+    const auto target = rd32(c->r[4]+28);
+    auto p = c->r[0];
+    while (left >= 3 && span(p,8)) {
+        const auto entry = rd32(p), next = rd32(p+4);
+        if (!span(entry,4) || !span(next,8)) break;
+        const auto value = rd32(entry);
+        if (value == target) break;
+        c->eflags_af = (value & 15) < (target & 15);
+        c->r[2] = target;
+        p = next;
+        left -= 3;
+    }
+    c->r[0] = p;
+}
+
+// Sweep endpoints toggle a bit in the active set. Preserve memory order
+// even when the bitset aliases the endpoint array or the upper bound.
+static inline void sweep_endpoints(X86 *c, unsigned &left) {
+    const auto sp = c->r[4];
+    if (left < 4 || !span(sp,84) || g_watch_len || g_dirty_count || recomp_frame_watch) return;
+    auto p = c->r[0];
+    while (left && span(p,6)) {
+        const unsigned bit = rd16(p+2), word = c->r[6] + (bit >> 5)*4u;
+        if (!span(word,4) || (word < p+6 && word+4 > p+4) ||
+            (word < sp+84 && word+4 > sp+80) || rd16(p+4) >= rd32(sp+80)) break;
+        wr32(word,rd32(word) ^ (1u << (bit & 31)));
+        p += 4;
+        --left;
+    }
+    c->r[0] = p;
+}

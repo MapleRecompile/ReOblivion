@@ -47,7 +47,7 @@ const direct=entries.filter(pc=>{
     row.targets.every(rva=>bounded.has(Number(rva)+0x400000));
 });
 for (const [n,pcs] of [[1,entries],[2,direct]]) {
-  assert.equal(pcs.length,n===1?9146:3756);
+  assert.equal(pcs.length,n===1?9149:3759);
   const result=measure(pcs,instance(a,a.run,n),instance(b,b.run_scene,n));
   console.log({budget:n,entries:result.entries,inputs:result.entries*8,mismatches:result.errors.length});
   assert.deepEqual(result.errors,[]);
@@ -221,6 +221,21 @@ function exercise(w,run,pc,n,k) {
       r[4]=base+3072;
       u[769]=k;
       break;
+    case 0x7ce0a0:
+      r[0]=src;
+      r[6]=k===1?base+80:k===2?src+4:base+1024;
+      for (let i=0;i<48;i++) u[128+i]=((i*7%128)<<16)|i;
+      u[20]=47;
+      break;
+    case 0x666fc5:
+    case 0x667256:
+      r[0]=src;
+      r[1]=0xfffffffe;
+      u[7]=42;
+      for (let i=0;i<16;i++) u.set([src+12*i+8,i===15?0:src+12*i+12,i+40],128+3*i);
+      if (k) u[131]=0;
+      if (k===2) u[7]=0;
+      break;
     case 0x666ec0: {
       // One actor with a process object and two virtual calls. Exercise
       // a full traversal and the early non-default state return.
@@ -232,9 +247,17 @@ function exercise(w,run,pc,n,k) {
       u[160]=actor;
       u[192]=table;
       u[192+22]=process;
-      u[192+44]=k?2:0;
+      u[192+44]=k===1?2:0x12340008;
+      u[194]=0x12005004;
+      if (k>=2) {
+        for (let i=0;i<7;i++) u.set([base+640,i===6?0:src+8*i+8],128+i*2);
+        if (k===3) u[134]=0;
+        if (k===4) u[256+48]=base+1280;
+        if (k===5) u[258]=base+3056;
+        if (k===6) u[129]=src;
+      }
       u[256]=table;
-      u[258]=base+1280;
+      if (k!==5) u[258]=base+1280;
       u[384+0x180/4]=0x638c60;
       u[384+0x198/4]=0x5d8470;
       break;
@@ -317,7 +340,8 @@ function exercise(w,run,pc,n,k) {
       r[1]=src+32;
       r[2]=4;
       r[6]=src+20-r[0];
-      cpu[208]=k;
+      cpu[208]=k&7;
+      if (k>=8) cpu[213]=k===8?0:3;
       cpu[213]=(cpu[213]&~12)|((k&3)<<2); // x87 rounding control
       f[9]=k===2?-0:0.375;
       for (let i=128;i<320;i++) f[i]=(i-190)/13;
@@ -326,6 +350,18 @@ function exercise(w,run,pc,n,k) {
       if (k===5) r[6]+=32;
       if (k===6) u[9]=0x7f800000;
       if (k===7) r[0]=base+20;
+      if (k===12) u[143]=0x7fc03124;
+      if (k===16) {
+        r[0]=src+68;
+        r[6]=src+20-r[0];
+      }
+      if (k===20) f[9]=1.125;
+      if (k===24) {
+        cpu[213]=0;
+        f[9]=0.7;
+        u[145]=0x7fc08765;
+      }
+      if (k===28) f[9]=-0;
       break;
     case 0x713c37:
       r[0]=0x10000;
@@ -354,10 +390,11 @@ for (const [pc,limits] of [
   [0x82deb0,Array(6).fill(1)], [0x7a4c50,Array(6).fill(1)],
   [0x8065b4,[12,12]], [0x4c1220,[3,2]], [0x614080,[3,2]],
   [0x564c40,[400,23,23]], [0x712680,[27,7]], [0x648430,Array.from({length:57},(_,slot)=>slot===6?7:4)],
-  [0x666ec0,[27,19]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
+  [0x7ce0a0,[47,5,5]], [0x666fc5,[48,47]], [0x667256,[8,4,4]],
+  [0x666ec0,[27,19,189,83,120,27,108]], [0x7584a0,[6,6]], [0x7cb1a0,[49]], [0x7ac310,[15]],
   [0x759831,[3,3,3,3,3,3]], [0x7eb7a0,[3,3,3,3,3,3]],
   [0x7a59e0,[1,1]], [0x716f30,[1,1]], [0x749d40,[1,1]],
-  [0x691e70,[98,98,55]], [0x4024a0,[96,57]], [0x744c16,Array(8).fill(4)],
+  [0x691e70,[98,98,55]], [0x4024a0,[96,57]], [0x744c16,Array(29).fill(4)],
   [0x713c37,[96,57]], [0x626601,[96,59]], [0x7c98f0,[48,28]]
 ]) {
   for (const [k,end] of limits.entries()) for (let n=0;n<=end;n++) {
@@ -365,7 +402,7 @@ for (const [pc,limits] of [
     if (n===end) {
       const exits=new Map([[0x666ec0,k?0x5d8488:0x666fa9],[0x7cb1a0,0x7cb254],
         [0x7584a0,0x7584b5],[0x7ac310,0x7ac463],[0x759831,0x759831],[0x7eb7a0,0x7eb7a0]]);
-      if (exits.has(pc)) assert.equal(expected.last,exits.get(pc),pc.toString(16));
+      if (exits.has(pc) && !(pc===0x666ec0 && k>=2)) assert.equal(expected.last,exits.get(pc),pc.toString(16));
     }
     assert.deepEqual(exercise(b,b.run_scene,pc,n,k),expected,`${pc.toString(16)} seed ${k} budget ${n}`);
   }
