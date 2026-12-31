@@ -84,7 +84,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }))).flat():levels;
     const index=(face,mip)=>face<6 && mip<levels.length?face*levels.length+mip:-1;
     const views=new Map();
-    let backing,ptr,gpu,copy,self,sampled,priority=0,lod=0;
+    let backing,ptr,pixels,gpu,copy,self,sampled,priority=0,lod=0;
     if (render) {
       if (!target.createRenderTexture) return {pending:'missing D3D9 render target storage'};
       if (target.lost()) return 0x88760868;
@@ -93,15 +93,24 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       if (gpu.pending) return gpu;
     } else {
       if (!reserve || (pool===1 && !target.createTexture)) return {pending:'missing D3D9 texture storage'};
-      backing=reserve(layout.bytes);
-      if (!backing) return exhausted;
-      ptr=backing.ptr;
+      // Large managed mip chains can occupy most of the guest arena
+      // across a cell transition. Only LockRect exposes an x86 pointer.
+      // Keep their CPU copy in the worker and map just the locked range.
+      if (pool===1 && (levels.length>1 || layout.block>1) &&
+          layout.bytes>=65536 && cpuBytes+layout.bytes<=guest.length) {
+        pixels=new Uint8Array(layout.bytes);
+      } else {
+        backing=reserve(layout.bytes);
+        if (!backing) return exhausted;
+        ptr=backing.ptr;
+        pixels=guest.subarray(ptr,ptr+layout.bytes);
+      }
     }
     // Texture and surface aliases use the same lock/unlock pair below.
     // A sampler needs to know if any face or mip is busy on every draw.
     const locked=()=>resource.locks!==0;
     function upload(i,rect) {
-      gpu.upload(i%levels.length,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length),sub[i].face);
+      gpu.upload(i%levels.length,rect,pixels.subarray(rect.start,rect.start+rect.length),sub[i].face);
       uploads++;
       uploadedBytes+=rect.rows*rect.rowBytes;
     }
@@ -117,24 +126,44 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }
     function lock(i,out,rectPtr,flags,frame) {
       const l=sub[i];
-      if (render || !l || l.lock || l.readback || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
+      if (render || !l || l.lock || l.readback || !span(out,8,frame) || (backing && out<ptr+layout.bytes && ptr<out+8) ||
           flags&~(readOnly|noDirty|0x800)) return invalid;
       const rect=parse(l,rectPtr,frame);
       if (!rect) return invalid;
-      l.lock={rect,flags};
+      let mapping;
+      if (!backing) {
+        mapping=reserve(rect.length);
+        if (!mapping) return exhausted;
+        if (out<mapping.ptr+rect.length && mapping.ptr<out+8) {
+          mapping.dispose();
+          return invalid;
+        }
+        guest.set(pixels.subarray(rect.start,rect.start+rect.length),mapping.ptr);
+      }
+      l.lock={rect,flags,mapping};
       resource.locks++;
       put(out,l.pitch);
-      put(out+4,ptr+rect.start);
+      put(out+4,mapping?mapping.ptr:ptr+rect.start);
       return 0;
     }
     function unlock(i) {
       const l=sub[i];
       if (!l?.lock) return invalid;
-      const {rect,flags}=l.lock;
+      const {rect,flags,mapping}=l.lock;
+      if (mapping && !(flags&readOnly)) {
+        // Preserve the original pitch without writing adjacent blocks.
+        if (rect.rowBytes===rect.pitch) {
+          pixels.set(guest.subarray(mapping.ptr,mapping.ptr+rect.length),rect.start);
+        } else for (let row=0;row<rect.rows;row++) {
+          const at=mapping.ptr+row*rect.pitch;
+          pixels.set(guest.subarray(at,at+rect.rowBytes),rect.start+row*rect.pitch);
+        }
+      }
       if (copy?.resident && !(flags&(readOnly|noDirty))) upload(i,rect);
       // A failed upload leaves this level locked for the retry. A nested
       // surface unlock may already have removed the same texture lock.
       if (l.lock) {
+        mapping?.dispose();
         l.lock=undefined;
         resource.locks--;
       }
@@ -177,7 +206,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         views.set(key,ptrView);
         if (render) renderViews.set(ptrView,{ptr:ptrView,texture:gpu.texture,mip:i,format,
           width:l.w,height:l.h,opaque:layout.opaque,...(isCube?{face}:{})});
-        else cpuViews.set(ptrView,{level:l,format,pool,start:ptr+l.offset,
+        else cpuViews.set(ptrView,{level:l,format,pool,bytes:pixels.subarray(l.offset,l.offset+l.size),
           changed(){ if (copy?.resident) upload(key,region(layout,l)); }});
         retain(self);
       }
@@ -217,7 +246,8 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         targetBytes-=layout.bytes;
       } else {
         copy?.dispose();
-        backing.dispose();
+        if (backing) backing.dispose();
+        else for (const l of sub) l.lock?.mapping.dispose();
         cpuBytes-=layout.bytes;
       }
     }
@@ -236,7 +266,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       drop(device);
     }
     try {
-      if (initialize) initialize(guest.subarray(ptr,ptr+layout.bytes),layout);
+      if (initialize) initialize(pixels,layout);
       if (pool===1) {
         allocate();
         if (initialize) levels.forEach((level,i)=>upload(i,region(layout,level)));
@@ -250,7 +280,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
           drop(device);
         });
         retain(device);
-        cpuViews.set(self,{level:sub[0],format,pool,start:ptr,changed(){}});
+        cpuViews.set(self,{level:sub[0],format,pool,bytes:pixels,changed(){}});
         cpuBytes+=layout.bytes;
         put(out,self);
         return 0;
@@ -277,7 +307,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     if (a.level.lock || b.level.lock || a.level.readback || b.level.readback || src===dst) return invalid;
     const from=a.level,to=b.level;
     if (from.w!==to.w || from.h!==to.h) return {pending:'unsupported D3DX surface scaling'};
-    const source=guest.subarray(a.start,a.start+from.size),target=guest.subarray(b.start,b.start+to.size);
+    const source=a.bytes,target=b.bytes;
     if (a.format===b.format) target.set(source);
     else if (!convert(source,a.format,from,target,b.format,to))
       return {pending:'unsupported D3DX surface conversion '+a.format+' to '+b.format};
@@ -305,7 +335,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     if (target.lost()) return 0x88760868;
     if (job.error) throw job.error;
     if (!(job.bytes instanceof Uint8Array) || job.bytes.length!==l.size) return invalid;
-    guest.set(job.bytes,row.start);
+    row.bytes.set(job.bytes);
     return 0;
   }
   function evict() {

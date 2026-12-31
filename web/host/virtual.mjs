@@ -23,6 +23,15 @@ export function allocatorLayout(layout, poolBytes=256*1024*1024) {
     largeVirtual:{startVA:split,endVA:heap.endVA}}};
 }
 
+// Graphics and sound locks need guest pointers. Prefer the 16-byte heap
+// for small reservations, but allow either arena to handle fragmentation.
+// The water FFT needs a contiguous 32 KiB even late in a cell transition.
+export function mediaAllocator(layout,heaps,virtual) {
+  if (layout.guestBytes<0x40000000) return heaps.reserve;
+  return bytes=>bytes>=GRANULARITY ? virtual.reserveBacking(bytes) ?? heaps.reserve(bytes)
+    : heaps.reserve(bytes) ?? virtual.reserveBacking(bytes);
+}
+
 export function virtualMemory(guest, layout) {
   const regions = layout.regions;
   const names = regions.largeVirtual ? ['virtualAlloc','largeVirtual'] : ['virtualAlloc'];

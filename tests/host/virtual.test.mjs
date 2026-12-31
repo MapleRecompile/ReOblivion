@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { virtualMemory } from '../../web/host/virtual.mjs';
+import { guestHeaps } from '../../web/host/heap.mjs';
+import { virtualMemory, mediaAllocator } from '../../web/host/virtual.mjs';
 
 const start = 0x20000, end = 0x50000, out = 0x10000, page = 4096;
 const layout = {
@@ -140,6 +141,28 @@ test('guest heap and secondary virtual range do not alias, even for explicit res
   assert.equal(call('VirtualFree',[0x60000,0,0x8000]).eax,1);
   assert.ok(!writable(0x60000,4));
   assert.equal(stats().free,0x4f000);
+});
+
+test('the 32 KiB water map can use virtual backing when the guest heap is fragmented',()=>{
+  const guest=new Uint8Array(0x90000);
+  const vm=virtualMemory(guest,{...layout,regions:{...layout.regions,
+    largeVirtual:{startVA:0x80000,endVA:0x90000}}});
+  const heaps=guestHeaps(guest,layout.regions.heap);
+  const reserve=mediaAllocator({guestBytes:0x40000000},heaps,vm);
+  const parts=Array.from({length:4},()=>reserve(16384));
+  parts[0].dispose();
+  parts[2].dispose();
+  assert.equal(heaps.reserve(32768),undefined);
+  assert.equal(mediaAllocator({guestBytes:0x20000000},heaps,vm)(32768),undefined);
+  const water=reserve(32768);
+  assert.equal(water.ptr,0x80000);
+  assert.equal(vm.writable(water.ptr,32768),true);
+  assert.equal(reserve(32768),undefined);
+  water.dispose();
+  parts[1].dispose();
+  parts[3].dispose();
+  assert.equal(heaps.stats().used,0);
+  assert.equal(vm.stats().reserved,0);
 });
 
 test('graphics reservations grow down around live regions and cannot be released by the guest',()=>{

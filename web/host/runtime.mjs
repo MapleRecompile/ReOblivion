@@ -28,7 +28,7 @@ import {guestHeaps} from './heap.mjs';
 import {criticalSections} from './critical.mjs';
 import {boundModules,dynamicImports} from './modules.mjs';
 import {codePages} from './codepage.mjs';
-import {virtualMemory,allocatorLayout} from './virtual.mjs';
+import {virtualMemory,allocatorLayout,mediaAllocator} from './virtual.mjs';
 
 // One guest process per fresh Wasm instance. The loop is bounded by both
 // block work and host calls. A pending call may be retried without popping it.
@@ -64,10 +64,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const com=guestCom(guest,layout);
   const events=inputEvents(()=>time.microseconds()/1000);
   const input=directInput(com,gui.windows,events);
-  // Keep small allocations in the 16-byte heap. Larger graphics and audio resources
-  // would otherwise exhaust it even with space left in the 1 GiB arena.
-  const reserveGraphics=bytes=>(bytes>=65536 && layout.guestBytes>=0x40000000
-    ? virtual.reserveBacking(bytes) : undefined) ?? heaps.reserve(bytes);
+  const reserveGraphics=mediaAllocator(layout,heaps,virtual);
   const sound=directSound(com,gui.windows,{...soundProfile,reserve:reserveGraphics,now:()=>time.microseconds()/1000});
   const graphics=direct3D(com,graphicsProfile,gui.windows,reserveGraphics);
   const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,waveReader(com,heaps.reserve),gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,...config,...desktop(guest,{windows:gui.windows}),com.provider];

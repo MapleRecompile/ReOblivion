@@ -318,6 +318,96 @@ test('HDR and water map locks retain D3D byte pitches while float targets stay G
   }
 });
 
+test('large managed chains leave room for the water FFT and stage only locked blocks',()=>{
+  // This fixture has 52 KiB of guest heap. Neither full mip chain fits.
+  const {texture,call,guest,get,put,uploads,heap,dev,stats,graphics}=textureFixture({bc:true});
+  const bc3=0x35545844;
+  const surfaces=[];
+  for (let i=0;i<2;i++) {
+    assert.equal(texture(256,256,2,bc3),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,18,[0,p]),0);
+    surfaces.push([tex,get(p)]);
+  }
+  const [[tex,surface],[other,dst]]=surfaces;
+  assert.equal(heap.stats().used,0);
+  assert.equal(stats().cpuBytes,2*(65536+16384));
+  assert.equal(texture(128,1,1,81),0);
+  const l16=get(out+4);
+  assert.equal(texture(128,16,1,116),0);
+  const water=get(out+4);
+  assert.equal(call(water,19,[0,p,0,0]),0);
+  assert.equal(get(p),2048);
+  assert.equal(call(water,20,[0]),0);
+  const used=heap.stats().used;
+  const rect=p+32;
+  [4,4,8,12].forEach((n,i)=>put(rect+4*i,n));
+  assert.equal(call(surface,13,[p,rect,0]),0);
+  assert.equal(get(p),1024);
+  const at=get(p+4);
+  assert.equal(heap.stats().used,used+1040);
+  guest.fill(23,at,at+1040);
+  assert.equal(call(tex,19,[0,p,0,0]),invalid);
+  assert.equal(call(tex,20,[0]),0);
+  assert.equal(heap.stats().used,used);
+  assert.equal(graphics.copySurface(dst,surface),0);
+  const bytes=uploads.at(-1).bytes;
+  assert.equal(bytes[1040],23);
+  assert.equal(bytes[1056],0);
+  assert.equal(bytes[2064],23);
+  assert.equal(call(other,19,[0,p,rect,0x10]),0);
+  assert.equal(guest[get(p+4)],23);
+  guest[get(p+4)]=99;
+  assert.equal(call(dst,14,[]),0);
+  assert.equal(dev(5),0);
+  assert.equal(call(other,9,[]),0);
+  assert.deepEqual(uploads.at(-2).bytes,bytes);
+  put(p,0xfeed);
+  assert.equal(call(tex,19,[0,p,0,0]),0x8876017c);
+  assert.equal(get(p),0xfeed);
+  assert.equal(call(tex,19,[1,p,0,0]),0);
+  assert.equal(heap.stats().used,used+16384);
+  for (const [t,s] of surfaces) {
+    assert.equal(call(s,2,[]).eax,0);
+    assert.equal(call(t,2,[]).eax,0);
+  }
+  assert.equal(heap.stats().used,used);
+  for (const t of [water,l16]) assert.equal(call(t,2,[]).eax,0);
+  assert.equal(heap.stats().used,0);
+  assert.equal(stats().cpuBytes,0);
+});
+
+test('staged RGBA mips keep independent writes across a failed upload and a dirty update',()=>{
+  const {texture,call,guest,get,uploads,heap,target}=textureFixture();
+  const create=target.createTexture;
+  let fail=true;
+  target.createTexture=layout=>{
+    const gpu=create(layout);
+    return {...gpu,upload(...args){
+      if (fail) throw Error('retry');
+      gpu.upload(...args);
+    }};
+  };
+  assert.equal(texture(128,128,3,21),0);
+  const t=get(out+4);
+  assert.equal(call(t,19,[1,p,0,0x8000]),0);
+  guest[get(p+4)]=11;
+  assert.equal(call(t,19,[2,p,0,0]),0);
+  guest[get(p+4)]=22;
+  assert.throws(()=>call(t,20,[2]),/retry/);
+  assert.equal(heap.stats().used,20480);
+  fail=false;
+  assert.equal(call(t,20,[2]),0);
+  assert.equal(call(t,20,[1]),0);
+  assert.equal(heap.stats().used,0);
+  assert.equal(uploads.length,1);
+  assert.equal(uploads[0].bytes[0],22);
+  assert.equal(call(t,19,[1,p,0,0x10]),0);
+  assert.equal(guest[get(p+4)],11);
+  assert.equal(call(t,20,[1]),0);
+  assert.equal(call(t,2,[]).eax,0);
+});
+
 test('managed mip surfaces alias the texture lock, respect pitch and release their parent',()=>{
   const {texture,call,guest,put,get,uploads,stats,heap,destroyed}=textureFixture();
   assert.equal(texture(),0);
